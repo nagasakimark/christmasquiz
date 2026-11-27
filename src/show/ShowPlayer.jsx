@@ -1,0 +1,500 @@
+import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
+import { loadQuizZip } from '@/helpers/loadQuizZip'
+import { withBasePath as bp } from '@/helpers/basePath'
+import { RaceGame, RaceThumb, RACES } from '@/race'
+import { KINDS, normalizeQuiz } from './model'
+import { Studio, Confetti } from './Studio'
+import { QuestionView, MusicQuestion, Furi } from './Questions'
+import Standings from './Standings'
+import { sfx, soundOn, setSoundOn } from './sfx'
+
+const TEAM_COLORS = ['#e0283f', '#2b6fd6', '#1fa463', '#f08a00', '#8e3bd1', '#e6b400', '#e83fb0', '#12b5d6', '#8a5a3c', '#5f6f86']
+const TEAM_NAMES = ['Red', 'Blue', 'Green', 'Orange', 'Purple', 'Yellow', 'Pink', 'Light Blue', 'Brown', 'Gray']
+const makeTeams = (n, old = []) => Array.from({ length: n }, (_, i) => ({ name: old[i]?.name || `Team ${TEAM_NAMES[i]}`, color: TEAM_COLORS[i], score: old[i]?.score || 0 }))
+// Christmas races first
+const RACE_LIST = [...RACES.filter((r) => ['santa', 'ski'].includes(r.id)), ...RACES.filter((r) => !['santa', 'ski'].includes(r.id))]
+const SESSION = 'cqSession'
+
+export default function ShowPlayer () {
+	const [phase, setPhase] = useState('load')
+	const [quiz, setQuiz] = useState(null)
+	const [assets, setAssets] = useState({})
+	const [teams, setTeams] = useState(makeTeams(4))
+	const [mode, setMode] = useState('order') // order | board
+	const [order, setOrder] = useState([]) // item indexes in running order
+	const [skip, setSkip] = useState({}) // items left out of tonight's show
+	const [done, setDone] = useState({})
+	const [cur, setCur] = useState({ item: 0, q: 0, round: 1 })
+	const [revealed, setRevealed] = useState(false)
+	const [marks, setMarks] = useState({})
+	const [race, setRace] = useState(null)
+	const [raceOrder, setRaceOrder] = useState([])
+	const [countdown, setCountdown] = useState(null)
+	const [bonus, setBonus] = useState({})
+	const [bumped, setBumped] = useState({})
+	const [shakeGift, setShakeGift] = useState(null)
+	const [unblur, setUnblur] = useState(false)
+	const [sound, setSound] = useState(true)
+	const [snow, setSnow] = useState(true)
+	const [students, setStudents] = useState('')
+	const [scratch, setScratch] = useState([])
+	const [showScratch, setShowScratch] = useState(false)
+	const [loadErr, setLoadErr] = useState('')
+	const confetti = useRef(null)
+
+	useEffect(() => { setSound(soundOn()); document.body.classList.add('in-show'); return () => document.body.classList.remove('in-show') }, [])
+	useEffect(() => { if (quiz && phase !== 'load' && phase !== 'setup') { try { localStorage.setItem(SESSION, JSON.stringify({ title: quiz.title, teams, done })) } catch (e) {} } }, [teams, done, phase])
+
+	const item = quiz ? quiz.items[cur.item] : null
+	const question = item ? item.questions[cur.q] : null
+	const asset = (p) => {
+		if (!p) return null
+		if (assets[p]) return assets[p]
+		if (assets[`assets/${p}`]) return assets[`assets/${p}`]
+		const f = p.split('/').pop(); const k = Object.keys(assets).find((x) => x.endsWith(f))
+		return k ? assets[k] : null
+	}
+	const playable = () => order.filter((i) => !skip[i])
+
+	// ---------- loading ----------
+	const useQuiz = (data, urls) => {
+		const q = normalizeQuiz(data)
+		if (!q.items.length) { setLoadErr('This quiz has no rounds with questions yet.'); return }
+		setQuiz(q); setAssets(urls); setOrder(q.items.map((_, i) => i)); setSkip({}); setDone({})
+		setPhase('setup'); sfx.unlock(); sfx.bells()
+	}
+	const onFile = async (e) => {
+		const f = e.target.files[0]; if (!f) return
+		setLoadErr('')
+		try { const { quizData, assets: a } = await loadQuizZip(f); useQuiz(quizData, a) } catch (err) { console.error(err); setLoadErr('Sorry, that file could not be opened. Make a quiz in the Editor and save it as a .zip.') }
+		e.target.value = ''
+	}
+	const onDemo = async () => {
+		try { const r = await fetch(bp('/demo/quiz.json')); useQuiz(await r.json(), {}) } catch (e) { setLoadErr('The demo quiz could not be loaded.') }
+	}
+
+	// ---------- show flow ----------
+	const startShow = () => {
+		const n = parseInt(students)
+		if (n > 0) { const nums = Array.from({ length: n }, (_, i) => i + 1); setScratch(nums); try { localStorage.setItem('studentPickerSettingsV1', JSON.stringify({ mode: 'list', names: nums.join('\n'), removeFromPool: true, pool: nums.map(String) })) } catch (e) {} } else setScratch([])
+		setPhase('opening'); sfx.sting()
+	}
+	const afterOpening = () => {
+		if (mode === 'board') { setPhase('board'); sfx.whoosh() } else playItem(playable()[0])
+	}
+	const playItem = (idx) => {
+		if (idx === undefined) { setPhase('final'); return }
+		const round = Object.keys(done).length + 1
+		setCur({ item: idx, q: 0, round }); setRevealed(false); setMarks({}); setUnblur(false)
+		setPhase('intro'); sfx.sting()
+	}
+	const afterIntro = () => {
+		sfx.whoosh()
+		if (item.kind === 'movie') {
+			if (item.poster && asset(item.poster)) { setPhase('poster'); setTimeout(() => setUnblur(true), 300) } else setPhase('video')
+		} else setPhase('question')
+	}
+	const reveal = () => { setRevealed(true); sfx.reveal(); setTimeout(() => confetti.current?.fire(60), 250) }
+	const toMarking = () => { setMarks({}); setPhase('mark'); sfx.whoosh() }
+	const toggleMark = (i) => { setMarks((m) => { const n = { ...m }; if (n[i]) delete n[i]; else n[i] = true; return n }); sfx.pop() }
+
+	const afterMarking = () => {
+		const idx = Object.keys(marks).map(Number)
+		if (idx.length >= 2) { setPhase('racePick'); sfx.whoosh(); return }
+		if (idx.length === 1) { setRaceOrder(idx); setBonus({ [idx[0]]: 3 }); setPhase('results'); return }
+		nextQuestion()
+	}
+	const pickRace = (r) => { setRace(r); setCountdown(null); setPhase('racing') }
+	const raceFinished = (ids) => {
+		const ord = (ids || []).map(Number)
+		setRaceOrder(ord)
+		const b = {}; ord.forEach((ti, pos) => { b[ti] = ord.length - pos })
+		setBonus(b)
+		setTimeout(() => setCountdown(3), 1800)
+	}
+	useEffect(() => {
+		if (countdown === null) return
+		if (countdown === 0) { setCountdown(null); setPhase('results'); return }
+		const t = setTimeout(() => setCountdown((c) => c - 1), 900)
+		return () => clearTimeout(t)
+	}, [countdown])
+	const applyBonus = () => {
+		setTeams((ts) => ts.map((t, i) => (bonus[i] ? { ...t, score: t.score + bonus[i] } : t)))
+		setBumped(bonus); setTimeout(() => setBumped({}), 900)
+		setBonus({})
+		nextQuestion()
+	}
+	const nextQuestion = () => {
+		setRevealed(false); setMarks({})
+		if (cur.q < item.questions.length - 1) { setCur((c) => ({ ...c, q: c.q + 1 })); setPhase('question'); sfx.whoosh(); return }
+		const nd = { ...done, [cur.item]: true }
+		setDone(nd)
+		const left = playable().filter((i) => !nd[i])
+		if (mode === 'board') { setPhase(left.length ? 'board' : 'standings'); sfx.whoosh(); return }
+		setPhase('standings'); sfx.whoosh()
+	}
+	const afterStandings = () => {
+		const left = playable().filter((i) => !done[i])
+		if (!left.length) { setPhase('final'); return }
+		if (mode === 'board') setPhase('board'); else playItem(left[0])
+	}
+	const openGift = (idx) => {
+		if (done[idx] || shakeGift !== null) return
+		setShakeGift(idx); sfx.bells()
+		setTimeout(() => { setShakeGift(null); playItem(idx) }, 650)
+	}
+
+	// ---------- keyboard: Space = next / reveal, 1-9 0 = team, ` = all ----------
+	useEffect(() => {
+		const h = (e) => {
+			if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return
+			if (e.code === 'Space') {
+				e.preventDefault()
+				if (phase === 'intro') afterIntro()
+				else if (phase === 'question') (revealed ? toMarking : reveal)()
+				else if (phase === 'mark') afterMarking()
+				else if (phase === 'results') applyBonus()
+				else if (phase === 'standings') afterStandings()
+				else if (phase === 'opening') afterOpening()
+				return
+			}
+			if (phase === 'mark') {
+				let i = null
+				if (e.key >= '1' && e.key <= '9') i = +e.key - 1; else if (e.key === '0') i = 9
+				if (i !== null && i < teams.length) toggleMark(i)
+				if (e.key === '`') setMarks((m) => (Object.keys(m).length === teams.length ? {} : Object.fromEntries(teams.map((_, k) => [k, true]))))
+			}
+		}
+		window.addEventListener('keydown', h)
+		return () => window.removeEventListener('keydown', h)
+	})
+
+	// ---------- pieces ----------
+	const Scorebar = () => (
+		<div className="scorebar">
+			{teams.map((t, i) => <div key={i} className={`chip ${bumped[i] ? 'bump' : ''}`} style={{ '--c': t.color, animationDelay: `${i * 0.05}s` }}>{t.name.replace(/^Team /, '')}<b>{t.score}</b></div>)}
+		</div>
+	)
+	const kind = item ? KINDS[item.kind] : null
+	const RoundPill = () => item && (
+		<>
+			<span className="pill kind" style={{ background: kind.color }}><img src={bp(kind.img)} alt="" />Round {cur.round} · {kind.label}</span>
+			<span className="pill">Question {cur.q + 1} / {item.questions.length}</span>
+			{item.kind === 'music' && <span className="pill">🎵 {item.title}{item.artist ? ` – ${item.artist}` : ''}</span>}
+			{item.kind === 'trivia' && item.title && <span className="pill">{item.title}</span>}
+		</>
+	)
+	const toolbar = (
+		<div className="toolbtn r">
+			{scratch.length > 0 && <button className="btn ghost sm" onClick={() => setShowScratch(true)}>🎟 Students ({scratch.length})</button>}
+			<button className="btn ghost sm" onClick={() => { const v = !sound; setSound(v); setSoundOn(v) }}>{sound ? '🔊' : '🔇'}</button>
+		</div>
+	)
+
+	const correctText = () => {
+		if (!question) return ''
+		return question.correctAnswer || ''
+	}
+
+	return (
+		<div className="show">
+			<Studio snow={snow} />
+			<Confetti ref={confetti} />
+
+			{/* ---------- LOAD ---------- */}
+			{phase === 'load' && (
+				<div className="layer"><div className="center">
+					<div className="logo a-drop"><span className="l1 t-title">The Big</span><span className="l2 t-title">Christmas</span><span className="l3 t-title">Quiz</span></div>
+					<div className="panel drop a-zoom" style={{ animationDelay: '.3s' }}>
+						<img src={bp('/img/present.webp')} alt="" style={{ height: '13vh' }} />
+						<div className="h">Open your quiz</div>
+						<label className="btn big red">📂 Choose quiz file (.zip)<input type="file" accept=".zip" hidden onChange={onFile} /></label>
+						<button className="btn ghost sm" onClick={onDemo}>▶ Try the demo quiz</button>
+						{loadErr && <div style={{ color: '#ffb3bd', fontWeight: 700 }}>{loadErr}</div>}
+					</div>
+					<div className="a-up" style={{ display: 'flex', gap: '2vh', animationDelay: '.6s' }}>
+						<Link href="/editor" className="btn ghost sm">✏️ Make a quiz</Link>
+						<Link href="/" className="btn ghost sm">← Home</Link>
+					</div>
+				</div></div>
+			)}
+
+			{/* ---------- SETUP ---------- */}
+			{phase === 'setup' && quiz && (
+				<div className="layer"><div className="center" style={{ justifyContent: 'flex-start', paddingTop: '6vh' }}>
+					<div className="t-title a-drop" style={{ fontSize: 'calc(var(--u) * 4.6)', color: 'var(--gold)', textShadow: '0 .06em .1em rgba(0,0,0,.6)', textAlign: 'center' }}>{quiz.title}</div>
+					<div className="setup-grid" style={{ flex: 1 }}>
+						<div className="panel card a-left">
+							<div className="h">🎄 Teams</div>
+							<div className="seg">{[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <button key={n} className={teams.length === n ? 'on' : ''} onClick={() => setTeams((t) => makeTeams(n, t))}>{n}</button>)}</div>
+							<div className="team-edit">{teams.map((t, i) => <label key={i} style={{ '--c': t.color }}>{i + 1}<input value={t.name} onChange={(e) => setTeams((ts) => ts.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} /></label>)}</div>
+							{(() => {
+								try {
+									const s = JSON.parse(localStorage.getItem(SESSION) || 'null')
+									if (!s || s.title !== quiz.title || !s.teams?.some((t) => t.score)) return null
+									return <button className="btn ghost sm" onClick={() => { setTeams(s.teams); setDone(s.done || {}) }}>↩ Restore last game&apos;s scores ({s.teams.map((t) => t.score).join(' · ')})</button>
+								} catch (e) { return null }
+							})()}
+							<div className="seg" style={{ marginTop: 'auto' }}>
+								<button className={sound ? 'on' : ''} onClick={() => { setSound(!sound); setSoundOn(!sound) }}>{sound ? '🔊 Sound on' : '🔇 Sound off'}</button>
+								<button className={snow ? 'on' : ''} onClick={() => setSnow(!snow)}>❄ Snow {snow ? 'on' : 'off'}</button>
+								<label className="small" style={{ display: 'flex', alignItems: 'center', gap: '.5em' }}>🎟 Students <input type="number" min="1" max="99" value={students} onChange={(e) => setStudents(e.target.value)} placeholder="–" style={{ width: '4em', font: 'inherit', borderRadius: '.3em', border: 0, padding: '.2em .4em' }} /></label>
+							</div>
+						</div>
+						<div className="panel card a-right">
+							<div className="h">📋 Rounds</div>
+							<div className="seg">
+								<button className={mode === 'order' ? 'on' : ''} onClick={() => setMode('order')}>📋 Play in this order</button>
+								<button className={mode === 'board' ? 'on' : ''} onClick={() => setMode('board')}>🎁 Choose from the board</button>
+							</div>
+							<ul className="order" style={{ margin: 0, padding: 0 }}>
+								{order.map((idx, pos) => {
+									const it = quiz.items[idx]; const k = KINDS[it.kind]
+									return (
+										<li key={idx} className={skip[idx] ? 'off' : ''}>
+											<input type="checkbox" checked={!skip[idx]} onChange={() => setSkip((s) => ({ ...s, [idx]: !s[idx] }))} aria-label="Play this round" />
+											<img src={bp(k.img)} alt="" /><span className="k" style={{ background: k.color }}>{k.label}</span>
+											<span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.title || k.label} <span className="small">· {it.questions.length} Q</span></span>
+											{mode === 'order' && <>
+												<button disabled={pos === 0} onClick={() => setOrder((o) => { const c = [...o]; [c[pos - 1], c[pos]] = [c[pos], c[pos - 1]]; return c })}>▲</button>
+												<button disabled={pos === order.length - 1} onClick={() => setOrder((o) => { const c = [...o]; [c[pos + 1], c[pos]] = [c[pos], c[pos + 1]]; return c })}>▼</button>
+											</>}
+										</li>
+									)
+								})}
+							</ul>
+						</div>
+					</div>
+					<button className="btn big green a-zoom" style={{ animationDelay: '.4s' }} disabled={!playable().length} onClick={startShow}>▶ Start the show!</button>
+				</div></div>
+			)}
+
+			{/* ---------- OPENING TITLES ---------- */}
+			{phase === 'opening' && (
+				<div className="layer"><div className="center">
+					<div className="logo a-zoom"><span className="l1 t-title">Welcome to</span><span className="l2 t-title" style={{ fontSize: 'calc(var(--u) * 8)' }}><Furi text={quiz.title} /></span></div>
+					<div className="t-title a-up" style={{ fontSize: 'calc(var(--u) * 3)', animationDelay: '.8s' }}>Tonight&apos;s teams…</div>
+					<div className="teams" style={{ '--cols': Math.min(5, teams.length) }}>
+						{teams.map((t, i) => <div key={i} className="tbtn a-zoom" style={{ '--c': t.color, animationDelay: `${1.1 + i * 0.25}s`, justifyContent: 'center' }} onAnimationStart={() => sfx.pop()}>{t.name}</div>)}
+					</div>
+					<button className="btn big red a-up" style={{ animationDelay: `${1.4 + teams.length * 0.25}s` }} onClick={afterOpening}>Let&apos;s play! ▶</button>
+				</div>{toolbar}</div>
+			)}
+
+			{/* ---------- BOARD OF PRESENTS ---------- */}
+			{phase === 'board' && (() => {
+				const list = playable()
+				const n = list.length
+				const cols = n <= 4 ? n : n <= 8 ? Math.ceil(n / 2) : Math.ceil(n / 3)
+				const rows = Math.ceil(n / cols)
+				const colours = ['#c8102e', '#1f8a4f', '#2b5fc6', '#8e3bd1', '#d0600a', '#0e8a8a']
+				return (
+					<div className="layer">
+						<div className="topbar"><span className="pill" style={{ fontSize: 'calc(var(--u) * 2)' }}>🎁 Pick a present!</span><span style={{ flex: 1 }} /></div>
+						<div className="toolbtn r" style={{ top: 'calc(var(--u) * 3.8)' }}>
+							{scratch.length > 0 && <button className="btn ghost sm" onClick={() => setShowScratch(true)}>🎟 Students ({scratch.length})</button>}
+							<button className="btn ghost sm" onClick={() => window.confirm('Finish the show and reveal the winners?') && setPhase('final')}>🏁 Finish show</button>
+						</div>
+						<div className="board" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` }}>
+							{list.map((idx, k) => {
+								const it = quiz.items[idx]; const K = KINDS[it.kind]
+								const open = !!done[idx]
+								return (
+									<button key={idx} className={`gift ${open ? 'open' : ''} ${shakeGift === idx ? 'shake' : ''}`} style={{ '--gc': `linear-gradient(160deg, ${colours[k % colours.length]}, color-mix(in srgb, ${colours[k % colours.length]} 60%, #000))`, background: `linear-gradient(160deg, ${colours[k % colours.length]}, color-mix(in srgb, ${colours[k % colours.length]} 55%, #000))`, animationDelay: `${k * 0.08}s` }} onClick={() => openGift(idx)}>
+										<span className="rib-v" /><span className="rib-h" />
+										<div className="tag"><img src={bp(K.img)} alt="" /><b>{k + 1}</b><small>{K.label}{it.kind === 'trivia' && it.title ? `: ${it.title}` : ''}</small></div>
+										{open && <span className="done">✓ Opened</span>}
+									</button>
+								)
+							})}
+						</div>
+						<Scorebar />
+					</div>
+				)
+			})()}
+
+			{/* ---------- ROUND INTRO STING ---------- */}
+			{phase === 'intro' && item && (
+				<div className="sting" style={{ '--sc': kind.color }}>
+					<div className="burst" /><div className="flash" />
+					<div className="rnum t-title">{`ROUND ${cur.round}`.split('').map((c, i) => <span key={i} style={{ animationDelay: `${0.08 + i * 0.05}s` }}>{c === ' ' ? ' ' : c}</span>)}</div>
+					<img className="ricon" src={bp(kind.img)} alt="" />
+					<div className="ribbon t-title">{kind.round}</div>
+					<div className="rsub">{item.kind === 'trivia' ? (item.title || '') : item.kind === 'music' ? 'Listen carefully… which word is missing?' : 'Watch the clip carefully!'} · {item.questions.length} question{item.questions.length === 1 ? '' : 's'}</div>
+					<div className="rgo"><button className="btn big" onClick={afterIntro}>Let&apos;s go! ▶</button></div>
+				</div>
+			)}
+
+			{/* ---------- MOVIE: poster reveal, then the clip ---------- */}
+			{phase === 'poster' && item && (
+				<div className="poster-reveal" onClick={() => setPhase('video')}>
+					{/* eslint-disable-next-line @next/next/no-img-element */}
+					<img src={asset(item.poster)} alt="" style={{ filter: unblur ? 'blur(0)' : 'blur(46px)', transform: unblur ? 'scale(1)' : 'scale(1.08)' }} />
+					<button className="btn big red a-up" style={{ animationDelay: '2s' }} onClick={() => setPhase('video')}>🎬 Watch the clip</button>
+				</div>
+			)}
+			{phase === 'video' && item && (
+				<div className="video-full">
+					<video src={asset(item.video)} controls autoPlay playsInline controlsList="nodownload" />
+					<div className="vbar"><span className="t-title" style={{ fontSize: 'calc(var(--u) * 2.4)', color: 'var(--gold)' }}>🎬 {item.questions.length} question{item.questions.length === 1 ? '' : 's'} to follow</span><span style={{ flex: 1 }} /><button className="btn" onClick={() => { setPhase('question'); sfx.whoosh() }}>Go to the questions ▶</button></div>
+				</div>
+			)}
+
+			{/* ---------- QUESTION ---------- */}
+			{phase === 'question' && item && question && (
+				<div className="layer" key={`q-${cur.item}-${cur.q}`}>
+					<div className="topbar"><RoundPill /></div>
+					{toolbar}
+					{item.kind === 'music'
+						? <MusicQuestion item={item} q={question} revealed={revealed} />
+						: <QuestionView q={question} imageUrl={question.image ? asset(question.image) : null} revealed={revealed} />}
+					<div className="qactions">
+						{!revealed
+							? <button className="btn big a-up" style={{ animationDelay: '1s' }} onClick={reveal}>✨ Reveal the answer</button>
+							: <button className="btn big green a-zoom" onClick={toMarking}>Who got it right? ▶</button>}
+					</div>
+					<Scorebar />
+					<div className="hint-keys">Space = next</div>
+				</div>
+			)}
+
+			{/* ---------- WHO GOT IT RIGHT? ---------- */}
+			{phase === 'mark' && item && (
+				<div className="layer">
+					<div className="topbar"><RoundPill /></div>
+					<div className="mark">
+						<div className="panel answer-was a-flip"><small>THE ANSWER WAS</small><b className="t-title"><Furi text={correctText()} /></b></div>
+						<div className="t-title a-up" style={{ fontSize: 'calc(var(--u) * 4)', animationDelay: '.2s' }}>Who got it right?</div>
+						<div className="teams" style={{ '--cols': teams.length <= 4 ? 2 : teams.length <= 6 ? 3 : teams.length <= 8 ? 4 : 5 }}>
+							{teams.map((t, i) => (
+								<button key={i} className={`tbtn a-zoom ${marks[i] ? 'on' : ''}`} style={{ '--c': t.color, animationDelay: `${0.3 + i * 0.06}s` }} onClick={() => toggleMark(i)}>
+									<kbd>{i === 9 ? 0 : i + 1}</kbd>{t.name}<span className="ok">{marks[i] ? '✓' : ''}</span>
+								</button>
+							))}
+						</div>
+						{(() => {
+							const c = Object.keys(marks).length
+							const label = c >= 2 ? `🏁 Race for points! (${c} teams)` : c === 1 ? '⭐ +3 points!' : (cur.q < item.questions.length - 1 ? 'Nobody? Next question ▶' : 'Nobody? Finish the round ▶')
+							return <button className={`btn big ${c >= 2 ? 'red' : c === 1 ? '' : 'ghost'} a-up`} style={{ animationDelay: '.6s' }} onClick={afterMarking}>{label}</button>
+						})()}
+					</div>
+					<Scorebar />
+					<div className="hint-keys">1–9, 0 = team · ` = all · Space = next</div>
+				</div>
+			)}
+
+			{/* ---------- RACE ---------- */}
+			{phase === 'racePick' && (
+				<div className="layer">
+					<div className="topbar"><span className="t-title a-drop" style={{ fontSize: 'calc(var(--u) * 4.4)', color: 'var(--gold)', textShadow: '0 .06em .1em rgba(0,0,0,.6)', flex: 1, textAlign: 'center' }}>🏁 Pick a race!</span></div>
+					<div className="toolbtn l"><button className="btn ghost sm" onClick={() => setPhase('mark')}>← Back</button></div>
+					<div className="races">
+						{RACE_LIST.map((r, i) => (
+							<button key={r.id} className={`race-card ${['santa', 'ski'].includes(r.id) ? 'xmas' : ''}`} style={{ animationDelay: `${i * 0.04}s` }} onClick={() => pickRace(r)}>
+								<RaceThumb race={r} /><span>{r.emoji} {r.name}</span>
+							</button>
+						))}
+					</div>
+				</div>
+			)}
+			{phase === 'racing' && race && (
+				<div className="layer" style={{ zIndex: 25, background: '#000' }}>
+					<div style={{ height: '6vh', display: 'flex', alignItems: 'center', gap: '1em', padding: '0 1em', background: 'linear-gradient(180deg,#18245e,#0b1233)', borderBottom: '.4vh solid var(--gold)' }}>
+						<button className="btn ghost sm" onClick={() => setPhase('racePick')}>← Back</button>
+						<span className="t-title" style={{ fontSize: '3vh', color: 'var(--gold)' }}>{race.emoji} {race.name}</span>
+					</div>
+					<div style={{ flex: 1, position: 'relative' }}>
+						<RaceGame key={race.id} race={race} racers={Object.keys(marks).map(Number).map((i) => ({ id: String(i), name: teams[i].name, color: teams[i].color }))} duration={14} onFinish={raceFinished} />
+						{countdown !== null && (
+							<div className="overlay"><div className="t-title a-zoom" key={countdown} style={{ fontSize: '30vh', color: '#fff', textShadow: '0 0 6vh var(--red)' }}>{countdown}</div></div>
+						)}
+					</div>
+				</div>
+			)}
+			{phase === 'results' && (
+				<div className="layer">
+					<Standings teams={teams} bonus={bonus} startOrder={[...raceOrder, ...teams.map((_, i) => i).filter((i) => !raceOrder.includes(i))]} title={raceOrder.length > 1 ? '🏁 Race results' : '⭐ Bonus points!'}>
+						<button className="btn big green" onClick={applyBonus}>Continue ▶</button>
+					</Standings>
+					<div className="hint-keys">Space = next</div>
+				</div>
+			)}
+
+			{/* ---------- SCORES BETWEEN ROUNDS ---------- */}
+			{phase === 'standings' && (
+				<div className="layer">
+					<Standings teams={teams} title={`Scores after Round ${cur.round}`} subtitle={`${playable().filter((i) => !done[i]).length} round${playable().filter((i) => !done[i]).length === 1 ? '' : 's'} to go`}>
+						<button className="btn big green" onClick={afterStandings}>{playable().some((i) => !done[i]) ? 'Next round ▶' : 'And the winner is… ▶'}</button>
+					</Standings>
+				</div>
+			)}
+
+			{/* ---------- FINAL ---------- */}
+			{phase === 'final' && <Final teams={teams} confetti={confetti} onBack={() => setPhase(mode === 'board' ? 'board' : 'setup')} />}
+
+			{/* ---------- student picker (his scratch card tool) ---------- */}
+			{showScratch && (
+				<div className="overlay" style={{ zIndex: 60 }}>
+					<div style={{ width: 'min(92vw, 900px)', display: 'flex', flexDirection: 'column', gap: '1vh' }}>
+						<div style={{ display: 'flex', alignItems: 'center' }}><span className="h" style={{ flex: 1 }}>🎟 Student picker</span><button className="btn red sm" onClick={() => {
+							try { const s = JSON.parse(localStorage.getItem('studentPickerSettingsV1') || '{}'); if (Array.isArray(s.pool)) setScratch(s.pool.map(Number).filter((n) => !isNaN(n))) } catch (e) {}
+							setShowScratch(false)
+						}}>✕ Close</button></div>
+						<iframe src={bp('/scratch/scratch.html')} title="Student picker" style={{ width: '100%', height: '72vh', border: '.4vh solid var(--gold)', borderRadius: '1.6vh' }} />
+					</div>
+				</div>
+			)}
+		</div>
+	)
+}
+
+// The big finish: last place first, drum roll, then the winners.
+function Final ({ teams, confetti, onBack }) {
+	const sorted = teams.map((t, i) => ({ ...t, i })).sort((a, b) => b.score - a.score)
+	const [shown, setShown] = useState(0) // how many rows revealed (from the bottom)
+	const [winner, setWinner] = useState(false)
+	useEffect(() => {
+		const T = []
+		const n = sorted.length
+		for (let k = 1; k < n; k++) T.push(setTimeout(() => { setShown(k); sfx.whoosh() }, 900 + (k - 1) * 1300))
+		const rollAt = 900 + (n - 1) * 1300
+		let stop = () => {}
+		T.push(setTimeout(() => { stop = sfx.drumroll(3) }, rollAt))
+		T.push(setTimeout(() => { stop(); setShown(n); setWinner(true); sfx.cymbal(); sfx.fanfare(); confetti.current?.fire(260); setTimeout(() => confetti.current?.fire(200), 900) }, rollAt + 3000))
+		return () => { T.forEach(clearTimeout); stop() }
+	}, [])
+	const top = sorted[0]
+	const ties = sorted.filter((t) => t.score === top.score)
+	const rowH = Math.min(8, 46 / Math.max(1, sorted.length))
+	return (
+		<div className="layer">
+			<div className="stand" style={{ gap: '2vh' }}>
+				<div className="final-title t-title a-drop">{winner ? '🏆 The winners! 🏆' : 'And the winner is…'}</div>
+				{winner && (
+					<div className="winner">
+						{/* eslint-disable-next-line @next/next/no-img-element */}
+						<img className="trophy" src={bp('/img/trophy.webp')} alt="" />
+						<div style={{ display: 'flex', gap: '2vh', flexWrap: 'wrap', justifyContent: 'center' }}>{ties.map((t) => <div key={t.i} className="wname t-title" style={{ '--c': t.color }}>{t.name} · {t.score}</div>)}</div>
+					</div>
+				)}
+				<div className="rows" style={{ height: `${rowH * (sorted.length - (winner ? ties.length : 0))}vh`, width: 'min(80vw, 90vh)' }}>
+					{sorted.filter((t) => !winner || t.score !== top.score).map((t, pos, arr) => {
+						const fromBottom = sorted.length - 1 - sorted.indexOf(t)
+						const vis = fromBottom < shown
+						return (
+							<div key={t.i} className={`row ${vis ? '' : 'hidden'}`} style={{ '--c': t.color, height: `${rowH - 0.8}vh`, fontSize: `${rowH * 0.42}vh`, transform: vis ? `translateY(${pos * rowH}vh)` : undefined, top: vis ? 0 : `${pos * rowH}vh` }}>
+								<span className="pos">{sorted.indexOf(t) + 1}</span><span className="nm">{t.name}</span><span className="sc">{t.score}</span>
+							</div>
+						)
+					})}
+				</div>
+				{winner && <div className="a-up" style={{ animationDelay: '1.5s', display: 'flex', gap: '2vh' }}><button className="btn ghost" onClick={onBack}>← Back</button></div>}
+			</div>
+			{winner && <img src={bp('/img/kusudama.webp')} alt="" className="deco a-drop" style={{ top: '4vh', left: '6vw', height: '26vh' }} />}
+			{winner && <img src={bp('/img/kusudama.webp')} alt="" className="deco a-drop" style={{ top: '4vh', right: '6vw', height: '26vh', transform: 'scaleX(-1)' }} />}
+			{winner && <img src={bp('/img/santa.webp')} alt="" className="deco a-right" style={{ bottom: 0, right: '2vw', height: '34vh', animationDelay: '.6s' }} />}
+			{winner && <img src={bp('/img/snowman.webp')} alt="" className="deco a-left" style={{ bottom: 0, left: '2vw', height: '30vh', animationDelay: '.8s' }} />}
+		</div>
+	)
+}

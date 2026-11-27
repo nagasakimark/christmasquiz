@@ -1,0 +1,15 @@
+# 🎄 The Big Christmas Quiz
+
+A Christmas version of Scene It for the classroom TV: movie-clip rounds, sing-along lyric rounds (from Listen Up / Christmas Music) and trivia rounds, with a quiz-show look. After each answer the teacher marks which teams got it right, and those teams race for points.
+
+- **/play** – the show. Open a quiz `.zip` (or try the demo). Choose teams, then play the rounds in your running order or let the class pick presents from a board.
+- **/editor** – make a quiz: add movie clips, songs and trivia rounds, put them in order, write the questions, save one `.zip`.
+- Keys in the show: `Space` = next / reveal · `1`–`9`, `0` = mark a team · `` ` `` = all teams.
+
+Songs for music rounds come from `https://nagasakimark.github.io/christmasmusic/songs/` and `https://nagasakimark.github.io/listenup/songs/` (add songs to those sites' `songs.txt`).
+
+## Credits
+- Illustrations: いらすとや (https://www.irasutoya.com/) – snowy night town, Christmas tree, snowman, reindeer, Santa, sleigh, present, holly & fairy-light corners, clapperboard, music notes, question mark, trophy, kusudama, buzzer (16 pictures, within the 20-per-work limit).
+- Fonts: Luckiest Guy (Apache License 2.0), Fredoka (SIL Open Font License 1.1).
+- Sound effects are generated in the browser (Web Audio), no sound files.
+- Built from nagasakimark/sceneit (race mini-games, editor, student picker).
