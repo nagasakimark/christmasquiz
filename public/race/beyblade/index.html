@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Christmas Spinning Tops</title>
+    <script src="Public/matter.min.js"></script>
+    <script src="Public/pixi.min.js"></script>
+    <style>
+        body { margin: 0; overflow: hidden; background: url('../../scenes/snow.jpg') center / cover no-repeat; }
+        canvas { display: block; }
+        /* Hide all original UI elements */
+        #SetupScreen, #JoinScreen, #LobbyHost, #StartConfirm, #CountDown, #LobbyClient, #GameEnd, #rounds, #clientmessage, #playerCol, #localplname, #winner, #hostID {
+            display: none !important;
+        }
+        /* Score tracker panel */
+        #scoreTracker {
+            position: fixed;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            pointer-events: none;
+            min-width: 210px;
+            max-width: 260px;
+        }
+        .tracker-row {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            background: #fff8ea;
+            box-shadow: 0 3px 8px rgba(60,40,30,.3);
+            border-radius: 10px;
+            padding: 8px 13px;
+            font-family: 'Arial', sans-serif;
+            font-size: 15px;
+            font-weight: bold;
+            color: #3a2a20;
+            transition: background 0.4s, opacity 0.4s;
+            backdrop-filter: blur(3px);
+        }
+        .tracker-row.eliminated {
+            opacity: 0.85;
+            background: #dfe3ea;
+        }
+        .tracker-row.winner {
+            background: #ffd23f;
+            box-shadow: 0 0 14px rgba(34,197,94,0.55);
+        }
+        .tracker-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            border: 2px solid rgba(255,255,255,0.4);
+        }
+        .tracker-name {
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .tracker-badge {
+            font-size: 13px;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="board"></canvas>
+    <div id="scoreTracker"></div>
+    
+    <!-- Dummy UI elements to prevent script errors if referenced -->
+    <div id="SetupScreen"></div>
+    <div id="JoinScreen"></div>
+    <div id="LobbyHost"></div>
+    <div id="StartConfirm"></div>
+    <div id="CountDown"></div>
+    <div id="LobbyClient"></div>
+    <div id="GameEnd"></div>
+    <div id="rounds"></div>
+    <div id="clientmessage"></div>
+    <div id="playerCol"></div>
+    <div id="localplname"></div>
+    <div id="winner"></div>
+    <div id="hostID"></div>
+    <input id="fname" type="hidden">
+    <input id="lname" type="hidden">
+
+    <!-- Load Game Scripts -->
+    <script src="Public/HT.min.js"></script>
+    <script src="Public/gscript.js"></script>
+    <script src="Public/particles.js"></script>
+    <script src="Public/script.js"></script>
+
+    <script>
+        // Integration Logic
+        window.onload = function() {
+            // Force Host Mode for Logic Execution
+            isHost = true;
+            
+            // 1. Get Teams from LocalStorage
+            let teams = [];
+            try {
+                // Determine passed configuration
+                // SceneIt sets 'sceneItTeamNames' with IDs ["1", "3"]
+                // SceneIt sets 'sceneItSession' with full teams array
+                
+                const sessionStr = localStorage.getItem('sceneItSession');
+                const racingNamesStr = localStorage.getItem('sceneItTeamNames');
+                
+                if (sessionStr) {
+                    const session = JSON.parse(sessionStr);
+                    const allTeams = session.teams || [];
+                    
+                    if (racingNamesStr) {
+                        const racingIndices = JSON.parse(racingNamesStr); // e.g. ["1", "3"] set by handleContinueFromScoring
+                        
+                        // Map racingIndices to actual team objects
+                        // racingIndex "1" -> allTeams[0]
+                        teams = racingIndices.map(numStr => {
+                             const idx = (numStr === '0' ? 9 : parseInt(numStr) - 1); // 1->0, 2->1 ... 0->9
+                             return allTeams[idx];
+                        }).filter(t => t);
+                    } else {
+                        // Fallback: Use all teams
+                        teams = allTeams;
+                    }
+                }
+            } catch (e) {
+                console.error("Error loading teams:", e);
+            }
+
+            // Fallback for testing directly or if localStorage empty
+            if (teams.length === 0) {
+                 console.log("No teams found in localStorage, using defaults.");
+                 teams = [
+                     {name: "Red Team", color: "#ff0000"},
+                     {name: "Blue Team", color: "#0000ff"},
+                     {name: "Green Team", color: "#00ff00"},
+                     {name: "Yellow Team", color: "#ffff00"}
+                 ];
+            }
+
+            // 2. Setup Game
+            // Clear existing if any (script.js initializes Players=[])
+            Players = [];
+            gPlayers = [];
+
+            // Add Players
+            teams.forEach(t => {
+                addCustomCPUPlayer(t.name, t.color);
+            });
+
+            // Initialise score tracker with the teams we're actually using
+            if(window.initScoreTracker) window.initScoreTracker(teams);
+
+            // 3. Start Game
+            // Create game instance with 1 round
+            game = new Game(1); // 1 Round
+            
+            // Delay slightly to let Pixi init
+            setTimeout(() => {
+                game.start();
+                
+                // Override game.endround to call parent
+                // We do this here because Game might be re-instantiated
+                const originalEnd = game.endround;
+                game.endround = function() {
+                    // Construct results: [Winner, 2nd, ..., Loser]
+                    // My modified script.js populates game.eliminated = [Loser, ..., Winner]
+                    const resultsArray = [...game.eliminated].reverse(); 
+                    console.log("Game Over. Results (Names):", resultsArray);
+                    
+                    // Map Team Names back to IDs expected by scene-it.js
+                    // Reconstruct the lookup map from the teams array we used
+                    let nameToIdMap = {};
+                    // We need the ORIGINAL full list of teams to match indices correctly
+                    // Or at least match the names we have to their "implied" IDs if we can get them.
+                    
+                    // Try to get original session to find true IDs
+                    try {
+                        const session = JSON.parse(localStorage.getItem('sceneItSession'));
+                        if(session && session.teams) {
+                            session.teams.forEach((t, i) => {
+                                const id = (i + 1) === 10 ? '0' : String(i + 1);
+                                nameToIdMap[t.name] = id;
+                            });
+                        }
+                    } catch(e) {}
+                    
+                    // If map is empty (fallback mode), maybe just pass names logic if scene-it supported it?
+                    // But scene-it expects numeric strings "1".."9","0".
+                    
+                    const finalOrder = resultsArray.map(name => {
+                        if (nameToIdMap[name]) return nameToIdMap[name];
+                        // Fallback: if we just used testing names, we can't map them to IDs useful for the parent app
+                        // But if we are in testing mode, it doesn't matter.
+                        return name; 
+                    });
+                    
+                    console.log("Reporting to parent:", finalOrder);
+
+                    if (window.parent && window.parent.raceFinished) {
+                        try {
+                            window.parent.raceFinished(finalOrder);
+                        } catch(e) { console.error("Error sending results:", e); }
+                    } else {
+                         console.warn("Parent raceFinished not found. Results:", finalOrder);
+                    }
+                };
+            }, 500);
+        };
+        
+        // Polyfill checks
+        if(typeof updateLeaderboard === 'undefined') window.updateLeaderboard = function(){};
+        if(typeof roundUI === 'undefined') window.roundUI = function(){};
+        if(typeof gameEnded === 'undefined') window.gameEnded = function(){};
+        if(typeof startCountdown === 'undefined') window.startCountdown = function(){};
+
+        // Score tracker
+        var _trackerTeams = {};
+        var _firstEliminatedEl = null;
+
+        function ordinal(n) {
+            var v = n % 100;
+            if(v >= 11 && v <= 13) return n + 'th';
+            switch(v % 10) {
+                case 1: return n + 'st';
+                case 2: return n + 'nd';
+                case 3: return n + 'rd';
+                default: return n + 'th';
+            }
+        }
+
+        window.initScoreTracker = function(teams) {
+            _trackerTeams = {};
+            _firstEliminatedEl = null;
+            var panel = document.getElementById('scoreTracker');
+            panel.innerHTML = '';
+            teams.forEach(function(t) {
+                _trackerTeams[t.name] = t;
+                var row = document.createElement('div');
+                row.className = 'tracker-row';
+                row.id = 'tr-' + encodeURIComponent(t.name);
+                row.style.borderLeft = '3px solid ' + (t.color || '#fff');
+                row.innerHTML =
+                    '<div class="tracker-dot" style="background:' + (t.color||'#fff') + '"></div>' +
+                    '<span class="tracker-name">' + t.name + '</span>' +
+                    '<span class="tracker-badge">🎄</span>';
+                panel.appendChild(row);
+            });
+        };
+
+        window.updateScoreTracker = function(name, points, total) {
+            var panel = document.getElementById('scoreTracker');
+            var row = document.getElementById('tr-' + encodeURIComponent(name));
+            if(!row) return;
+            var t = _trackerTeams[name] || {};
+            var rank = total - points + 1;
+            var isWinner = (points === total);
+            var medal = isWinner ? '🏆' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : ordinal(rank);
+
+            row.className = 'tracker-row ' + (isWinner ? 'winner' : 'eliminated');
+            row.innerHTML =
+                '<div class="tracker-dot" style="background:' + (t.color||'#fff') + '"></div>' +
+                '<span class="tracker-name">' + name + '</span>' +
+                '<span class="tracker-badge">' + medal + ' ' + points + 'pt</span>';
+
+            if(isWinner) {
+                // Winner floats to top
+                panel.insertBefore(row, panel.firstChild);
+            } else {
+                // Each new eliminated row goes just above the previous first-eliminated,
+                // so higher-point eliminations stack on top (descending points order)
+                if(_firstEliminatedEl && _firstEliminatedEl.parentNode === panel) {
+                    panel.insertBefore(row, _firstEliminatedEl);
+                } else {
+                    panel.appendChild(row);
+                }
+                _firstEliminatedEl = row;
+            }
+        };
+
+    </script>
+</body>
+</html>
