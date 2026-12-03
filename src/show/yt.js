@@ -51,7 +51,8 @@ export async function createPlayer (mount, videoId, { onState, onError } = {}) {
 						// Play from `from` and pause by itself at `to`.
 						playSegment (from, to, onDone) {
 							clearInterval(timer)
-							api.seek(from); api.play()
+							if (from !== null) api.seek(from)
+							api.play()
 							timer = setInterval(() => {
 								if (isPlaying && api.time() >= to) {
 									clearInterval(timer); api.pause()

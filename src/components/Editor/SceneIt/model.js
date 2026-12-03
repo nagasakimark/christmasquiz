@@ -24,7 +24,7 @@ export const newMusic = (song, songUrl) => ({ id: uid(), kind: 'music', title: s
 export const newFileMusic = (video, lyrics, title) => ({ id: uid(), kind: 'music', title, artist: '', video, offset: 0, lyrics, questions: [] })
 // Same song, played as "Last one standing"
 export const toStanding = (song) => ({ ...song, kind: 'standing', questions: [], words: autoWords(song.lyrics) })
-export const newMusicQuestion = (line) => ({ presents: 1, id: uid(), line, ctx: 1, blanks: [], answers: ['', '', '', ''], correct: Math.floor(Math.random() * 4) })
+export const newMusicQuestion = (line) => ({ id: uid(), line, ctx: 1, blanks: [], answers: ['', '', '', ''], correct: Math.floor(Math.random() * 4) })
 export const musicAnswer = (item, q) => [...q.blanks].sort((a, b) => a - b).map((i) => item.lyrics[q.line].words[i][1]).join(' ')
 // Video times for a music question: start a little before the context lines, stop just after the line.
 export function musicTimes (item, q) {
@@ -151,7 +151,7 @@ function reopenQuestions (m, lyrics, off, source) {
 		let line = lyrics.findIndex((l) => Math.abs(l.t + off - tl.t) < 0.05)
 		if (line < 0) line = 0
 		const answers = [...q.answers, '', '', '', ''].slice(0, 4)
-		return { id: q.id || uid(), presents: q.presents || 1, line, ctx: q.target, blanks: q.blanks, answers, correct: Math.max(0, answers.findIndex((a) => a.trim() === (q.correctAnswer || '').trim())) }
+		return { id: q.id || uid(), line, ctx: q.target, blanks: q.blanks, answers, correct: Math.max(0, answers.findIndex((a) => a.trim() === (q.correctAnswer || '').trim())) }
 	})
 	return { id: m.id || uid(), kind: 'music', title: m.title || '', artist: m.artist || '', ...source, offset: off, lyrics, questions }
 }
@@ -263,7 +263,7 @@ export async function buildQuizZip ({ title, theme, movies, compress, onProgress
 					const { from, to } = musicTimes(m, q)
 					const s0 = Math.max(0, q.line - q.ctx)
 					const lines = m.lyrics.slice(s0, q.line + 1).map(shift)
-					return { id: q.id, presents: q.presents || 1, from: +from.toFixed(2), to: +to.toFixed(2), lines, target: lines.length - 1, blanks: [...q.blanks].sort((a, b) => a - b), answers: q.answers.map((a) => a.trim()), correctAnswer: (q.answers[q.correct] || '').trim() }
+					return { id: q.id, from: +from.toFixed(2), to: +to.toFixed(2), lines, target: lines.length - 1, blanks: [...q.blanks].sort((a, b) => a - b), answers: q.answers.map((a) => a.trim()), correctAnswer: (q.answers[q.correct] || '').trim() }
 				})
 			})
 			continue

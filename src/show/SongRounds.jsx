@@ -63,45 +63,45 @@ function useKeys (handler) {
 	})
 }
 
-// ---------- missing words: the song stops at each one, one race at the very end ----------
-export function SongRound ({ item, videoUrl, teams, onAward, onEnd }) {
+// ---------- missing words: the song stops after each line, presents are opened at the end ----------
+export function SongRound ({ item, videoUrl, teams, onEnd }) {
 	const lines = useRef(songLines(item)).current
+	// in song order, so the song only ever moves forwards
+	const questions = useRef([...item.questions].sort((a, b) => a.lines[a.target].t - b.lines[b.target].t)).current
 	const song = useSongPlayer(item, videoUrl)
 	const [n, setN] = useState(0)
 	const [stage, setStage] = useState('start') // start | playing | paused | asking | revealed
 	const [marks, setMarks] = useState({})
 	const [gifts, setGifts] = useState({}) // presents won in this song
-	const q = item.questions[n]
-	const value = q.presents || 1
-	const last = n === item.questions.length - 1
+	const q = questions[n]
+	const target = q.lines[q.target]
+	const last = n === questions.length - 1
 
-	const run = (from, to, then) => {
-		setStage((s) => (s === 'revealed' ? s : 'playing'))
-		song.player.current?.playSegment(from, to, then)
+	// let the whole line be sung out: up to the next line (but not through a long instrumental)
+	const stopAt = (question) => {
+		const line = question.lines[question.target]
+		const after = lines.find((l) => l.t > line.t + 0.05)
+		return Math.max(line.e + 0.25, Math.min(after ? after.t - 0.05 : Infinity, line.e + 2))
 	}
 	const ask = () => { setStage('asking'); sfx.bells() }
-	const start = () => run(q.from, q.to, ask)
-	const pause = () => { song.player.current?.stopSegment(); song.player.current?.pause(); setStage('paused') }
-	const resume = () => run(song.time(), q.to, ask)
-	const hearAgain = () => { song.player.current?.playSegment(Math.max(q.from, q.lines[q.target].t - 1.2), q.to) }
+	const run = (from, question = q) => { setStage('playing'); song.player.current?.playSegment(from, stopAt(question), ask) }
+	const halt = () => { song.player.current?.stopSegment(); song.player.current?.pause() }
+	const start = () => run(q.from)
+	const pause = () => { halt(); setStage('paused') }
+	const resume = () => run(null)
+	const hearAgain = () => { song.player.current?.playSegment(Math.max(q.from, target.t - 1.2), stopAt(q)) }
 	const reveal = () => { setStage('revealed'); sfx.reveal(); hearAgain() }
-	const skipToAnswer = () => { song.player.current?.stopSegment(); song.player.current?.pause(); setStage('asking') }
+	const skipToAnswer = () => { halt(); setStage('asking') }
 	const toggle = (i) => { setMarks((m) => ({ ...m, [i]: !m[i] })); sfx.pop() }
 
 	const carryOn = () => {
-		const won = teams.map((_, i) => i).filter((i) => marks[i])
-		if (won.length) {
-			onAward(won, value)
-			setGifts((g) => won.reduce((all, i) => ({ ...all, [i]: (all[i] || 0) + value }), g))
-		}
+		const total = teams.map((_, i) => (gifts[i] || 0) + (marks[i] ? 1 : 0))
+		setGifts(Object.assign({}, total))
 		setMarks({})
-		if (last) { song.player.current?.stopSegment(); song.player.current?.pause(); onEnd(); return }
-		const next = item.questions[n + 1]
+		if (last) { halt(); onEnd(total); return }
 		setN(n + 1)
-		setStage('playing')
-		// carry on from where the song stopped (or jump back if the next line is earlier)
-		const from = next.to > q.to + 0.5 ? q.to - 0.2 : next.from
-		song.player.current?.playSegment(from, next.to, () => { setStage('asking'); sfx.bells() })
+		// no jumping about: the song just carries on from where it is
+		run(null, questions[n + 1])
 	}
 
 	const main = { start, playing: skipToAnswer, paused: resume, asking: reveal, revealed: carryOn }
@@ -113,33 +113,32 @@ export function SongRound ({ item, videoUrl, teams, onAward, onEnd }) {
 	})
 
 	// wrapped-up words: every missing word not yet revealed, and repeats of the current one
-	const secret = new Set(q.blanks.map((i) => normWord(q.lines[q.target].words[i][1])))
-	const hidden = (line, k) => item.questions.some((other, j) => {
+	const secret = new Set(q.blanks.map((i) => normWord(target.words[i][1])))
+	const hidden = (line, k) => questions.some((other, j) => {
 		if (j < n || (j === n && stage === 'revealed')) return false
-		const target = other.lines[other.target]
-		return Math.abs(target.t - line.t) < 0.05 && other.blanks.includes(k)
+		return Math.abs(other.lines[other.target].t - line.t) < 0.05 && other.blanks.includes(k)
 	}) || (stage !== 'revealed' && secret.has(normWord(line.words[k][1])))
 
 	const asking = stage === 'asking' || stage === 'revealed'
 	return (
 		<>
 			<div className={`song ${asking ? 'asking' : ''}`}>
-				<Screen song={song} videoUrl={videoUrl} lines={lines} hidden={hidden} hold={stage === 'asking' ? q.lines[q.target].t : undefined} />
+				<Screen song={song} videoUrl={videoUrl} lines={lines} hidden={hidden} hold={stage === 'asking' ? target.t : undefined} />
 				{asking && <Answers key={n} answers={q.answers} correctAnswer={q.correctAnswer} revealed={stage === 'revealed'} delay={0.1} oneCol />}
 			</div>
 			<div className="songbar">
-				<span className="pill">Word {n + 1} / {item.questions.length} · {'🎁'.repeat(value)}</span>
+				<span className="pill">Word {n + 1} / {questions.length}</span>
 				{stage === 'start' && <button className="btn green" disabled={!song.ready} onClick={start}>▶ Play the song</button>}
 				{stage === 'playing' && <><button className="btn ghost sm" onClick={pause}>⏸ Pause</button><button className="btn ghost sm" onClick={skipToAnswer}>⏭ Answer now</button></>}
 				{stage === 'paused' && <button className="btn green" onClick={resume}>▶ Keep playing</button>}
 				{stage === 'asking' && <><button className="btn ghost sm" onClick={hearAgain}>↺ Hear it again</button><button className="btn" onClick={reveal}>✨ Reveal</button></>}
-				{stage === 'revealed' && <button className="btn green" onClick={carryOn}>{last ? '🏁 To the race!' : '▶ Carry on'}</button>}
+				{stage === 'revealed' && <button className="btn green" onClick={carryOn}>{last ? '🎁 Open the presents!' : '▶ Carry on'}</button>}
 				{song.error && <button className="btn ghost sm" onClick={stage === 'revealed' ? carryOn : reveal}>Carry on without sound ▶</button>}
 			</div>
 			<div className="giftbar">
 				{teams.map((t, i) => (
 					<button key={i} disabled={stage !== 'revealed'} className={`gteam ${marks[i] ? 'on' : ''}`} style={{ '--c': t.color }} onClick={() => toggle(i)}>
-						<kbd>{i === 9 ? 0 : i + 1}</kbd>{t.name.replace(/^Team /, '')}<b>🎁{(gifts[i] || 0) + (marks[i] ? value : 0)}</b>
+						<kbd>{i === 9 ? 0 : i + 1}</kbd>{t.name.replace(/^Team /, '')}<b>🎁{(gifts[i] || 0) + (marks[i] ? 1 : 0)}</b>
 					</button>
 				))}
 			</div>
@@ -153,20 +152,22 @@ export function LastOneStanding ({ item, videoUrl, teams, onFinish }) {
 	const song = useSongPlayer(item, videoUrl)
 	const words = useRef((() => {
 		const times = firstTimes(lines)
-		return item.words.map((w) => times.get(normWord(w))).filter(Boolean).sort((a, b) => a.key.localeCompare(b.key))
+		return item.words.map((w) => times.get(normWord(w))).filter(Boolean).sort((a, b) => a.at - b.at)
 	})()).current
 	const [stage, setStage] = useState('pick') // pick | playing | paused | over
 	const [choice, setChoice] = useState({}) // team -> word key
 	const [turn, setTurn] = useState(0)
 	const [out, setOut] = useState({}) // team -> points (set when they sit down)
-	const share = words.length < teams.length // not enough words to go round
+	const [gone, setGone] = useState([]) // words that have been sung and flown away
+	const [finale, setFinale] = useState(false) // the final word grows
 	const allPicked = teams.every((_, i) => choice[i])
-	const alive = teams.map((_, i) => i).filter((i) => out[i] === undefined)
+	const chosen = words.filter((w) => Object.values(choice).includes(w.key))
+	const finalWord = allPicked ? chosen[chosen.length - 1] : null // words are in sung order below
+
+	const board = useRef([...words].sort((a, b) => a.key.localeCompare(b.key))).current
 
 	const pick = (key) => {
 		if (stage !== 'pick') return
-		const taken = !share && Object.entries(choice).some(([i, k]) => k === key && +i !== turn)
-		if (taken) return
 		const next = { ...choice, [turn]: key }
 		setChoice(next)
 		sfx.pop()
@@ -176,42 +177,54 @@ export function LastOneStanding ({ item, videoUrl, teams, onFinish }) {
 	const randomRest = () => {
 		const next = { ...choice }
 		const free = words.map((w) => w.key).filter((k) => !Object.values(next).includes(k)).sort(() => Math.random() - 0.5)
-		teams.forEach((_, i) => { if (!next[i]) next[i] = free.shift() || words[i % words.length].key })
+		teams.forEach((_, i) => { if (!next[i]) next[i] = free.shift() || words[Math.floor(Math.random() * words.length)].key })
 		setChoice(next)
 	}
 
+	// the song is never stopped by the game: it plays on behind the winner and the points
 	const play = () => {
-		const end = Math.max(...Object.values(choice).map((k) => words.find((w) => w.key === k).at)) + 2
 		setStage('playing')
-		song.player.current?.playSegment(song.time() > 0.5 ? song.time() : 0, end, () => setStage('over'))
+		song.player.current?.playSegment(song.time() > 0.5 ? null : 0, Infinity)
 	}
 	const pause = () => { song.player.current?.stopSegment(); song.player.current?.pause(); setStage('paused') }
 
-	// watch the song: sit teams down as their words arrive
+	// watch the song: words fly away and teams sit down as they are sung
 	useEffect(() => {
 		if (stage !== 'playing') return
 		const tick = setInterval(() => {
 			const now = song.time()
-			const heard = alive.filter((i) => now >= words.find((w) => w.key === choice[i]).at + 0.15)
-			if (!heard.length) return
-			const place = teams.length - alive.length + 1 // first to sit gets 1 point
+			const sung = words.filter((w) => !gone.includes(w.key) && now >= w.at + 0.15).map((w) => w.key)
+			if (!sung.length) return
 			const next = { ...out }
-			heard.forEach((i) => { next[i] = place })
-			const left = alive.filter((i) => !heard.includes(i))
-			// the last team on its feet wins straight away
-			if (left.length === 1) next[left[0]] = teams.length
+			let sat = false
+			words.filter((w) => sung.includes(w.key)).forEach((w) => {
+				const here = teams.map((_, i) => i).filter((i) => choice[i] === w.key && next[i] === undefined)
+				if (!here.length) return
+				const points = new Set(Object.values(next)).size + 1 // first word out is 1 point, the next 2…
+				here.forEach((i) => { next[i] = points })
+				sat = true
+			})
+			setGone((g) => [...g, ...sung])
+			if (!sat) return
 			setOut(next)
-			sfx.swoosh()
-			if (left.length <= 1) { clearInterval(tick); setStage('over'); sfx.fanfare() }
+			if (teams.every((_, i) => next[i] !== undefined)) { setStage('over'); sfx.fanfare() } else sfx.swoosh()
 		}, 60)
 		return () => clearInterval(tick)
-	}, [stage, out])
+	}, [stage, out, gone])
 
-	// a song that ends (or fails) with several teams still standing: they all take the top points
+	// only one chosen word left to hear: clear the board and make it big
+	const lastLeft = chosen.length > 1 && stage !== 'pick' && chosen.filter((w) => !gone.includes(w.key)).length <= 1
+	useEffect(() => {
+		if (!lastLeft) return
+		const t = setTimeout(() => setFinale(true), 1200)
+		return () => clearTimeout(t)
+	}, [lastLeft])
+
+	// teams still standing (only if the song failed or ended early) share the top points
 	const finish = () => {
-		song.player.current?.stopSegment()
-		song.player.current?.pause()
-		onFinish(Object.fromEntries(teams.map((_, i) => [i, out[i] ?? teams.length])))
+		const top = new Set(Object.values(out)).size + 1
+		setStage('done')
+		onFinish(Object.fromEntries(teams.map((_, i) => [i, out[i] ?? top])))
 	}
 
 	useKeys((e) => {
@@ -223,18 +236,20 @@ export function LastOneStanding ({ item, videoUrl, teams, onFinish }) {
 	})
 
 	const best = Math.max(0, ...Object.values(out))
-	const winners = teams.filter((_, i) => out[i] === best || (stage === 'over' && out[i] === undefined))
+	const winners = teams.filter((_, i) => out[i] === best)
+	const ended = stage === 'over' || stage === 'done'
 
 	return (
 		<>
 			<div className="song standing">
 				<Screen song={song} videoUrl={videoUrl} lines={lines} />
 				<div className="words">
-					{words.map((w) => {
+					{board.map((w) => {
 						const owners = teams.map((_, i) => i).filter((i) => choice[i] === w.key)
-						const sat = owners.length && owners.every((i) => out[i] !== undefined && !(stage === 'over' && out[i] === teams.length))
+						const big = finale && finalWord?.key === w.key
+						const away = !big && (gone.includes(w.key) || (finale && finalWord?.key !== w.key))
 						return (
-							<button key={w.key} className={`word ${owners.length ? 'taken' : ''} ${sat ? 'sat' : ''}`} onClick={() => pick(w.key)}>
+							<button key={w.key} className={`word ${owners.length ? 'taken' : ''} ${away ? 'away' : ''} ${big ? 'big' : ''}`} onClick={() => pick(w.key)}>
 								<span>{w.text}</span>
 								{owners.map((i) => <i key={i} style={{ background: teams[i].color }}>{teams[i].name.replace(/^Team /, '')}</i>)}
 							</button>
@@ -248,12 +263,12 @@ export function LastOneStanding ({ item, videoUrl, teams, onFinish }) {
 				{stage === 'pick' && <button className="btn green" disabled={!allPicked || !song.ready} onClick={play}>▶ Play the song</button>}
 				{stage === 'playing' && <><span className="pill">Sit down when you hear your word!</span><button className="btn ghost sm" onClick={pause}>⏸ Pause</button></>}
 				{stage === 'paused' && <button className="btn green" onClick={play}>▶ Keep playing</button>}
-				{stage === 'over' && <><span className="pill win">🏆 {winners.map((t) => t.name).join(' & ')} {winners.length > 1 ? 'win' : 'wins'}!</span><button className="btn" onClick={finish}>Give the points ▶</button></>}
+				{ended && <><span className="pill win">🏆 {winners.map((t) => t.name).join(' & ')} {winners.length > 1 ? 'win' : 'wins'}!</span><button className="btn" onClick={finish}>Give the points ▶</button></>}
 				{song.error && <button className="btn ghost sm" onClick={finish}>Skip this song ▶</button>}
 			</div>
 			<div className="giftbar">
 				{teams.map((t, i) => {
-					const sat = out[i] !== undefined && !(stage === 'over' && out[i] === best)
+					const sat = out[i] !== undefined && !(ended && out[i] === best)
 					return (
 						<button key={i} className={`gteam ${stage === 'pick' && turn === i ? 'on' : ''} ${sat ? 'sat' : ''}`} style={{ '--c': t.color }} onClick={() => stage === 'pick' && setTurn(i)}>
 							{t.name.replace(/^Team /, '')}<b>{out[i] !== undefined ? `${sat ? 'Sit! ' : ''}+${out[i]}` : stage === 'pick' ? (choice[i] ? '✓' : '…') : '🧍'}</b>

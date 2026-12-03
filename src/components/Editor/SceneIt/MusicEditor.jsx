@@ -142,7 +142,7 @@ export function MusicCard ({ m, i, count, problems, onChangeSong, move, remove }
 						<span className="font-black text-lg truncate">{m.title}</span>
 						<span className="text-white/60 truncate">{m.artist}</span>
 					</div>
-					<p className="text-sm text-white/70">{m.kind === 'standing' ? 'Each team picks a word and sits down when they hear it. Check the words in the next step.' : 'The song plays and stops after each line with missing words. Teams win presents, then race at the end. Make the questions in the next step.'}</p>
+					<p className="text-sm text-white/70">{m.kind === 'standing' ? 'Each team picks a word and sits down when they hear it. Check the words in the next step.' : 'The song plays and stops after each line with missing words. Each correct answer wins a present, opened at the end. Make the questions in the next step.'}</p>
 					<div className="flex flex-wrap items-center gap-2">
 						<span className={`px-3 py-1 rounded-full text-xs font-black ${problems.length ? 'bg-th-bad/25 border border-th-bad' : 'bg-th-ok text-th-onok'}`}>{m.kind === 'standing' ? `${m.words.length} words` : `${m.questions.length} question${m.questions.length === 1 ? '' : 's'}`}</span>
 						<button type="button" onClick={onChangeSong} className="text-sm text-th-soft font-bold hover:underline">Change song</button>
@@ -278,11 +278,6 @@ export function MusicQuestions ({ m, issues, patch }) {
 								<span className="flex-1" />
 								<button type="button" disabled={!ready} onClick={() => preview(q)} className="text-sm font-black px-3 py-1 rounded bg-th-ok text-white disabled:opacity-40">{playing === q.id ? '♪ Playing…' : '▶ Preview'}</button>
 								<button type="button" onClick={() => window.confirm('Delete this question?') && patch({ questions: m.questions.filter((_, k) => k !== qi) })} className="text-sm text-th-badl font-bold hover:underline">Delete</button>
-							</div>
-
-							<div className="flex flex-wrap items-center gap-2 mb-3 text-sm">
-								<span className="font-bold">Worth</span>
-								{[1, 2, 3].map((v) => <button key={v} type="button" onClick={() => setQ(qi, { presents: v })} className={`px-3 py-1 rounded-lg border-2 font-black ${(q.presents || 1) === v ? 'bg-th-accent text-th-onaccent border-white' : 'bg-black/30 border-white/10'}`}>{'🎁'.repeat(v)} {v}</button>)}
 							</div>
 
 							<span className={label}>1. Click the word(s) students must fill in</span>

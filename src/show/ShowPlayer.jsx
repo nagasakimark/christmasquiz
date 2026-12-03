@@ -8,6 +8,7 @@ import { KINDS, shuffle, normalizeQuiz } from './model'
 import { Studio, Confetti } from './Studio'
 import { QuestionView, Furi } from './Questions'
 import Standings from './Standings'
+import GiftOpening from './GiftOpening'
 import { sfx, soundOn, setSoundOn } from './sfx'
 
 const TEAM_COLORS = ['#e0283f', '#2b6fd6', '#1fa463', '#f08a00', '#8e3bd1', '#e6b400', '#e83fb0', '#12b5d6', '#8a5a3c', '#5f6f86']
@@ -133,17 +134,14 @@ export default function ShowPlayer () {
 		if (idx.length === 1) { setRaceOrder(idx); setBonus({ [idx[0]]: 3 }); setPhase('results'); return }
 		nextQuestion()
 	}
-	// song rounds score as they go, then everyone races
-	const award = (ids, points) => {
-		setTeams((ts) => ts.map((t, i) => (ids.includes(i) ? { ...t, score: t.score + points } : t)))
-		sfx.correct()
-	}
-	const songRace = () => {
-		setMarks(Object.fromEntries(teams.map((_, i) => [i, true])))
+	// song rounds have no race: presents (missing words) or survival points (last one standing)
+	const [presents, setPresents] = useState([])
+	const songDone = (counts) => {
+		setPresents(counts)
 		setCur((c) => ({ ...c, q: item.questions.length - 1 }))
-		setPhase('racePick'); sfx.whoosh()
+		setPhase('gifts'); sfx.whoosh()
 	}
-	const standingDone = (points) => {
+	const songPoints = (points) => {
 		setRaceOrder(Object.keys(points).map(Number).sort((a, b) => points[b] - points[a]))
 		setBonus(points)
 		setPhase('results'); sfx.whoosh()
@@ -405,13 +403,14 @@ export default function ShowPlayer () {
 			)}
 
 			{/* ---------- QUESTION ---------- */}
-			{phase === 'question' && item && question && ['music', 'standing'].includes(item.kind) && (
-				<div className="layer" key={`s-${cur.item}`}>
+			{/* Last one standing stays (hidden) behind its points screen, so the song keeps playing */}
+			{(phase === 'question' || (phase === 'results' && item?.kind === 'standing')) && item && question && ['music', 'standing'].includes(item.kind) && (
+				<div className="layer" key={`s-${cur.item}`} style={phase === 'results' ? { visibility: 'hidden' } : null}>
 					<div className="topbar"><RoundPill /></div>
 					{toolbar}
 					{item.kind === 'music'
-						? <SongRound item={item} videoUrl={item.video ? asset(item.video) : null} teams={teams} onAward={award} onEnd={songRace} />
-						: <LastOneStanding item={item} videoUrl={item.video ? asset(item.video) : null} teams={teams} onFinish={standingDone} />}
+						? <SongRound item={item} videoUrl={item.video ? asset(item.video) : null} teams={teams} onEnd={songDone} />
+						: <LastOneStanding item={item} videoUrl={item.video ? asset(item.video) : null} teams={teams} onFinish={songPoints} />}
 				</div>
 			)}
 			{phase === 'question' && item && question && !['music', 'standing'].includes(item.kind) && (
@@ -458,9 +457,7 @@ export default function ShowPlayer () {
 			{phase === 'racePick' && (
 				<div className="layer">
 					<div className="topbar"><span className="t-title a-drop" style={{ fontSize: 'calc(var(--u) * 4.4)', color: 'var(--gold)', textShadow: '0 .06em .1em rgba(0,0,0,.6)', flex: 1, textAlign: 'center' }}>🏁 Pick a race!</span></div>
-					<div className="toolbtn l">{item.kind === 'music'
-						? <button className="btn ghost sm" onClick={() => { setMarks({}); nextQuestion() }}>Skip the race</button>
-						: <button className="btn ghost sm" onClick={() => setPhase('mark')}>← Back</button>}</div>
+					<div className="toolbtn l"><button className="btn ghost sm" onClick={() => setPhase('mark')}>← Back</button></div>
 					<div className="races">
 						{RACE_LIST.map((r, i) => (
 							<button key={r.id} className={`race-card ${['santa', 'ski'].includes(r.id) ? 'xmas' : ''}`} style={{ animationDelay: `${i * 0.04}s` }} onClick={() => pickRace(r)}>
@@ -484,9 +481,12 @@ export default function ShowPlayer () {
 					</div>
 				</div>
 			)}
+			{phase === 'gifts' && (
+				<div className="layer"><GiftOpening teams={teams} counts={presents} onDone={songPoints} /></div>
+			)}
 			{phase === 'results' && (
 				<div className="layer">
-					<Standings teams={teams} bonus={bonus} startOrder={[...raceOrder, ...teams.map((_, i) => i).filter((i) => !raceOrder.includes(i))]} title={item?.kind === 'standing' ? '🧍 Last one standing' : raceOrder.length > 1 ? '🏁 Race results' : '⭐ Bonus points!'}>
+					<Standings teams={teams} bonus={bonus} startOrder={[...raceOrder, ...teams.map((_, i) => i).filter((i) => !raceOrder.includes(i))]} title={item?.kind === 'standing' ? '🧍 Last one standing' : item?.kind === 'music' ? '🎁 Present points' : raceOrder.length > 1 ? '🏁 Race results' : '⭐ Bonus points!'}>
 						<button className="btn big green" onClick={applyBonus}>Continue ▶</button>
 					</Standings>
 					<div className="hint-keys">Space = next</div>

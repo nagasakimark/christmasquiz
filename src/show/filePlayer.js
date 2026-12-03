@@ -29,7 +29,8 @@ export function createFilePlayer (mount, url, { onState, onError } = {}) {
 				volume: (n) => { v.volume = n / 100 },
 				playSegment (from, to, onDone) {
 					stop()
-					api.seek(from); api.play()
+					if (from !== null) api.seek(from)
+					api.play()
 					timer = setInterval(() => {
 						if (v.currentTime >= to || v.ended) { stop(); v.pause(); onDone && onDone() }
 					}, 30)
