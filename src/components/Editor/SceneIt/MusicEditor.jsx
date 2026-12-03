@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { SONG_SOURCES, newMusic, newFileMusic, newMusicQuestion, musicAnswer, musicTimes, titleFromFilename } from './model'
 import { embeddedSubtitles, readSubtitleFile } from '@/helpers/subtitles'
 import { createFilePlayer } from '@/show/filePlayer'
+import { autoWords, firstTimes, normWord } from '@/show/lyrics'
 import { createPlayer, ytThumb } from '@/show/yt'
 
 const card = 'bg-th-panel border-2 border-white/10 rounded-2xl p-5'
@@ -137,20 +138,49 @@ export function MusicCard ({ m, i, count, problems, onChangeSong, move, remove }
 				<div className="flex-1 min-w-0 grid gap-2">
 					<div className="flex items-center gap-2">
 						<span className="w-8 h-8 grid place-items-center rounded-full bg-th-ok text-white font-black shrink-0">{i + 1}</span>
-						<span className="px-2 py-0.5 rounded bg-th-ok text-white text-xs font-black">🎵 MUSIC</span>
+						<span className="px-2 py-0.5 rounded bg-th-ok text-white text-xs font-black">{m.kind === 'standing' ? '🧍 LAST ONE STANDING' : '🎵 MUSIC'}</span>
 						<span className="font-black text-lg truncate">{m.title}</span>
 						<span className="text-white/60 truncate">{m.artist}</span>
 					</div>
-					<p className="text-sm text-white/70">Students hear a bit of the song. It stops after a line with missing words, and they choose the right word(s). Make the questions in the next step.</p>
+					<p className="text-sm text-white/70">{m.kind === 'standing' ? 'Each team picks a word and sits down when they hear it. Check the words in the next step.' : 'The song plays and stops after each line with missing words. Teams win presents, then race at the end. Make the questions in the next step.'}</p>
 					<div className="flex flex-wrap items-center gap-2">
-						<span className={`px-3 py-1 rounded-full text-xs font-black ${problems.length ? 'bg-th-bad/25 border border-th-bad' : 'bg-th-ok text-th-onok'}`}>{m.questions.length} question{m.questions.length === 1 ? '' : 's'}</span>
+						<span className={`px-3 py-1 rounded-full text-xs font-black ${problems.length ? 'bg-th-bad/25 border border-th-bad' : 'bg-th-ok text-th-onok'}`}>{m.kind === 'standing' ? `${m.words.length} words` : `${m.questions.length} question${m.questions.length === 1 ? '' : 's'}`}</span>
 						<button type="button" onClick={onChangeSong} className="text-sm text-th-soft font-bold hover:underline">Change song</button>
 						<span className="flex-1" />
 						<button type="button" disabled={i === 0} onClick={() => move(-1)} className="px-2 py-1 rounded bg-black/30 disabled:opacity-30" aria-label="Move up">↑</button>
 						<button type="button" disabled={i === count - 1} onClick={() => move(1)} className="px-2 py-1 rounded bg-black/30 disabled:opacity-30" aria-label="Move down">↓</button>
-						<button type="button" onClick={() => window.confirm(`Delete the music round "${m.title}"?`) && remove()} className="px-3 py-1 rounded bg-th-bad/30 hover:bg-th-bad/60 text-sm font-bold">Delete</button>
+						<button type="button" onClick={() => window.confirm(`Delete the song round "${m.title}"?`) && remove()} className="px-3 py-1 rounded bg-th-bad/30 hover:bg-th-bad/60 text-sm font-bold">Delete</button>
 					</div>
 				</div>
+			</div>
+		</div>
+	)
+}
+
+// ---------- the word list for "Last one standing" ----------
+function StandingWords ({ m, issues, patch }) {
+	const times = useMemo(() => firstTimes(m.lyrics), [m.lyrics])
+	const off = m.offset || 0
+	const sorted = [...m.words].sort((a, b) => (times.get(a)?.at || 0) - (times.get(b)?.at || 0))
+	const toggle = (key) => patch({ words: m.words.includes(key) ? m.words.filter((w) => w !== key) : [...m.words, key] })
+	return (
+		<div className={card}>
+			<div className="flex flex-wrap items-center gap-2 mb-2">
+				<span className="font-black text-lg flex-1">The words ({m.words.length})</span>
+				<button type="button" onClick={() => patch({ words: autoWords(m.lyrics) })} className="px-3 py-1 rounded bg-th-ok text-white text-sm font-black">🎲 Pick words for me</button>
+			</div>
+			<p className="text-sm text-white/60 mb-3">Listed in the order they are first sung. The last one wins. Click a word to remove it.</p>
+			<div className="flex flex-wrap gap-2 mb-4">
+				{sorted.map((w) => <button key={w} type="button" onClick={() => toggle(w)} className="px-3 py-1 rounded-lg bg-th-accent text-th-onaccent font-black">{times.get(w)?.text || w} <span className="opacity-60 text-xs">{times.has(w) ? fmt(times.get(w).at + off) : '?'}</span> ✕</button>)}
+			</div>
+			{issues.map((p, k) => <div key={k} className="text-sm font-bold text-th-badl mb-2">{p.text}</div>)}
+			<span className={label}>Add or remove words by clicking the lyrics</span>
+			<div className="max-h-[45vh] overflow-auto grid gap-1">
+				{m.lyrics.map((l, i) => (
+					<div key={i} className="flex flex-wrap gap-1">
+						{l.words.map((w, k) => <button key={k} type="button" onClick={() => toggle(normWord(w[1]))} className={`px-1.5 rounded ${m.words.includes(normWord(w[1])) ? 'bg-th-ok text-white font-black' : 'bg-black/20 hover:bg-white/15'}`}>{w[0]}{w[1]}{w[2]}</button>)}
+					</div>
+				))}
 			</div>
 		</div>
 	)
@@ -213,11 +243,11 @@ export function MusicQuestions ({ m, issues, patch }) {
 							if (!f) return
 							const lines = await readSubtitleFile(f)
 							if (!lines.length) { window.alert('No lyrics could be read from that file.'); return }
-							if (!m.questions.length || window.confirm('New subtitles will remove the questions for this song. Continue?')) patch({ lyrics: lines, questions: [], offset: 0 })
+							if (!m.questions.length || window.confirm('New subtitles will remove the questions for this song. Continue?')) patch({ lyrics: lines, questions: [], offset: 0, ...(m.kind === 'standing' ? { words: autoWords(lines) } : {}) })
 						}} />
 					</div>
 				)}
-				<span className={label}>Lyrics — click ＋ to make a question from a line</span>
+				<span className={label}>Lyrics — {m.kind === 'standing' ? 'press ▶ to listen' : 'click ＋ to make a question from a line'}</span>
 				<ol className="max-h-[50vh] overflow-auto grid gap-1 pr-1">
 					{m.lyrics.map((l, i) => {
 						const isNow = now >= l.t + off && now < l.e + off
@@ -226,7 +256,7 @@ export function MusicQuestions ({ m, issues, patch }) {
 								<span className="text-white/40 text-xs w-9 shrink-0">{fmt(l.t)}</span>
 								<span className="flex-1">{l.words.map((w) => `${w[0]}${w[1]}${w[2]}`).join(' ')}</span>
 								<button type="button" title="Play this line" onClick={() => player.current && player.current.playSegment(l.t + off - 0.3, l.e + off + 0.2)} className="px-1.5 rounded bg-black/30 text-xs">▶</button>
-								{!used.has(i) && <button type="button" onClick={() => addLine(i)} className="px-2 rounded bg-th-ok text-white font-black">＋</button>}
+								{m.kind !== 'standing' && !used.has(i) && <button type="button" onClick={() => addLine(i)} className="px-2 rounded bg-th-ok text-white font-black">＋</button>}
 							</li>
 						)
 					})}
@@ -234,7 +264,8 @@ export function MusicQuestions ({ m, issues, patch }) {
 			</div>
 
 			<div className="grid gap-4">
-				{m.questions.length === 0 && <div className={`${card} text-center text-white/70`}>Pick a line on the left with ＋ to make the first question.</div>}
+				{m.kind === 'standing' && <StandingWords m={m} issues={issues} patch={patch} />}
+				{m.kind !== 'standing' && m.questions.length === 0 && <div className={`${card} text-center text-white/70`}>Pick a line on the left with ＋ to make the first question.</div>}
 				{m.questions.map((q, qi) => {
 					const line = m.lyrics[q.line]
 					const probs = issues.filter((x) => x.question === qi)
@@ -247,6 +278,11 @@ export function MusicQuestions ({ m, issues, patch }) {
 								<span className="flex-1" />
 								<button type="button" disabled={!ready} onClick={() => preview(q)} className="text-sm font-black px-3 py-1 rounded bg-th-ok text-white disabled:opacity-40">{playing === q.id ? '♪ Playing…' : '▶ Preview'}</button>
 								<button type="button" onClick={() => window.confirm('Delete this question?') && patch({ questions: m.questions.filter((_, k) => k !== qi) })} className="text-sm text-th-badl font-bold hover:underline">Delete</button>
+							</div>
+
+							<div className="flex flex-wrap items-center gap-2 mb-3 text-sm">
+								<span className="font-bold">Worth</span>
+								{[1, 2, 3].map((v) => <button key={v} type="button" onClick={() => setQ(qi, { presents: v })} className={`px-3 py-1 rounded-lg border-2 font-black ${(q.presents || 1) === v ? 'bg-th-accent text-th-onaccent border-white' : 'bg-black/30 border-white/10'}`}>{'🎁'.repeat(v)} {v}</button>)}
 							</div>
 
 							<span className={label}>1. Click the word(s) students must fill in</span>

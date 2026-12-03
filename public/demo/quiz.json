@@ -114,7 +114,8 @@
             "rain",
             "sun"
           ],
-          "correctAnswer": "snow"
+          "correctAnswer": "snow",
+          "presents": 1
         },
         {
           "id": "YVVTZgwYwVo-11",
@@ -199,7 +200,8 @@
             "up",
             "down"
           ],
-          "correctAnswer": "back"
+          "correctAnswer": "back",
+          "presents": 2
         },
         {
           "id": "YVVTZgwYwVo-16",
@@ -284,7 +286,8 @@
             "wind",
             "dark"
           ],
-          "correctAnswer": "cold"
+          "correctAnswer": "cold",
+          "presents": 3
         }
       ]
     },

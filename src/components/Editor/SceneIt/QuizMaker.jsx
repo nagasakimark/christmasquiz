@@ -7,7 +7,7 @@ import { useTheme } from '@/themes/useTheme'
 import { isTheme } from '@/themes/themes'
 import { MusicCard, MusicQuestions, SongPicker } from './MusicEditor'
 import {
-	MAX_MOVIES, newMovie, newQuestion, newTrivia, newTf, newTfQuestion, titleFromFilename, formatBytes, grabFrame,
+	MAX_MOVIES, newMovie, newQuestion, newTrivia, newTf, toStanding, newTfQuestion, titleFromFilename, formatBytes, grabFrame,
 	loadQuizForEditing, validate, buildQuizZip, saveDraft, loadDraft, clearDraft
 } from './model'
 
@@ -194,7 +194,7 @@ function TriviaCard ({ m, i, count, patch, move, remove }) {
 	)
 }
 
-function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, addTf, pickSong, patchMovie, removeMovie, moveMovie, preparing }) {
+function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, addTf, pickStanding, pickSong, patchMovie, removeMovie, moveMovie, preparing }) {
 	const [over, setOver] = useState(false)
 	const pick = useRef(null)
 	const full = movies.length >= MAX_MOVIES
@@ -202,7 +202,7 @@ function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, addTf, pic
 	return (
 		<div className="grid gap-4">
 			<p className="text-white/70">Add rounds, then use ↑ ↓ to put them in your running order. In the show you can play them in this order, or let the class pick presents from a board.</p>
-			<div className="grid sm:grid-cols-4 gap-4">
+			<div className="grid sm:grid-cols-3 gap-4">
 				<div
 					onDragOver={(e) => { e.preventDefault(); setOver(true) }}
 					onDragLeave={() => setOver(false)}
@@ -230,6 +230,11 @@ function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, addTf, pic
 					<div className="font-black text-lg">True or False</div>
 					<div className="text-sm text-white/60">Students decide if each sentence is true or false.</div>
 				</button>
+				<button type="button" onClick={pickStanding} className={tile}>
+					<div className="text-3xl mb-2">🧍</div>
+					<div className="font-black text-lg">Last one standing</div>
+					<div className="text-sm text-white/60">Teams sit down when their word is sung. Last team standing wins.</div>
+				</button>
 			</div>
 			{full && <p className="font-bold">Maximum {MAX_MOVIES} rounds.</p>}
 
@@ -237,7 +242,7 @@ function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, addTf, pic
 				const problems = issues.filter((x) => x.level === 'error' && x.movie === i && x.question === null && !x.text.startsWith('Needs at least one question'))
 				const common = { m, i, count: movies.length, remove: () => removeMovie(i), move: (d) => moveMovie(i, d) }
 				if (m.kind === 'trivia' || m.kind === 'tf') return <TriviaCard key={m.id} {...common} patch={(p) => patchMovie(i, p)} />
-				if (m.kind === 'music') return <MusicCard key={m.id} {...common} problems={issues.filter((x) => x.level === 'error' && x.movie === i)} onChangeSong={() => pickSong(i)} />
+				if (m.kind === 'music' || m.kind === 'standing') return <MusicCard key={m.id} {...common} problems={issues.filter((x) => x.level === 'error' && x.movie === i)} onChangeSong={() => pickSong(i)} />
 				return <MovieCard key={m.id} {...common} problems={problems} patch={(p) => patchMovie(i, p)} />
 			})}
 			{movies.some((m) => m.kind === 'movie') && !full && <div><Btn tone="soft" onClick={addBlank}>+ Add a movie without a clip</Btn></div>}
@@ -323,7 +328,7 @@ function QuestionCard ({ q, j, movie, patch, remove, duplicate }) {
 	)
 }
 
-const KIND_ICON = { movie: '🎬', music: '🎵', trivia: '❓', tf: '⭕' }
+const KIND_ICON = { movie: '🎬', music: '🎵', trivia: '❓', tf: '⭕', standing: '🧍' }
 function StepQuestions ({ movies, active, setActive, issues, addQuestion, patchQuestion, removeQuestion, duplicateQuestion, patchMovie }) {
 	const m = movies[active]
 	if (!m) return <div className={card}>Add a round first.</div>
@@ -339,14 +344,14 @@ function StepQuestions ({ movies, active, setActive, issues, addQuestion, patchQ
 							onClick={() => setActive(i)}
 							className={`px-4 py-2 rounded-full font-black text-sm border-2 ${i === active ? 'bg-th-primary text-th-onprimary border-white' : 'bg-black/30 border-white/20 hover:bg-white/10'}`}
 						>
-							{i + 1}. {KIND_ICON[mv.kind || 'movie']} {mv.title || (mv.kind === 'trivia' ? 'Trivia' : mv.kind === 'tf' ? 'True or False' : 'Untitled')} <span className="opacity-70">({mv.questions.length})</span>{bad ? ' ⚠️' : ''}
+							{i + 1}. {KIND_ICON[mv.kind || 'movie']} {mv.title || (mv.kind === 'trivia' ? 'Trivia' : mv.kind === 'tf' ? 'True or False' : 'Untitled')} <span className="opacity-70">({mv.kind === 'standing' ? mv.words.length : mv.questions.length})</span>{bad ? ' ⚠️' : ''}
 						</button>
 					)
 				})}
 			</div>
-			{m.kind === 'music' && <MusicQuestions m={m} issues={issues.filter((x) => x.movie === active && x.question !== null)} patch={(p) => patchMovie(active, p)} />}
-			{m.kind !== 'music' && m.questions.length === 0 && <div className={`${card} text-center text-white/70`}>No questions in this round yet. Add the first one below.</div>}
-			{m.kind !== 'music' && m.questions.map((q, j) => (
+			{(m.kind === 'music' || m.kind === 'standing') && <MusicQuestions m={m} issues={issues.filter((x) => x.movie === active && (x.question !== null || m.kind === 'standing'))} patch={(p) => patchMovie(active, p)} />}
+			{m.kind !== 'music' && m.kind !== 'standing' && m.questions.length === 0 && <div className={`${card} text-center text-white/70`}>No questions in this round yet. Add the first one below.</div>}
+			{m.kind !== 'music' && m.kind !== 'standing' && m.questions.map((q, j) => (
 				<QuestionCard
 					key={q.id}
 					q={q}
@@ -357,7 +362,7 @@ function StepQuestions ({ movies, active, setActive, issues, addQuestion, patchQ
 					duplicate={() => duplicateQuestion(active, j)}
 				/>
 			))}
-			{m.kind !== 'music' && <div><Btn tone="ok" onClick={() => addQuestion(active)}>+ Add a question</Btn></div>}
+			{m.kind !== 'music' && m.kind !== 'standing' && <div><Btn tone="ok" onClick={() => addQuestion(active)}>+ Add a question</Btn></div>}
 		</div>
 	)
 }
@@ -368,7 +373,7 @@ function StepSave ({ movies, issues, compress, setCompress, onSave, saving, prog
 	const warns = issues.filter((x) => x.level === 'warn')
 	const bytes = movies.reduce((n, m) => n + (m.video ? m.video.size : 0) + (m.poster ? m.poster.size : 0), 0)
 	const qCount = movies.reduce((n, m) => n + m.questions.length, 0)
-	const KN = { movie: 'Movie', music: 'Music', trivia: 'Trivia', tf: 'True or False' }
+	const KN = { movie: 'Movie', music: 'Music', trivia: 'Trivia', tf: 'True or False', standing: 'Last one standing' }
 	const where = (x) => (x.movie === null ? 'Quiz' : `Round ${x.movie + 1} ${KN[movies[x.movie]?.kind || 'movie']}${movies[x.movie] && movies[x.movie].title ? ` (${movies[x.movie].title})` : ''}${x.question !== null ? `, question ${x.question + 1}` : ''}`)
 	return (
 		<div className="grid gap-4">
@@ -535,6 +540,7 @@ export default function QuizMaker () {
 					addTrivia={() => touch(() => setMovies((ms) => [...ms, newTrivia()]))}
 					addTf={() => touch(() => setMovies((ms) => [...ms, newTf()]))}
 					pickSong={(i) => setSongFor(typeof i === 'number' ? i : 'new')}
+					pickStanding={() => setSongFor('standing')}
 					patchMovie={patchMovie}
 					removeMovie={(i) => touch(() => { setMovies((ms) => ms.filter((_, n) => n !== i)); setActive(0) })}
 					moveMovie={(i, d) => touch(() => setMovies((ms) => { const c = [...ms]; [c[i], c[i + d]] = [c[i + d], c[i]]; return c }))}
@@ -561,7 +567,8 @@ export default function QuizMaker () {
 					onClose={() => setSongFor(null)}
 					onPick={(round) => {
 						if (songFor === 'new') touch(() => setMovies((ms) => [...ms, round]))
-						else if (window.confirm('Use this song instead? The questions for the old song will be removed.')) touch(() => setMovies((ms) => ms.map((m, n) => (n === songFor ? { ...round, id: m.id } : m))))
+						else if (songFor === 'standing') touch(() => setMovies((ms) => [...ms, toStanding(round)]))
+						else if (window.confirm('Use this song instead? The questions for the old song will be removed.')) touch(() => setMovies((ms) => ms.map((m, n) => (n === songFor ? { ...(m.kind === 'standing' ? toStanding(round) : round), id: m.id } : m))))
 						setSongFor(null)
 					}}
 				/>

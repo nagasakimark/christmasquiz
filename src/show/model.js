@@ -17,6 +17,8 @@ export const KINDS = {
 	tf: { label: 'True or False', round: 'True or False', img: '/img/truefalse.svg', color: '#8e3bd1', emoji: '⭕' }
 }
 
+KINDS.standing = { label: 'Last one standing', round: 'Last One Standing', img: '/img/notes.webp', color: '#d9740a', emoji: '🧍' }
+
 export function normalizeQuiz (quizData) {
 	const items = Array.isArray(quizData.items)
 		? quizData.items
@@ -24,7 +26,7 @@ export function normalizeQuiz (quizData) {
 	return {
 		title: quizData.title || 'The Christmas Quiz',
 		theme: quizData.theme,
-		items: items.filter((it) => KINDS[it.kind] && Array.isArray(it.questions) && it.questions.length)
+		items: items.map((it) => (it.kind === 'standing' && it.words ? { ...it, questions: [{ id: it.id }] } : it)).filter((it) => KINDS[it.kind] && Array.isArray(it.questions) && it.questions.length)
 	}
 }
 

@@ -1,5 +1,6 @@
 import JSZip from 'jszip'
 import { compressVideo } from '@/helpers/compressVideo'
+import { autoWords, firstTimes } from '@/show/lyrics'
 
 export const MAX_MOVIES = 40 // rounds of any kind
 
@@ -21,7 +22,9 @@ export const newTrivia = (over = {}) => ({ id: uid(), kind: 'trivia', title: '',
 export const newMusic = (song, songUrl) => ({ id: uid(), kind: 'music', title: song.title || '', artist: song.artist || '', yt: song.yt || song.id, offset: song.offset || 0, songUrl, lyrics: song.lines.map((l) => ({ t: l.t, e: l.e, words: l.w.map((w) => [w[0] || '', w[1], w[2] || '']) })), questions: [] })
 // An uploaded video with lyrics read from its subtitles
 export const newFileMusic = (video, lyrics, title) => ({ id: uid(), kind: 'music', title, artist: '', video, offset: 0, lyrics, questions: [] })
-export const newMusicQuestion = (line) => ({ id: uid(), line, ctx: 1, blanks: [], answers: ['', '', '', ''], correct: Math.floor(Math.random() * 4) })
+// Same song, played as "Last one standing"
+export const toStanding = (song) => ({ ...song, kind: 'standing', questions: [], words: autoWords(song.lyrics) })
+export const newMusicQuestion = (line) => ({ presents: 1, id: uid(), line, ctx: 1, blanks: [], answers: ['', '', '', ''], correct: Math.floor(Math.random() * 4) })
 export const musicAnswer = (item, q) => [...q.blanks].sort((a, b) => a - b).map((i) => item.lyrics[q.line].words[i][1]).join(' ')
 // Video times for a music question: start a little before the context lines, stop just after the line.
 export function musicTimes (item, q) {
@@ -105,6 +108,11 @@ export async function loadQuizForEditing (file) {
 		if (m.kind === 'trivia') { movies.push({ id: m.id || uid(), kind: 'trivia', title: m.title || '', questions: await readQuestions(m.questions) }); continue }
 		if (m.kind === 'tf') { movies.push({ id: m.id || uid(), kind: 'tf', title: m.title || '', questions: (await readQuestions(m.questions)).map((q) => ({ ...q, answers: q.answers.slice(0, 2) })) }); continue }
 		if (m.kind === 'music') { movies.push(await reopenMusic(m, extractAsFile)); continue }
+		if (m.kind === 'standing') {
+			const song = await reopenMusic({ ...m, questions: [] }, extractAsFile)
+			movies.push({ ...song, kind: 'standing', words: m.words || [] })
+			continue
+		}
 		movies.push({
 			id: m.id || uid(),
 			kind: 'movie',
@@ -126,7 +134,8 @@ async function reopenMusic (m, extractAsFile) {
 		return reopenQuestions(m, m.lyrics || [], m.offset || 0, { video })
 	}
 	let lyrics = null
-	try { const r = await fetch(m.songUrl); if (r.ok) { const song = await r.json(); lyrics = newMusic(song, m.songUrl).lyrics } } catch (e) {}
+	if (m.kind === 'standing' && m.lyrics) lyrics = m.lyrics
+	else try { const r = await fetch(m.songUrl); if (r.ok) { const song = await r.json(); lyrics = newMusic(song, m.songUrl).lyrics } } catch (e) {}
 	const off = m.offset || 0
 	if (!lyrics) { // offline: keep just the lines that were saved
 		const seen = new Map()
@@ -142,7 +151,7 @@ function reopenQuestions (m, lyrics, off, source) {
 		let line = lyrics.findIndex((l) => Math.abs(l.t + off - tl.t) < 0.05)
 		if (line < 0) line = 0
 		const answers = [...q.answers, '', '', '', ''].slice(0, 4)
-		return { id: q.id || uid(), line, ctx: q.target, blanks: q.blanks, answers, correct: Math.max(0, answers.findIndex((a) => a.trim() === (q.correctAnswer || '').trim())) }
+		return { id: q.id || uid(), presents: q.presents || 1, line, ctx: q.target, blanks: q.blanks, answers, correct: Math.max(0, answers.findIndex((a) => a.trim() === (q.correctAnswer || '').trim())) }
 	})
 	return { id: m.id || uid(), kind: 'music', title: m.title || '', artist: m.artist || '', ...source, offset: off, lyrics, questions }
 }
@@ -169,13 +178,20 @@ export function validate (movies) {
 		if (q.answers.some((a) => a && unmatched(a))) add('warn', i, j, 'An answer has an unmatched bracket.')
 	}
 	movies.forEach((m, i) => {
-		if (m.questions.length === 0) add('error', i, null, 'Needs at least one question.')
+		if (m.kind !== 'standing' && m.questions.length === 0) add('error', i, null, 'Needs at least one question.')
 		if (m.kind === 'trivia') {
 			if (!m.title.trim()) add('warn', i, null, 'Give this trivia round a topic name (it is shown on the round title card).')
 			m.questions.forEach((q, j) => checkQ(i, j, q))
 			return
 		}
 		if (m.kind === 'tf') { m.questions.forEach((q, j) => checkQ(i, j, q)); return }
+		if (m.kind === 'standing') {
+			const known = firstTimes(m.lyrics)
+			if (m.words.length < 2) add('error', i, null, 'Choose at least 2 words.')
+			else if (m.words.length < 10) add('warn', i, null, `Only ${m.words.length} words. With more teams than words, teams will share.`)
+			if (m.words.some((w) => !known.has(w))) add('error', i, null, 'Some words are not in the lyrics any more. Pick the words again.')
+			return
+		}
 		if (m.kind === 'music') {
 			m.questions.forEach((q, j) => {
 				if (!q.blanks.length) add('error', i, j, 'Click the word(s) the students must fill in.')
@@ -219,7 +235,7 @@ export async function buildQuizZip ({ title, theme, movies, compress, onProgress
 			return qe
 		})
 		if (m.kind === 'trivia' || m.kind === 'tf') { quiz.items.push({ kind: m.kind, id: m.id, title: m.title, questions: plainQuestions() }); continue }
-		if (m.kind === 'music') {
+		if (m.kind === 'music' || m.kind === 'standing') {
 			const off = m.offset || 0
 			let source = { yt: m.yt, songUrl: m.songUrl }
 			if (m.video) {
@@ -230,10 +246,14 @@ export async function buildQuizZip ({ title, theme, movies, compress, onProgress
 					video = await compressVideo(m.video, (p) => onProgress && onProgress(`Compressing clip ${clipNo} of ${clips}…`, p))
 				}
 				// the lyrics go in the quiz file, so the subtitle file is not needed again
-				source = { video: put(video, 'video'), lyrics: m.lyrics }
+				source = { video: put(video, 'video') }
 			}
+			// every line in video time, for the karaoke
+			const shift = (l) => ({ t: +(l.t + off).toFixed(2), e: +(l.e + off).toFixed(2), words: l.words, ...(l.k ? { k: l.k.map(([a, b]) => [+(a + off).toFixed(2), +(b + off).toFixed(2)]) } : {}) })
+			source = { ...source, lyrics: m.lyrics, show: m.lyrics.map(shift) }
 			quiz.items.push({
-				kind: 'music',
+				kind: m.kind,
+				...(m.kind === 'standing' ? { words: m.words } : {}),
 				id: m.id,
 				title: m.title,
 				artist: m.artist,
@@ -242,8 +262,8 @@ export async function buildQuizZip ({ title, theme, movies, compress, onProgress
 				questions: m.questions.map((q) => {
 					const { from, to } = musicTimes(m, q)
 					const s0 = Math.max(0, q.line - q.ctx)
-					const lines = m.lyrics.slice(s0, q.line + 1).map((l) => ({ t: +(l.t + off).toFixed(2), e: +(l.e + off).toFixed(2), words: l.words, ...(l.k ? { k: l.k.map(([a, b]) => [+(a + off).toFixed(2), +(b + off).toFixed(2)]) } : {}) }))
-					return { id: q.id, from: +from.toFixed(2), to: +to.toFixed(2), lines, target: lines.length - 1, blanks: [...q.blanks].sort((a, b) => a - b), answers: q.answers.map((a) => a.trim()), correctAnswer: (q.answers[q.correct] || '').trim() }
+					const lines = m.lyrics.slice(s0, q.line + 1).map(shift)
+					return { id: q.id, presents: q.presents || 1, from: +from.toFixed(2), to: +to.toFixed(2), lines, target: lines.length - 1, blanks: [...q.blanks].sort((a, b) => a - b), answers: q.answers.map((a) => a.trim()), correctAnswer: (q.answers[q.correct] || '').trim() }
 				})
 			})
 			continue

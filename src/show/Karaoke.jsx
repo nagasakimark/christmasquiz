@@ -1,20 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { wordProgress } from './lyrics'
 
-// How far each word has been sung (0–1). Uses the file's word times if it has them,
-// otherwise shares the line's time out by word length.
-function wordProgress (line, now) {
-	if (line.k) return line.k.map(([a, b]) => Math.min(1, Math.max(0, (now - a) / Math.max(0.05, b - a))))
-	const lens = line.words.map((w) => w[1].length + 1.5)
-	const total = lens.reduce((a, b) => a + b, 0)
-	const done = Math.min(1, Math.max(0, (now - line.t) / ((line.e - line.t) * 0.95))) * total
-	let at = 0
-	return lens.map((n) => { const p = Math.min(1, Math.max(0, (done - at) / n)); at += n; return p })
-}
-
-const norm = (w) => w.toLowerCase()
-
-// Lyrics drawn over the video. `time` returns the player's current time in seconds.
-export default function Karaoke ({ q, time, revealed }) {
+// The line being sung and the next one. `time` returns the player's current time in seconds;
+// `hidden(line, wordIndex)` says which words to keep wrapped up.
+// `hold` is the start time of a line to keep on screen while teams answer.
+export default function Karaoke ({ lines, time, hidden = () => false, hold }) {
 	const [now, setNow] = useState(0)
 	const frame = useRef(0)
 	useEffect(() => {
@@ -24,25 +14,25 @@ export default function Karaoke ({ q, time, revealed }) {
 	}, [])
 
 	let cur = -1
-	q.lines.forEach((l, i) => { if (now >= l.t - 0.6) cur = i })
-	if (cur < 0 || now > q.lines[cur].e + 3) return null
-	// hidden words stay hidden wherever else they appear in this question
-	const secret = new Set(q.blanks.map((i) => norm(q.lines[q.target].words[i][1])))
+	// the next line comes up a little early, but never before the one being sung has finished
+	lines.forEach((l, i) => { if (now >= Math.max(l.t - 0.6, i ? Math.min(lines[i - 1].e, l.t) : 0)) cur = i })
+	const held = hold === undefined ? -1 : lines.findIndex((l) => Math.abs(l.t - hold) < 0.05)
+	if (held >= 0) cur = held
+	if (cur < 0 || (held < 0 && now > lines[cur].e + 3)) return null
 
 	const row = (i, next) => {
-		const l = q.lines[i]
-		const prog = next ? l.words.map(() => 0) : wordProgress(l, now)
+		const l = lines[i]
+		const prog = next ? l.words.map(() => 0) : wordProgress(l, held >= 0 ? l.e : now)
 		return (
 			<div key={i} className={`kline ${next ? 'next' : ''}`}>
 				{l.words.map(([pre, w, post], k) => {
-					const hidden = i === q.target ? q.blanks.includes(k) : secret.has(norm(w))
 					const fill = { '--p': `${prog[k] * 100}%` }
 					return (
 						<span key={k} className="kword">
 							{pre}
-							{hidden && !revealed
+							{hidden(l, k)
 								? <span className={`kgift ${prog[k] > 0 ? 'on' : ''}`} style={{ ...fill, minWidth: `${Math.max(2.4, w.length * 0.55)}em` }}>?</span>
-								: <span className={`kfill ${hidden ? 'answer' : ''}`} data-text={w} style={fill}>{w}</span>}
+								: <span className="kfill" data-text={w} style={fill}>{w}</span>}
 							{post}
 						</span>
 					)
@@ -53,7 +43,7 @@ export default function Karaoke ({ q, time, revealed }) {
 	return (
 		<div className="karaoke">
 			{row(cur, false)}
-			{cur + 1 < q.lines.length && row(cur + 1, true)}
+			{cur + 1 < lines.length && row(cur + 1, true)}
 		</div>
 	)
 }

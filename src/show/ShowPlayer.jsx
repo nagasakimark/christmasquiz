@@ -3,9 +3,10 @@ import Link from 'next/link'
 import { loadQuizZip } from '@/helpers/loadQuizZip'
 import { withBasePath as bp } from '@/helpers/basePath'
 import { RaceGame, RaceThumb, RACES } from '@/race'
+import { SongRound, LastOneStanding } from './SongRounds'
 import { KINDS, shuffle, normalizeQuiz } from './model'
 import { Studio, Confetti } from './Studio'
-import { QuestionView, MusicQuestion, Furi } from './Questions'
+import { QuestionView, Furi } from './Questions'
 import Standings from './Standings'
 import { sfx, soundOn, setSoundOn } from './sfx'
 
@@ -23,7 +24,7 @@ export default function ShowPlayer () {
 	const [teams, setTeams] = useState(makeTeams(4))
 	const [mode, setMode] = useState('order') // order | turns | board | mystery
 	const [off, setOff] = useState({}) // round types left out
-	const [turnOrder, setTurnOrder] = useState(['movie', 'trivia', 'music', 'tf'])
+	const [turnOrder, setTurnOrder] = useState(['movie', 'trivia', 'music', 'tf', 'standing'])
 	const [lastKind, setLastKind] = useState(null)
 	const [pickKind, setPickKind] = useState(null) // teacher override on the presents screen
 	const [single, setSingle] = useState(false) // mystery: one question per present
@@ -99,8 +100,8 @@ export default function ShowPlayer () {
 		setLastKind(null); setPickKind(null)
 		if (mode === 'mystery') {
 			let items = playable().map((i) => quiz.items[i])
-			// movies stay whole, because their questions belong to the clip
-			if (single) items = items.flatMap((it) => (it.kind === 'movie' ? [it] : it.questions.map((q) => ({ ...it, questions: [q] }))))
+			// movies and songs stay whole, because their questions belong to the clip
+			if (single) items = items.flatMap((it) => (['movie', 'music', 'standing'].includes(it.kind) ? [it] : it.questions.map((q) => ({ ...it, questions: [q] }))))
 			setQuiz({ ...quiz, source: quiz.source || quiz.items, items: shuffle(items) })
 			setOrder(items.map((_, i) => i)); setSkip({}); setDone({})
 		}
@@ -131,6 +132,21 @@ export default function ShowPlayer () {
 		if (idx.length >= 2) { setPhase('racePick'); sfx.whoosh(); return }
 		if (idx.length === 1) { setRaceOrder(idx); setBonus({ [idx[0]]: 3 }); setPhase('results'); return }
 		nextQuestion()
+	}
+	// song rounds score as they go, then everyone races
+	const award = (ids, points) => {
+		setTeams((ts) => ts.map((t, i) => (ids.includes(i) ? { ...t, score: t.score + points } : t)))
+		sfx.correct()
+	}
+	const songRace = () => {
+		setMarks(Object.fromEntries(teams.map((_, i) => [i, true])))
+		setCur((c) => ({ ...c, q: item.questions.length - 1 }))
+		setPhase('racePick'); sfx.whoosh()
+	}
+	const standingDone = (points) => {
+		setRaceOrder(Object.keys(points).map(Number).sort((a, b) => points[b] - points[a]))
+		setBonus(points)
+		setPhase('results'); sfx.whoosh()
 	}
 	const pickRace = (r) => { setRace(r); setCountdown(null); setPhase('racing') }
 	const raceFinished = (ids) => {
@@ -175,6 +191,7 @@ export default function ShowPlayer () {
 	// ---------- keyboard: Space = next / reveal, 1-9 0 = team, ` = all ----------
 	useEffect(() => {
 		const h = (e) => {
+			if (phase === 'question' && ['music', 'standing'].includes(item?.kind)) return // the song rounds have their own keys
 			if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return
 			if (e.code === 'Space') {
 				e.preventDefault()
@@ -207,8 +224,8 @@ export default function ShowPlayer () {
 	const RoundPill = () => item && (
 		<>
 			<span className="pill kind" style={{ background: kind.color }}><img src={bp(kind.img)} alt="" />Round {cur.round} · {kind.label}</span>
-			<span className="pill">Question {cur.q + 1} / {item.questions.length}</span>
-			{item.kind === 'music' && <span className="pill">🎵 {item.title}{item.artist ? ` – ${item.artist}` : ''}</span>}
+			{!['music', 'standing'].includes(item.kind) && <span className="pill">Question {cur.q + 1} / {item.questions.length}</span>}
+			{['music', 'standing'].includes(item.kind) && <span className="pill">🎵 {item.title}{item.artist ? ` – ${item.artist}` : ''}</span>}
 			{(item.kind === 'trivia' || item.kind === 'tf') && item.title && <span className="pill">{item.title}</span>}
 		</>
 	)
@@ -226,7 +243,7 @@ export default function ShowPlayer () {
 
 	return (
 		<div className="show">
-			<Studio snow={snow} scene={['load', 'setup', 'opening', 'final'].includes(phase) ? 'village' : phase === 'board' || !item ? 'room' : { movie: 'workshop', music: 'snow', trivia: 'room', tf: 'room' }[item.kind]} />
+			<Studio snow={snow} scene={['load', 'setup', 'opening', 'final'].includes(phase) ? 'village' : phase === 'board' || !item ? 'room' : { movie: 'workshop', music: 'snow', standing: 'snow', trivia: 'room', tf: 'room' }[item.kind]} />
 			<Confetti ref={confetti} />
 
 			{/* ---------- LOAD ---------- */}
@@ -286,7 +303,7 @@ export default function ShowPlayer () {
 							{mode === 'mystery' && (
 								<div className="seg">
 									<button className={single ? '' : 'on'} onClick={() => setSingle(false)}>🎁 = a whole round</button>
-									<button className={single ? 'on' : ''} onClick={() => setSingle(true)}>🎁 = one question (movies stay whole)</button>
+									<button className={single ? 'on' : ''} onClick={() => setSingle(true)}>🎁 = one question (movies and songs stay whole)</button>
 								</div>
 							)}
 							<ul className="order" style={{ margin: 0, padding: 0 }}>
@@ -349,7 +366,7 @@ export default function ShowPlayer () {
 										<span className="rib-v" /><span className="rib-h" />
 										<div className="tag">{mode === 'mystery' && !open
 											? <><img src={bp('/img/question.webp')} alt="" /><b>{k + 1}</b></>
-											: <><img src={bp(K.img)} alt="" /><b>{k + 1}</b><small>{K.label}{it.title && it.kind !== 'movie' && it.kind !== 'music' ? `: ${it.title}` : ''}</small></>}</div>
+											: <><img src={bp(K.img)} alt="" /><b>{k + 1}</b><small>{K.label}{it.title && it.kind !== 'movie' && it.kind !== 'music' && it.kind !== 'standing' ? `: ${it.title}` : ''}</small></>}</div>
 										{open && <span className="done">✓ Opened</span>}
 									</button>
 								)
@@ -367,7 +384,7 @@ export default function ShowPlayer () {
 					<div className="rnum t-title">{`ROUND ${cur.round}`.split('').map((c, i) => <span key={i} style={{ animationDelay: `${0.08 + i * 0.05}s` }}>{c === ' ' ? ' ' : c}</span>)}</div>
 					<img className="ricon" src={bp(kind.img)} alt="" />
 					<div className="ribbon t-title">{kind.round}</div>
-					<div className="rsub">{item.kind === 'trivia' || item.kind === 'tf' ? (item.title || '') : item.kind === 'music' ? 'Listen carefully… which word is missing?' : 'Watch the clip carefully!'} · {item.questions.length} question{item.questions.length === 1 ? '' : 's'}</div>
+					<div className="rsub">{item.kind === 'trivia' || item.kind === 'tf' ? (item.title || '') : item.kind === 'music' ? 'Listen carefully… which word is missing?' : item.kind === 'standing' ? 'Hear your word? Sit down!' : 'Watch the clip carefully!'}{item.kind !== 'standing' && ` · ${item.questions.length} question${item.questions.length === 1 ? '' : 's'}`}</div>
 					<div className="rgo"><button className="btn big" onClick={afterIntro}>Let&apos;s go! ▶</button></div>
 				</div>
 			)}
@@ -388,13 +405,20 @@ export default function ShowPlayer () {
 			)}
 
 			{/* ---------- QUESTION ---------- */}
-			{phase === 'question' && item && question && (
-				<div className="layer" key={`q-${cur.item}-${cur.q}`}>
+			{phase === 'question' && item && question && ['music', 'standing'].includes(item.kind) && (
+				<div className="layer" key={`s-${cur.item}`}>
 					<div className="topbar"><RoundPill /></div>
 					{toolbar}
 					{item.kind === 'music'
-						? <MusicQuestion videoUrl={item.video ? asset(item.video) : null} item={item} q={question} revealed={revealed} />
-						: <QuestionView q={question} imageUrl={question.image ? asset(question.image) : null} revealed={revealed} />}
+						? <SongRound item={item} videoUrl={item.video ? asset(item.video) : null} teams={teams} onAward={award} onEnd={songRace} />
+						: <LastOneStanding item={item} videoUrl={item.video ? asset(item.video) : null} teams={teams} onFinish={standingDone} />}
+				</div>
+			)}
+			{phase === 'question' && item && question && !['music', 'standing'].includes(item.kind) && (
+				<div className="layer" key={`q-${cur.item}-${cur.q}`}>
+					<div className="topbar"><RoundPill /></div>
+					{toolbar}
+					<QuestionView q={question} imageUrl={question.image ? asset(question.image) : null} revealed={revealed} />
 					<div className="qactions">
 						{!revealed
 							? <button className="btn big a-up" style={{ animationDelay: '1s' }} onClick={reveal}>✨ Reveal the answer</button>
@@ -434,7 +458,9 @@ export default function ShowPlayer () {
 			{phase === 'racePick' && (
 				<div className="layer">
 					<div className="topbar"><span className="t-title a-drop" style={{ fontSize: 'calc(var(--u) * 4.4)', color: 'var(--gold)', textShadow: '0 .06em .1em rgba(0,0,0,.6)', flex: 1, textAlign: 'center' }}>🏁 Pick a race!</span></div>
-					<div className="toolbtn l"><button className="btn ghost sm" onClick={() => setPhase('mark')}>← Back</button></div>
+					<div className="toolbtn l">{item.kind === 'music'
+						? <button className="btn ghost sm" onClick={() => { setMarks({}); nextQuestion() }}>Skip the race</button>
+						: <button className="btn ghost sm" onClick={() => setPhase('mark')}>← Back</button>}</div>
 					<div className="races">
 						{RACE_LIST.map((r, i) => (
 							<button key={r.id} className={`race-card ${['santa', 'ski'].includes(r.id) ? 'xmas' : ''}`} style={{ animationDelay: `${i * 0.04}s` }} onClick={() => pickRace(r)}>
@@ -460,7 +486,7 @@ export default function ShowPlayer () {
 			)}
 			{phase === 'results' && (
 				<div className="layer">
-					<Standings teams={teams} bonus={bonus} startOrder={[...raceOrder, ...teams.map((_, i) => i).filter((i) => !raceOrder.includes(i))]} title={raceOrder.length > 1 ? '🏁 Race results' : '⭐ Bonus points!'}>
+					<Standings teams={teams} bonus={bonus} startOrder={[...raceOrder, ...teams.map((_, i) => i).filter((i) => !raceOrder.includes(i))]} title={item?.kind === 'standing' ? '🧍 Last one standing' : raceOrder.length > 1 ? '🏁 Race results' : '⭐ Bonus points!'}>
 						<button className="btn big green" onClick={applyBonus}>Continue ▶</button>
 					</Standings>
 					<div className="hint-keys">Space = next</div>
