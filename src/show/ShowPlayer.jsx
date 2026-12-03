@@ -9,6 +9,7 @@ import { Studio, Confetti } from './Studio'
 import { QuestionView, Furi } from './Questions'
 import Standings from './Standings'
 import GiftOpening from './GiftOpening'
+import Rules from './Rules'
 import { sfx, soundOn, setSoundOn } from './sfx'
 
 const TEAM_COLORS = ['#e0283f', '#2b6fd6', '#1fa463', '#f08a00', '#8e3bd1', '#e6b400', '#e83fb0', '#12b5d6', '#8a5a3c', '#5f6f86']
@@ -48,6 +49,7 @@ export default function ShowPlayer () {
 	const [showScratch, setShowScratch] = useState(false)
 	const [loadErr, setLoadErr] = useState('')
 	const confetti = useRef(null)
+	const explained = useRef({}) // round types whose rules have been shown in this show
 
 	useEffect(() => { setSound(soundOn()); document.body.classList.add('in-show'); return () => document.body.classList.remove('in-show') }, [])
 	useEffect(() => { if (quiz && phase !== 'load' && phase !== 'setup') { try { localStorage.setItem(SESSION, JSON.stringify({ title: quiz.title, teams, done: quiz.source ? {} : done })) } catch (e) {} } }, [teams, done, phase])
@@ -98,6 +100,7 @@ export default function ShowPlayer () {
 		const n = parseInt(students)
 		if (n > 0) { const nums = Array.from({ length: n }, (_, i) => i + 1); setScratch(nums); try { localStorage.setItem('studentPickerSettingsV1', JSON.stringify({ mode: 'list', names: nums.join('\n'), removeFromPool: true, pool: nums.map(String) })) } catch (e) {} } else setScratch([])
 		setLastKind(null); setPickKind(null)
+		explained.current = {}
 		if (mode === 'mystery') {
 			let items = playable().map((i) => quiz.items[i])
 			// movies and songs stay whole, because their questions belong to the clip
@@ -119,6 +122,11 @@ export default function ShowPlayer () {
 	}
 	const afterIntro = () => {
 		sfx.whoosh()
+		if (!explained.current[item.kind]) { setPhase('rules'); return }
+		startRound()
+	}
+	const afterRules = () => { explained.current[item.kind] = true; sfx.whoosh(); startRound() }
+	const startRound = () => {
 		if (item.kind === 'movie') {
 			if (item.poster && asset(item.poster)) { setPhase('poster'); setTimeout(() => setUnblur(true), 300) } else setPhase('video')
 		} else setPhase('question')
@@ -202,7 +210,9 @@ export default function ShowPlayer () {
 			if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return
 			if (e.code === 'Space') {
 				e.preventDefault()
+				if (e.repeat) return
 				if (phase === 'intro') afterIntro()
+				else if (phase === 'rules') afterRules()
 				else if (phase === 'question') (revealed ? toMarking : reveal)()
 				else if (phase === 'mark') afterMarking()
 				else if (phase === 'results') applyBonus()
@@ -395,6 +405,8 @@ export default function ShowPlayer () {
 					<div className="rgo"><button className="btn big" onClick={afterIntro}>Let&apos;s go! ▶</button></div>
 				</div>
 			)}
+
+			{phase === 'rules' && item && <Rules kind={item.kind} onNext={afterRules} />}
 
 			{/* ---------- MOVIE: poster reveal, then the clip ---------- */}
 			{phase === 'poster' && item && (

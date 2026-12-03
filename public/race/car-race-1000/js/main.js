@@ -128,6 +128,7 @@ function Main(fromURL)
 
 		cache.uncache(character.num);
 		character.num.num.text = prop.number.toString();
+		if(window.cqRacing){character.num.visible=false;} // the door number: the dot didn't fit it
 		character.num.setBounds(0,0,50,50);
 
 
