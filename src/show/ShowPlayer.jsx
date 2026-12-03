@@ -199,7 +199,7 @@ export default function ShowPlayer () {
 
 	return (
 		<div className="show">
-			<Studio snow={snow} />
+			<Studio snow={snow} scene={['load', 'setup', 'opening', 'final'].includes(phase) ? 'village' : phase === 'board' || !item ? 'room' : { movie: 'workshop', music: 'snow', trivia: 'room' }[item.kind]} />
 			<Confetti ref={confetti} />
 
 			{/* ---------- LOAD ---------- */}
@@ -493,8 +493,6 @@ function Final ({ teams, confetti, onBack }) {
 			</div>
 			{winner && <img src={bp('/img/kusudama.webp')} alt="" className="deco a-drop" style={{ top: '4vh', left: '6vw', height: '26vh' }} />}
 			{winner && <img src={bp('/img/kusudama.webp')} alt="" className="deco a-drop" style={{ top: '4vh', right: '6vw', height: '26vh', transform: 'scaleX(-1)' }} />}
-			{winner && <img src={bp('/img/santa.webp')} alt="" className="deco a-right" style={{ bottom: 0, right: '2vw', height: '34vh', animationDelay: '.6s' }} />}
-			{winner && <img src={bp('/img/snowman.webp')} alt="" className="deco a-left" style={{ bottom: 0, left: '2vw', height: '30vh', animationDelay: '.8s' }} />}
 		</div>
 	)
 }

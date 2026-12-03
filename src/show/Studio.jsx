@@ -1,13 +1,6 @@
 import { useEffect, useRef, forwardRef, useImperativeHandle } from 'react'
 import { withBasePath as bp } from '@/helpers/basePath'
 
-const BOKEH = Array.from({ length: 14 }, (_, i) => {
-	const r = (n) => ((i * 9301 + n * 49297) % 233280) / 233280
-	const cols = ['rgba(255,207,74,.55)', 'rgba(255,90,110,.45)', 'rgba(120,170,255,.45)', 'rgba(80,220,150,.4)']
-	const s = 4 + r(3) * 9
-	return { left: `${r(1) * 100}%`, top: `${15 + r(2) * 70}%`, w: `${s}vmin`, c: cols[i % 4], d: `${-r(4) * 14}s` }
-})
-
 // Gently falling snow on a canvas (cheap enough for a classroom laptop / TV stick).
 function Snow ({ count = 90 }) {
 	const ref = useRef(null)
@@ -40,17 +33,13 @@ function Snow ({ count = 90 }) {
 	return <canvas ref={ref} className="snowfx" aria-hidden="true" />
 }
 
-// The TV studio: the snowy town (いらすとや) far behind, sweeping lights, bokeh and snow.
-export function Studio ({ snow = true }) {
+// Full-screen painted scene (built from いらすとや art) with gentle snow outdoors.
+export function Studio ({ snow = true, scene = 'village' }) {
+	const outdoors = scene === 'village' || scene === 'snow'
 	return (
 		<div className="studio" aria-hidden="true">
-			<div className="studio-bg" style={{ backgroundImage: `url(${bp('/img/bg-town.jpg')})` }} />
-			<div className="studio-tint" />
-			<div className="studio-beams"><i className="beam b1" /><i className="beam b2" /><i className="beam b3" /><i className="beam b4" /></div>
-			{BOKEH.map((b, i) => <i key={i} className="bokeh" style={{ left: b.left, top: b.top, width: b.w, height: b.w, background: `radial-gradient(circle, ${b.c}, transparent 70%)`, animationDelay: b.d }} />)}
-			<div className="studio-vig" />
-			{snow && <Snow />}
-			<div className="holly-top" style={{ backgroundImage: `url(${bp('/img/holly.webp')})` }} />
+			<div key={scene} className="studio-bg" style={{ backgroundImage: `url(${bp(`/scenes/${scene}.jpg`)})` }} />
+			{snow && outdoors && <Snow />}
 		</div>
 	)
 }

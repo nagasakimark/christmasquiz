@@ -243,3 +243,60 @@
 
 /* the old theme's floating emoji are not needed on the show screens */
 body.in-show .th-particle, body.in-show .th-corner { display: none !important; }
+
+/* =====================================================================
+   BRIGHT CHRISTMAS: painted scenes, cream cards, candy-red and holly-green
+   ===================================================================== */
+.show { --ink: #4a1f1a; --cream: #fffaf0; color: var(--ink); }
+.studio { background: #bfe0f7; }
+.studio-bg { inset: 0; filter: none; transform: none; animation: aFade .5s ease both; }
+.panel, .panel.red, .panel.green { background: var(--cream); color: var(--ink); box-shadow: 0 0 0 calc(var(--u) * .5) #d62f45, 0 0 0 calc(var(--u) * .9) #fff, 0 1.2vh 2.6vh rgba(60,40,30,.28); }
+.panel.green { box-shadow: 0 0 0 calc(var(--u) * .5) #1f8f55, 0 0 0 calc(var(--u) * .9) #fff, 0 1.2vh 2.6vh rgba(60,40,30,.28); }
+.qcard, .h, .mark .answer-was b { text-shadow: none; }
+.h, .mark .answer-was b { color: #c4213a; }
+.btn.ghost { background: var(--cream); color: var(--ink); box-shadow: 0 0 0 2px #d62f45, 0 .25em .5em rgba(60,40,30,.25); }
+.btn.ghost:active { box-shadow: 0 0 0 2px #d62f45; }
+.pill, .pill.kind { background: var(--cream); color: var(--ink); box-shadow: 0 0 0 2px #1f8f55, 0 .25em .5em rgba(60,40,30,.2); }
+.chip, .tbtn, .row, .team-edit label, .wname, .race-card { color: #fff; }
+.ans { filter: drop-shadow(0 .6vh .6vh rgba(60,40,30,.28)); }
+.ans .bar { background: var(--cream); }
+.ans .edge { background: #1f8f55; }
+.ans.win { animation: none; }
+.ans.win .bar { background: linear-gradient(180deg, #ffe07a, #ffc32e); }
+.ans.win .edge { background: #d62f45; }
+.ans.dim { opacity: .55; }
+.lyr { background: rgba(255,250,240,.94); border-radius: calc(var(--u) * 1.6); padding: calc(var(--u) * 2); }
+.lyr .ln { text-shadow: none; }
+.hole { background: #fff; }
+.seg button { background: #fff; box-shadow: inset 0 0 0 2px #e4c9a8; }
+.seg button.on { background: #1f8f55; color: #fff; box-shadow: none; }
+.team-edit input { color: #fff; }
+.order li { background: #fff; box-shadow: inset 0 0 0 2px #eedbc0; }
+.order li button { background: #f4e3c8; }
+.logo { background: var(--cream); padding: calc(var(--u) * 2) calc(var(--u) * 5); border-radius: calc(var(--u) * 3); box-shadow: 0 0 0 calc(var(--u) * .6) #d62f45, 0 0 0 calc(var(--u) * 1.1) #fff, 0 1.2vh 2.6vh rgba(60,40,30,.28); }
+.logo .l1 { color: #1f8f55; text-shadow: none; }
+.logo .l2 { background: none; color: #d62f45; filter: drop-shadow(0 .05em 0 #7d1020); }
+.logo .l3 { color: #1f8f55; -webkit-text-stroke: 0; filter: none; }
+.center > .small, .center > .a-up.small, .center > .t-title, .mark > .t-title, .final-title, .topbar > .t-title, .overlay .h, .hint-keys {
+  background: var(--cream); color: #c4213a !important; text-shadow: none !important; padding: .15em .8em; border-radius: 99em; opacity: 1; box-shadow: 0 .25em .6em rgba(60,40,30,.22); }
+.topbar > .t-title { flex: 0 1 auto !important; margin: 0 auto; }
+.rows .row { color: #fff; }
+.sting { background: radial-gradient(circle at 50% 45%, #fffaf0 0, color-mix(in srgb, var(--sc, #d7263d) 45%, #fff) 45%, var(--sc, #d7263d)); }
+.sting .burst { background: repeating-conic-gradient(rgba(255,255,255,.35) 0 6deg, transparent 6deg 18deg); }
+.sting .rnum { color: #fff; text-shadow: 0 .06em 0 #4a1f1a, 0 0 .3em rgba(74,31,26,.6); }
+.sting .rsub { background: var(--cream); color: var(--ink); text-shadow: none; padding: .2em 1em; border-radius: 99em; opacity: 1; }
+.tv .tv-msg { color: #fff; }
+.mark > * { flex-shrink: 0; }
+.mark { gap: calc(var(--u) * 1.6); }
+.stand .small, .stand > div > .small { background: var(--cream); padding: .1em .8em; border-radius: 99em; opacity: 1; }
+.lyr { padding: calc(var(--u) * 1); gap: calc(var(--u) * .8); }
+.mwrap { overflow: hidden; }
+.mcontrols { position: relative; z-index: 2; }
+.ans.dim { opacity: .75; }
+.mwrap .tv { width: min(100%, 76vh); align-self: center; }
+@media (max-height: 640px) {
+  .center .drop { padding: calc(var(--u) * 1.4) calc(var(--u) * 4); gap: .4em; }
+  .center .drop img { height: 8vh !important; }
+  .center:has(.drop) { gap: calc(var(--u) * 1.4); padding-top: calc(var(--u) * 2); }
+  .center:has(.drop) .logo { padding-block: calc(var(--u) * .8); zoom: .75; }
+}

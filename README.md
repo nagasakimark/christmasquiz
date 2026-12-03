@@ -9,7 +9,7 @@ A Christmas version of Scene It for the classroom TV: movie-clip rounds, sing-al
 Songs for music rounds come from `https://nagasakimark.github.io/christmasmusic/songs/` and `https://nagasakimark.github.io/listenup/songs/` (add songs to those sites' `songs.txt`).
 
 ## Credits
-- Illustrations: いらすとや (https://www.irasutoya.com/) – snowy night town, Christmas tree, snowman, reindeer, Santa, sleigh, present, holly & fairy-light corners, clapperboard, music notes, question mark, trophy, kusudama, buzzer (16 pictures, within the 20-per-work limit).
+- Illustrations: いらすとや (https://www.irasutoya.com/) – used in the painted scenes (snowy town, fireplace, Christmas tree, wreath, stocking, Santa, elves, conveyor belt, toys, snowmen, children) and as icons (clapperboard, music notes, question mark, trophy, kusudama, present, holly, buzzer, sleigh). Non-commercial classroom use.
 - Fonts: Luckiest Guy (Apache License 2.0), Fredoka (SIL Open Font License 1.1).
 - Sound effects are generated in the browser (Web Audio), no sound files.
 - Built from nagasakimark/sceneit (race mini-games, editor, student picker).
