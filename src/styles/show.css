@@ -300,3 +300,14 @@ body.in-show .th-particle, body.in-show .th-corner { display: none !important; }
   .center:has(.drop) { gap: calc(var(--u) * 1.4); padding-top: calc(var(--u) * 2); }
   .center:has(.drop) .logo { padding-block: calc(var(--u) * .8); zoom: .75; }
 }
+.board.many { gap: calc(var(--u) * 1.6); } .board.many .gift { min-height: 0; } .board.many .tag img, .board.many .tag small, .board.many .bow { display: none; } .board.many .rib-v { left: 18%; } .board.many .rib-h { top: 78%; }
+.setup-grid { grid-template-columns: 2fr 3fr; }
+.setup-grid .order { min-height: 8vh; }
+.setup-grid .seg button, .setup-grid .seg .small { font-size: calc(var(--u) * 1.45); }
+@media (max-height: 640px) {
+  .center:has(.setup-grid) { padding-top: calc(var(--u) * 3) !important; gap: calc(var(--u) * 1.2); }
+  .center:has(.setup-grid) > .t-title { font-size: calc(var(--u) * 2.8) !important; }
+  .setup-grid .card { padding: calc(var(--u) * 1.2) calc(var(--u) * 2); gap: calc(var(--u) * .7); }
+  .setup-grid .h { font-size: calc(var(--u) * 2.1); }
+  .center:has(.setup-grid) .btn.big { font-size: calc(var(--u) * 2.3); }
+}

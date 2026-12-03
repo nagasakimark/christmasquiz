@@ -1,8 +1,8 @@
 # 🎄 The Big Christmas Quiz
 
-A Christmas version of Scene It for the classroom TV: movie-clip rounds, sing-along lyric rounds (from Listen Up / Christmas Music) and trivia rounds, with a quiz-show look. After each answer the teacher marks which teams got it right, and those teams race for points.
+A Christmas version of Scene It for the classroom TV: movie-clip rounds, sing-along lyric rounds (from Listen Up / Christmas Music) trivia and True or False rounds, with a quiz-show look. After each answer the teacher marks which teams got it right, and those teams race for points.
 
-- **/play** – the show. Open a quiz `.zip` (or try the demo). Choose teams, then play the rounds in your running order or let the class pick presents from a board.
+- **/play** – the show. Open a quiz `.zip` (or try the demo). Choose teams, then play the rounds in your running order or let the class pick presents: types taking turns (movie, music, trivia, True or False), any present, or a shuffled mystery mix.
 - **/editor** – make a quiz: add movie clips, songs and trivia rounds, put them in order, write the questions, save one `.zip`.
 - Keys in the show: `Space` = next / reveal · `1`–`9`, `0` = mark a team · `` ` `` = all teams.
 

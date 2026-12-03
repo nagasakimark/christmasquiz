@@ -7,7 +7,7 @@ import { useTheme } from '@/themes/useTheme'
 import { isTheme } from '@/themes/themes'
 import { MusicCard, MusicQuestions, SongPicker } from './MusicEditor'
 import {
-	MAX_MOVIES, newMovie, newQuestion, newTrivia, titleFromFilename, formatBytes, grabFrame,
+	MAX_MOVIES, newMovie, newQuestion, newTrivia, newTf, newTfQuestion, titleFromFilename, formatBytes, grabFrame,
 	loadQuizForEditing, validate, buildQuizZip, saveDraft, loadDraft, clearDraft
 } from './model'
 
@@ -78,7 +78,7 @@ function StepStart ({ title, setTitle, theme, setTheme, draft, onResume, onOpen,
 		<div className="grid gap-5">
 			<div className={card}>
 				<h2 className="text-2xl font-black mb-1">🎄 Make a Christmas quiz</h2>
-				<p className="text-white/70 mb-4">Mix three kinds of round: 🎬 <b>movie clips</b> with questions, 🎵 <b>songs</b> where students fill in missing lyrics, and ❓ <b>trivia</b>. Put the rounds in the order you want to play them, write the questions, and save one quiz file to open in the show.</p>
+				<p className="text-white/70 mb-4">Mix four kinds of round: 🎬 <b>movie clips</b> with questions, 🎵 <b>songs</b> where students fill in missing lyrics, ❓ <b>trivia</b> and ⭕ <b>True or False</b>. Put the rounds in the order you want to play them, write the questions, and save one quiz file to open in the show.</p>
 				<label className={label} htmlFor="quiz-title">Quiz name (optional)</label>
 				<input id="quiz-title" className={input} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. The Big Christmas Quiz 2026" />
 				<div className="mt-5">
@@ -176,23 +176,25 @@ function MovieCard ({ m, i, count, problems, patch, remove, move }) {
 }
 
 function TriviaCard ({ m, i, count, patch, move, remove }) {
+	const tf = m.kind === 'tf'
+	const name = tf ? 'True or False' : 'trivia'
 	return (
 		<div className={`${card} border-th-info/60`}>
 			<div className="flex flex-wrap items-center gap-2">
 				<span className="w-8 h-8 grid place-items-center rounded-full bg-th-info text-white font-black shrink-0">{i + 1}</span>
-				<span className="px-2 py-0.5 rounded bg-th-info text-white text-xs font-black">❓ TRIVIA</span>
-				<input className={`${input} flex-1 min-w-[12rem]`} value={m.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Topic, e.g. Christmas Around the World" aria-label="Trivia topic" />
+				<span className="px-2 py-0.5 rounded bg-th-info text-white text-xs font-black">{tf ? '⭕ TRUE OR FALSE' : '❓ TRIVIA'}</span>
+				<input className={`${input} flex-1 min-w-[12rem]`} value={m.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Topic, e.g. Christmas Around the World" aria-label="Round topic" />
 				<span className="px-3 py-1 rounded-full bg-black/30 text-xs font-black">{m.questions.length} question{m.questions.length === 1 ? '' : 's'}</span>
 				<button type="button" disabled={i === 0} onClick={() => move(-1)} className="px-2 py-1 rounded bg-black/30 disabled:opacity-30" aria-label="Move up">↑</button>
 				<button type="button" disabled={i === count - 1} onClick={() => move(1)} className="px-2 py-1 rounded bg-black/30 disabled:opacity-30" aria-label="Move down">↓</button>
-				<button type="button" onClick={() => window.confirm(`Delete the trivia round "${m.title || 'untitled'}"?`) && remove()} className="px-3 py-1 rounded bg-th-bad/30 hover:bg-th-bad/60 text-sm font-bold">Delete</button>
+				<button type="button" onClick={() => window.confirm(`Delete the ${name} round "${m.title || 'untitled'}"?`) && remove()} className="px-3 py-1 rounded bg-th-bad/30 hover:bg-th-bad/60 text-sm font-bold">Delete</button>
 			</div>
-			<p className={hint}>Questions with 4 answers, and an optional picture. Write them in the next step.</p>
+			<p className={hint}>{tf ? 'Write sentences that are true or false, with an optional picture, in the next step.' : 'Questions with 4 answers, and an optional picture. Write them in the next step.'}</p>
 		</div>
 	)
 }
 
-function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, pickSong, patchMovie, removeMovie, moveMovie, preparing }) {
+function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, addTf, pickSong, patchMovie, removeMovie, moveMovie, preparing }) {
 	const [over, setOver] = useState(false)
 	const pick = useRef(null)
 	const full = movies.length >= MAX_MOVIES
@@ -200,7 +202,7 @@ function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, pickSong, 
 	return (
 		<div className="grid gap-4">
 			<p className="text-white/70">Add rounds, then use ↑ ↓ to put them in your running order. In the show you can play them in this order, or let the class pick presents from a board.</p>
-			<div className="grid sm:grid-cols-3 gap-4">
+			<div className="grid sm:grid-cols-4 gap-4">
 				<div
 					onDragOver={(e) => { e.preventDefault(); setOver(true) }}
 					onDragLeave={() => setOver(false)}
@@ -223,17 +225,22 @@ function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, pickSong, 
 					<div className="font-black text-lg">Trivia round</div>
 					<div className="text-sm text-white/60">Quiz questions on a topic, with optional pictures.</div>
 				</button>
+				<button type="button" onClick={addTf} className={tile}>
+					<div className="text-3xl mb-2">⭕</div>
+					<div className="font-black text-lg">True or False</div>
+					<div className="text-sm text-white/60">Students decide if each sentence is true or false.</div>
+				</button>
 			</div>
 			{full && <p className="font-bold">Maximum {MAX_MOVIES} rounds.</p>}
 
 			{movies.map((m, i) => {
 				const problems = issues.filter((x) => x.level === 'error' && x.movie === i && x.question === null && !x.text.startsWith('Needs at least one question'))
 				const common = { m, i, count: movies.length, remove: () => removeMovie(i), move: (d) => moveMovie(i, d) }
-				if (m.kind === 'trivia') return <TriviaCard key={m.id} {...common} patch={(p) => patchMovie(i, p)} />
+				if (m.kind === 'trivia' || m.kind === 'tf') return <TriviaCard key={m.id} {...common} patch={(p) => patchMovie(i, p)} />
 				if (m.kind === 'music') return <MusicCard key={m.id} {...common} problems={issues.filter((x) => x.level === 'error' && x.movie === i)} onChangeSong={() => pickSong(i)} />
 				return <MovieCard key={m.id} {...common} problems={problems} patch={(p) => patchMovie(i, p)} />
 			})}
-			{movies.some((m) => m.kind !== 'trivia' && m.kind !== 'music') && !full && <div><Btn tone="soft" onClick={addBlank}>+ Add a movie without a clip</Btn></div>}
+			{movies.some((m) => m.kind === 'movie') && !full && <div><Btn tone="soft" onClick={addBlank}>+ Add a movie without a clip</Btn></div>}
 		</div>
 	)
 }
@@ -252,15 +259,20 @@ function QuestionCard ({ q, j, movie, patch, remove, duplicate }) {
 				<button type="button" onClick={() => window.confirm('Delete this question?') && remove()} className="text-sm text-th-badl font-bold hover:underline">Delete</button>
 			</div>
 
-			<label className={label}>Question</label>
-			<input className={input} value={q.question} onChange={(e) => patch({ question: e.target.value })} placeholder={movie.kind === 'trivia' ? 'e.g. Who pulls Santa\'s sleigh?' : 'e.g. What colour is Elsa\'s dress?'} />
+			<label className={label}>{movie.kind === 'tf' ? 'Sentence' : 'Question'}</label>
+			<input className={input} value={q.question} onChange={(e) => patch({ question: e.target.value })} placeholder={movie.kind === 'tf' ? 'e.g. Rudolph has a red nose.' : movie.kind === 'trivia' ? 'e.g. Who pulls Santa\'s sleigh?' : 'e.g. What colour is Elsa\'s dress?'} />
 
 			<div className="flex items-baseline justify-between mt-4">
 				<label className={label}>Answers</label>
 				<span className="text-xs text-white/60">Click the circle next to the correct one</span>
 			</div>
 			<div className="grid sm:grid-cols-2 gap-2">
-				{q.answers.map((a, k) => {
+				{movie.kind === 'tf' && q.answers.map((a, k) => (
+					<label key={a} className={`flex items-center gap-2 rounded-lg border-2 px-3 py-2 cursor-pointer font-black ${q.correct === k ? 'border-th-okl bg-th-ok/25' : 'border-white/10 bg-th-panel2'}`}>
+						<input type="radio" name={`correct-${q.id}`} checked={q.correct === k} onChange={() => patch({ correct: k })} className="w-5 h-5" />{a}
+					</label>
+				))}
+				{movie.kind !== 'tf' && q.answers.map((a, k) => {
 					const right = q.correct === k
 					return (
 						<label key={k} className={`flex items-center gap-2 rounded-lg border-2 px-2 py-1 cursor-pointer transition-colors ${right ? 'border-th-okl bg-th-ok/25' : 'border-white/10 bg-th-panel2'}`}>
@@ -311,7 +323,7 @@ function QuestionCard ({ q, j, movie, patch, remove, duplicate }) {
 	)
 }
 
-const KIND_ICON = { movie: '🎬', music: '🎵', trivia: '❓' }
+const KIND_ICON = { movie: '🎬', music: '🎵', trivia: '❓', tf: '⭕' }
 function StepQuestions ({ movies, active, setActive, issues, addQuestion, patchQuestion, removeQuestion, duplicateQuestion, patchMovie }) {
 	const m = movies[active]
 	if (!m) return <div className={card}>Add a round first.</div>
@@ -327,7 +339,7 @@ function StepQuestions ({ movies, active, setActive, issues, addQuestion, patchQ
 							onClick={() => setActive(i)}
 							className={`px-4 py-2 rounded-full font-black text-sm border-2 ${i === active ? 'bg-th-primary text-th-onprimary border-white' : 'bg-black/30 border-white/20 hover:bg-white/10'}`}
 						>
-							{i + 1}. {KIND_ICON[mv.kind || 'movie']} {mv.title || (mv.kind === 'trivia' ? 'Trivia' : 'Untitled')} <span className="opacity-70">({mv.questions.length})</span>{bad ? ' ⚠️' : ''}
+							{i + 1}. {KIND_ICON[mv.kind || 'movie']} {mv.title || (mv.kind === 'trivia' ? 'Trivia' : mv.kind === 'tf' ? 'True or False' : 'Untitled')} <span className="opacity-70">({mv.questions.length})</span>{bad ? ' ⚠️' : ''}
 						</button>
 					)
 				})}
@@ -356,7 +368,7 @@ function StepSave ({ movies, issues, compress, setCompress, onSave, saving, prog
 	const warns = issues.filter((x) => x.level === 'warn')
 	const bytes = movies.reduce((n, m) => n + (m.video ? m.video.size : 0) + (m.poster ? m.poster.size : 0), 0)
 	const qCount = movies.reduce((n, m) => n + m.questions.length, 0)
-	const KN = { movie: 'Movie', music: 'Music', trivia: 'Trivia' }
+	const KN = { movie: 'Movie', music: 'Music', trivia: 'Trivia', tf: 'True or False' }
 	const where = (x) => (x.movie === null ? 'Quiz' : `Round ${x.movie + 1} ${KN[movies[x.movie]?.kind || 'movie']}${movies[x.movie] && movies[x.movie].title ? ` (${movies[x.movie].title})` : ''}${x.question !== null ? `, question ${x.question + 1}` : ''}`)
 	return (
 		<div className="grid gap-4">
@@ -521,6 +533,7 @@ export default function QuizMaker () {
 					addFiles={addFiles}
 					addBlank={() => touch(() => setMovies((ms) => [...ms, newMovie({ questions: [newQuestion()] })]))}
 					addTrivia={() => touch(() => setMovies((ms) => [...ms, newTrivia()]))}
+					addTf={() => touch(() => setMovies((ms) => [...ms, newTf()]))}
 					pickSong={(i) => setSongFor(typeof i === 'number' ? i : 'new')}
 					patchMovie={patchMovie}
 					removeMovie={(i) => touch(() => { setMovies((ms) => ms.filter((_, n) => n !== i)); setActive(0) })}
@@ -534,7 +547,7 @@ export default function QuizMaker () {
 					active={Math.min(active, movies.length - 1)}
 					setActive={setActive}
 					issues={issues}
-					addQuestion={(i) => touch(() => setMovies((ms) => ms.map((m, n) => (n === i ? { ...m, questions: [...m.questions, newQuestion()] } : m))))}
+					addQuestion={(i) => touch(() => setMovies((ms) => ms.map((m, n) => (n === i ? { ...m, questions: [...m.questions, m.kind === 'tf' ? newTfQuestion() : newQuestion()] } : m))))}
 					patchQuestion={patchQuestion}
 					removeQuestion={(i, j) => touch(() => setMovies((ms) => ms.map((m, n) => (n === i ? { ...m, questions: m.questions.filter((_, k) => k !== j) } : m))))}
 					patchMovie={patchMovie}

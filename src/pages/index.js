@@ -17,7 +17,7 @@ export default function Home () {
 						<Link href="/play" className="btn big red" onClick={() => sfx.bells()}>▶ Play</Link>
 						<Link href="/editor" className="btn big green">✏️ Make a quiz</Link>
 					</div>
-					<div className="small a-up" style={{ animationDelay: '.8s' }}>🎬 Movie clips · 🎵 Sing-along lyrics · ❓ Christmas trivia</div>
+					<div className="small a-up" style={{ animationDelay: '.8s' }}>🎬 Movie clips · 🎵 Sing-along lyrics · ❓ Christmas trivia · ⭕ True or False</div>
 				</div></div>
 			</div>
 		</>

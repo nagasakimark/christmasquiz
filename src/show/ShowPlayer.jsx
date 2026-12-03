@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { loadQuizZip } from '@/helpers/loadQuizZip'
 import { withBasePath as bp } from '@/helpers/basePath'
 import { RaceGame, RaceThumb, RACES } from '@/race'
-import { KINDS, normalizeQuiz } from './model'
+import { KINDS, shuffle, normalizeQuiz } from './model'
 import { Studio, Confetti } from './Studio'
 import { QuestionView, MusicQuestion, Furi } from './Questions'
 import Standings from './Standings'
@@ -21,7 +21,12 @@ export default function ShowPlayer () {
 	const [quiz, setQuiz] = useState(null)
 	const [assets, setAssets] = useState({})
 	const [teams, setTeams] = useState(makeTeams(4))
-	const [mode, setMode] = useState('order') // order | board
+	const [mode, setMode] = useState('order') // order | turns | board | mystery
+	const [off, setOff] = useState({}) // round types left out
+	const [turnOrder, setTurnOrder] = useState(['movie', 'trivia', 'music', 'tf'])
+	const [lastKind, setLastKind] = useState(null)
+	const [pickKind, setPickKind] = useState(null) // teacher override on the presents screen
+	const [single, setSingle] = useState(false) // mystery: one question per present
 	const [order, setOrder] = useState([]) // item indexes in running order
 	const [skip, setSkip] = useState({}) // items left out of tonight's show
 	const [done, setDone] = useState({})
@@ -44,7 +49,7 @@ export default function ShowPlayer () {
 	const confetti = useRef(null)
 
 	useEffect(() => { setSound(soundOn()); document.body.classList.add('in-show'); return () => document.body.classList.remove('in-show') }, [])
-	useEffect(() => { if (quiz && phase !== 'load' && phase !== 'setup') { try { localStorage.setItem(SESSION, JSON.stringify({ title: quiz.title, teams, done })) } catch (e) {} } }, [teams, done, phase])
+	useEffect(() => { if (quiz && phase !== 'load' && phase !== 'setup') { try { localStorage.setItem(SESSION, JSON.stringify({ title: quiz.title, teams, done: quiz.source ? {} : done })) } catch (e) {} } }, [teams, done, phase])
 
 	const item = quiz ? quiz.items[cur.item] : null
 	const question = item ? item.questions[cur.q] : null
@@ -55,13 +60,26 @@ export default function ShowPlayer () {
 		const f = p.split('/').pop(); const k = Object.keys(assets).find((x) => x.endsWith(f))
 		return k ? assets[k] : null
 	}
-	const playable = () => order.filter((i) => !skip[i])
+	const playable = () => order.filter((i) => !skip[i] && !off[quiz.items[i].kind])
+	const onBoard = mode !== 'order'
+	// "take turns": the next type after the last one played that still has presents
+	const turnKind = () => {
+		const left = new Set(playable().filter((i) => !done[i]).map((i) => quiz.items[i].kind))
+		if (pickKind && left.has(pickKind)) return pickKind
+		const at = turnOrder.indexOf(lastKind)
+		return [...turnOrder.slice(at + 1), ...turnOrder.slice(0, at + 1)].find((k) => left.has(k))
+	}
+	// back to setup: undo any shuffling / splitting made for a mystery game
+	const toSetup = () => {
+		if (quiz.source) { setQuiz({ ...quiz, items: quiz.source, source: null }); setOrder(quiz.source.map((_, i) => i)); setSkip({}) }
+		setDone({}); setPhase('setup')
+	}
 
 	// ---------- loading ----------
 	const useQuiz = (data, urls) => {
 		const q = normalizeQuiz(data)
 		if (!q.items.length) { setLoadErr('This quiz has no rounds with questions yet.'); return }
-		setQuiz(q); setAssets(urls); setOrder(q.items.map((_, i) => i)); setSkip({}); setDone({})
+		setQuiz(q); setAssets(urls); setOrder(q.items.map((_, i) => i)); setSkip({}); setDone({}); setOff({}); setLastKind(null); setPickKind(null)
 		setPhase('setup'); sfx.unlock(); sfx.bells()
 	}
 	const onFile = async (e) => {
@@ -78,15 +96,24 @@ export default function ShowPlayer () {
 	const startShow = () => {
 		const n = parseInt(students)
 		if (n > 0) { const nums = Array.from({ length: n }, (_, i) => i + 1); setScratch(nums); try { localStorage.setItem('studentPickerSettingsV1', JSON.stringify({ mode: 'list', names: nums.join('\n'), removeFromPool: true, pool: nums.map(String) })) } catch (e) {} } else setScratch([])
+		setLastKind(null); setPickKind(null)
+		if (mode === 'mystery') {
+			let items = playable().map((i) => quiz.items[i])
+			// movies stay whole, because their questions belong to the clip
+			if (single) items = items.flatMap((it) => (it.kind === 'movie' ? [it] : it.questions.map((q) => ({ ...it, questions: [q] }))))
+			setQuiz({ ...quiz, source: quiz.source || quiz.items, items: shuffle(items) })
+			setOrder(items.map((_, i) => i)); setSkip({}); setDone({})
+		}
 		setPhase('opening'); sfx.sting()
 	}
 	const afterOpening = () => {
-		if (mode === 'board') { setPhase('board'); sfx.whoosh() } else playItem(playable()[0])
+		if (onBoard) { setPhase('board'); sfx.whoosh() } else playItem(playable()[0])
 	}
 	const playItem = (idx) => {
 		if (idx === undefined) { setPhase('final'); return }
 		const round = Object.keys(done).length + 1
 		setCur({ item: idx, q: 0, round }); setRevealed(false); setMarks({}); setUnblur(false)
+		setLastKind(quiz.items[idx].kind); setPickKind(null)
 		setPhase('intro'); sfx.sting()
 	}
 	const afterIntro = () => {
@@ -131,13 +158,13 @@ export default function ShowPlayer () {
 		const nd = { ...done, [cur.item]: true }
 		setDone(nd)
 		const left = playable().filter((i) => !nd[i])
-		if (mode === 'board') { setPhase(left.length ? 'board' : 'standings'); sfx.whoosh(); return }
+		if (onBoard) { setPhase(left.length ? 'board' : 'standings'); sfx.whoosh(); return }
 		setPhase('standings'); sfx.whoosh()
 	}
 	const afterStandings = () => {
 		const left = playable().filter((i) => !done[i])
 		if (!left.length) { setPhase('final'); return }
-		if (mode === 'board') setPhase('board'); else playItem(left[0])
+		if (onBoard) setPhase('board'); else playItem(left[0])
 	}
 	const openGift = (idx) => {
 		if (done[idx] || shakeGift !== null) return
@@ -182,7 +209,7 @@ export default function ShowPlayer () {
 			<span className="pill kind" style={{ background: kind.color }}><img src={bp(kind.img)} alt="" />Round {cur.round} · {kind.label}</span>
 			<span className="pill">Question {cur.q + 1} / {item.questions.length}</span>
 			{item.kind === 'music' && <span className="pill">🎵 {item.title}{item.artist ? ` – ${item.artist}` : ''}</span>}
-			{item.kind === 'trivia' && item.title && <span className="pill">{item.title}</span>}
+			{(item.kind === 'trivia' || item.kind === 'tf') && item.title && <span className="pill">{item.title}</span>}
 		</>
 	)
 	const toolbar = (
@@ -199,7 +226,7 @@ export default function ShowPlayer () {
 
 	return (
 		<div className="show">
-			<Studio snow={snow} scene={['load', 'setup', 'opening', 'final'].includes(phase) ? 'village' : phase === 'board' || !item ? 'room' : { movie: 'workshop', music: 'snow', trivia: 'room' }[item.kind]} />
+			<Studio snow={snow} scene={['load', 'setup', 'opening', 'final'].includes(phase) ? 'village' : phase === 'board' || !item ? 'room' : { movie: 'workshop', music: 'snow', trivia: 'room', tf: 'room' }[item.kind]} />
 			<Confetti ref={confetti} />
 
 			{/* ---------- LOAD ---------- */}
@@ -245,14 +272,28 @@ export default function ShowPlayer () {
 						<div className="panel card a-right">
 							<div className="h">📋 Rounds</div>
 							<div className="seg">
-								<button className={mode === 'order' ? 'on' : ''} onClick={() => setMode('order')}>📋 Play in this order</button>
-								<button className={mode === 'board' ? 'on' : ''} onClick={() => setMode('board')}>🎁 Choose from the board</button>
+								{[['order', '📋 In my order'], ['turns', '🔁 Presents, types take turns'], ['board', '🎁 Any present'], ['mystery', '❓ Mystery mix']].map(([m, l]) => <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{l}</button>)}
 							</div>
+							<div className="seg" style={{ alignItems: 'center' }}>
+								<span className="small">{mode === 'turns' ? 'Turn order (tap to include, ◀ moves earlier):' : 'Include:'}</span>
+								{turnOrder.filter((k) => quiz.items.some((it) => it.kind === k)).map((k, pos, list) => (
+									<span key={k} style={{ display: 'inline-flex', gap: 2 }}>
+										{mode === 'turns' && pos > 0 && <button aria-label={`Move ${KINDS[k].label} earlier`} onClick={() => setTurnOrder((t) => { const c = [...t]; const i = c.indexOf(k); const j = c.indexOf(list[pos - 1]); [c[i], c[j]] = [c[j], c[i]]; return c })}>◀</button>}
+										<button className={off[k] ? '' : 'on'} onClick={() => setOff((o) => ({ ...o, [k]: !o[k] }))}>{KINDS[k].emoji} {KINDS[k].label}</button>
+									</span>
+								))}
+							</div>
+							{mode === 'mystery' && (
+								<div className="seg">
+									<button className={single ? '' : 'on'} onClick={() => setSingle(false)}>🎁 = a whole round</button>
+									<button className={single ? 'on' : ''} onClick={() => setSingle(true)}>🎁 = one question (movies stay whole)</button>
+								</div>
+							)}
 							<ul className="order" style={{ margin: 0, padding: 0 }}>
 								{order.map((idx, pos) => {
 									const it = quiz.items[idx]; const k = KINDS[it.kind]
 									return (
-										<li key={idx} className={skip[idx] ? 'off' : ''}>
+										<li key={idx} className={skip[idx] || off[it.kind] ? 'off' : ''}>
 											<input type="checkbox" checked={!skip[idx]} onChange={() => setSkip((s) => ({ ...s, [idx]: !s[idx] }))} aria-label="Play this round" />
 											<img src={bp(k.img)} alt="" /><span className="k" style={{ background: k.color }}>{k.label}</span>
 											<span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.title || k.label} <span className="small">· {it.questions.length} Q</span></span>
@@ -284,26 +325,31 @@ export default function ShowPlayer () {
 
 			{/* ---------- BOARD OF PRESENTS ---------- */}
 			{phase === 'board' && (() => {
-				const list = playable()
+				const current = mode === 'turns' ? turnKind() : null
+				const list = playable().filter((i) => !current || quiz.items[i].kind === current)
 				const n = list.length
 				const cols = n <= 4 ? n : n <= 8 ? Math.ceil(n / 2) : Math.ceil(n / 3)
 				const rows = Math.ceil(n / cols)
 				const colours = ['#c8102e', '#1f8a4f', '#2b5fc6', '#8e3bd1', '#d0600a', '#0e8a8a']
 				return (
 					<div className="layer">
-						<div className="topbar"><span className="pill" style={{ fontSize: 'calc(var(--u) * 2)' }}>🎁 Pick a present!</span><span style={{ flex: 1 }} /></div>
+						<div className="topbar"><span className="pill" style={{ fontSize: 'calc(var(--u) * 2)' }}>🎁 {current ? `Pick a ${KINDS[current].label} present!` : 'Pick a present!'}</span>
+							{mode === 'turns' && turnOrder.filter((k) => playable().some((i) => !done[i] && quiz.items[i].kind === k)).map((k) => <button key={k} className="pill" style={k === current ? { background: KINDS[k].color, color: '#fff' } : null} onClick={() => setPickKind(k)}>{KINDS[k].emoji} {KINDS[k].label}</button>)}
+							<span style={{ flex: 1 }} /></div>
 						<div className="toolbtn r" style={{ top: 'calc(var(--u) * 3.8)' }}>
 							{scratch.length > 0 && <button className="btn ghost sm" onClick={() => setShowScratch(true)}>🎟 Students ({scratch.length})</button>}
 							<button className="btn ghost sm" onClick={() => window.confirm('Finish the show and reveal the winners?') && setPhase('final')}>🏁 Finish show</button>
 						</div>
-						<div className="board" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` }}>
+						<div className={`board ${n > 8 ? 'many' : ''}`} key={current || 'all'} style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` }}>
 							{list.map((idx, k) => {
 								const it = quiz.items[idx]; const K = KINDS[it.kind]
 								const open = !!done[idx]
 								return (
 									<button key={idx} className={`gift ${open ? 'open' : ''} ${shakeGift === idx ? 'shake' : ''}`} style={{ '--gc': `linear-gradient(160deg, ${colours[k % colours.length]}, color-mix(in srgb, ${colours[k % colours.length]} 60%, #000))`, background: `linear-gradient(160deg, ${colours[k % colours.length]}, color-mix(in srgb, ${colours[k % colours.length]} 55%, #000))`, animationDelay: `${k * 0.08}s` }} onClick={() => openGift(idx)}>
 										<span className="rib-v" /><span className="rib-h" />
-										<div className="tag"><img src={bp(K.img)} alt="" /><b>{k + 1}</b><small>{K.label}{it.kind === 'trivia' && it.title ? `: ${it.title}` : ''}</small></div>
+										<div className="tag">{mode === 'mystery' && !open
+											? <><img src={bp('/img/question.webp')} alt="" /><b>{k + 1}</b></>
+											: <><img src={bp(K.img)} alt="" /><b>{k + 1}</b><small>{K.label}{it.title && it.kind !== 'movie' && it.kind !== 'music' ? `: ${it.title}` : ''}</small></>}</div>
 										{open && <span className="done">✓ Opened</span>}
 									</button>
 								)
@@ -321,7 +367,7 @@ export default function ShowPlayer () {
 					<div className="rnum t-title">{`ROUND ${cur.round}`.split('').map((c, i) => <span key={i} style={{ animationDelay: `${0.08 + i * 0.05}s` }}>{c === ' ' ? ' ' : c}</span>)}</div>
 					<img className="ricon" src={bp(kind.img)} alt="" />
 					<div className="ribbon t-title">{kind.round}</div>
-					<div className="rsub">{item.kind === 'trivia' ? (item.title || '') : item.kind === 'music' ? 'Listen carefully… which word is missing?' : 'Watch the clip carefully!'} · {item.questions.length} question{item.questions.length === 1 ? '' : 's'}</div>
+					<div className="rsub">{item.kind === 'trivia' || item.kind === 'tf' ? (item.title || '') : item.kind === 'music' ? 'Listen carefully… which word is missing?' : 'Watch the clip carefully!'} · {item.questions.length} question{item.questions.length === 1 ? '' : 's'}</div>
 					<div className="rgo"><button className="btn big" onClick={afterIntro}>Let&apos;s go! ▶</button></div>
 				</div>
 			)}
@@ -431,7 +477,7 @@ export default function ShowPlayer () {
 			)}
 
 			{/* ---------- FINAL ---------- */}
-			{phase === 'final' && <Final teams={teams} confetti={confetti} onBack={() => setPhase(mode === 'board' ? 'board' : 'setup')} />}
+			{phase === 'final' && <Final teams={teams} confetti={confetti} onBack={() => (onBoard && playable().some((i) => !done[i]) ? setPhase('board') : toSetup())} />}
 
 			{/* ---------- student picker (his scratch card tool) ---------- */}
 			{showScratch && (

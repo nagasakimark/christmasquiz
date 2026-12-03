@@ -4,6 +4,7 @@
 //   movie  – { kind:'movie', id, title, poster, video, coveredImage, coveredImageBlurred, questions:[Q] }
 //   music  – { kind:'music', id, title, artist, yt, offset, songUrl, questions:[MQ] }
 //   trivia – { kind:'trivia', id, title, questions:[Q] }
+//   tf     – { kind:'tf', id, title, questions:[Q with answers ['True','False']] }
 // Q  = { id, question, answers:[4], correctAnswer, image?, coverShape? }
 // MQ = { id, from, to, lines:[{ t, e, words:[[pre, word, post], ...] }], target, blanks:[wordIndex...], answers:[4], correctAnswer }
 //      from / to / t / e are VIDEO times in seconds (the song's offset is already added).
@@ -12,7 +13,8 @@
 export const KINDS = {
 	movie: { label: 'Movie', round: 'Movie Round', img: '/img/clapper.webp', color: '#e23b4e', emoji: '🎬' },
 	music: { label: 'Music', round: 'Music Round', img: '/img/notes.webp', color: '#1f9d63', emoji: '🎵' },
-	trivia: { label: 'Trivia', round: 'Trivia Round', img: '/img/question.webp', color: '#2b6fd6', emoji: '❓' }
+	trivia: { label: 'Trivia', round: 'Trivia Round', img: '/img/question.webp', color: '#2b6fd6', emoji: '❓' },
+	tf: { label: 'True or False', round: 'True or False', img: '/img/truefalse.svg', color: '#8e3bd1', emoji: '⭕' }
 }
 
 export function normalizeQuiz (quizData) {

@@ -1,576 +1,601 @@
 {
- "type": "christmas-quiz",
- "version": 2,
- "title": "The Big Christmas Quiz (Demo)",
- "theme": "christmas",
- "items": [
-  {
-   "kind": "trivia",
-   "id": "trivia1",
-   "title": "Christmas Around the World",
-   "questions": [
+  "type": "christmas-quiz",
+  "version": 2,
+  "title": "The Big Christmas Quiz (Demo)",
+  "theme": "christmas",
+  "items": [
     {
-     "id": "t1",
-     "question": "What colour is Santa’s suit?",
-     "answers": [
-      "Purple",
-      "Red",
-      "Green",
-      "Blue"
-     ],
-     "correctAnswer": "Red"
+      "kind": "trivia",
+      "id": "trivia1",
+      "title": "Christmas Around the World",
+      "questions": [
+        {
+          "id": "t1",
+          "question": "What colour is Santa’s suit?",
+          "answers": [
+            "Purple",
+            "Red",
+            "Green",
+            "Blue"
+          ],
+          "correctAnswer": "Red"
+        },
+        {
+          "id": "t2",
+          "question": "Who pulls Santa’s sleigh?",
+          "answers": [
+            "Reindeer",
+            "Horses",
+            "Penguins",
+            "Dogs"
+          ],
+          "correctAnswer": "Reindeer"
+        },
+        {
+          "id": "t3",
+          "question": "What do children hang up for Santa to fill with presents?",
+          "answers": [
+            "Umbrellas",
+            "Bags",
+            "Hats",
+            "Stockings"
+          ],
+          "correctAnswer": "Stockings"
+        }
+      ]
     },
     {
-     "id": "t2",
-     "question": "Who pulls Santa’s sleigh?",
-     "answers": [
-      "Reindeer",
-      "Horses",
-      "Penguins",
-      "Dogs"
-     ],
-     "correctAnswer": "Reindeer"
+      "kind": "music",
+      "id": "m1",
+      "title": "Let It Go",
+      "artist": "Idina Menzel",
+      "yt": "YVVTZgwYwVo",
+      "offset": 0,
+      "questions": [
+        {
+          "id": "YVVTZgwYwVo-0",
+          "from": 10.5,
+          "to": 17.51,
+          "lines": [
+            {
+              "t": 14.11,
+              "e": 17.26,
+              "words": [
+                [
+                  "",
+                  "The",
+                  ""
+                ],
+                [
+                  "",
+                  "snow",
+                  ""
+                ],
+                [
+                  "",
+                  "glows",
+                  ""
+                ],
+                [
+                  "",
+                  "white",
+                  ""
+                ],
+                [
+                  "",
+                  "on",
+                  ""
+                ],
+                [
+                  "",
+                  "the",
+                  ""
+                ],
+                [
+                  "",
+                  "mountain",
+                  ""
+                ],
+                [
+                  "",
+                  "tonight",
+                  ""
+                ]
+              ]
+            }
+          ],
+          "target": 0,
+          "blanks": [
+            1
+          ],
+          "answers": [
+            "wind",
+            "snow",
+            "rain",
+            "sun"
+          ],
+          "correctAnswer": "snow"
+        },
+        {
+          "id": "YVVTZgwYwVo-11",
+          "from": 58.52,
+          "to": 66.32,
+          "lines": [
+            {
+              "t": 59.12,
+              "e": 62.68,
+              "words": [
+                [
+                  "",
+                  "Let",
+                  ""
+                ],
+                [
+                  "",
+                  "it",
+                  ""
+                ],
+                [
+                  "",
+                  "go",
+                  ","
+                ],
+                [
+                  "",
+                  "let",
+                  ""
+                ],
+                [
+                  "",
+                  "it",
+                  ""
+                ],
+                [
+                  "",
+                  "go",
+                  ""
+                ]
+              ]
+            },
+            {
+              "t": 62.68,
+              "e": 66.07,
+              "words": [
+                [
+                  "",
+                  "Can't",
+                  ""
+                ],
+                [
+                  "",
+                  "hold",
+                  ""
+                ],
+                [
+                  "",
+                  "it",
+                  ""
+                ],
+                [
+                  "",
+                  "back",
+                  ""
+                ],
+                [
+                  "",
+                  "anymore",
+                  ""
+                ]
+              ]
+            }
+          ],
+          "target": 1,
+          "blanks": [
+            3
+          ],
+          "answers": [
+            "out",
+            "back",
+            "up",
+            "down"
+          ],
+          "correctAnswer": "back"
+        },
+        {
+          "id": "YVVTZgwYwVo-16",
+          "from": 79.46,
+          "to": 88.89,
+          "lines": [
+            {
+              "t": 80.06,
+              "e": 84.14,
+              "words": [
+                [
+                  "",
+                  "Let",
+                  ""
+                ],
+                [
+                  "",
+                  "the",
+                  ""
+                ],
+                [
+                  "",
+                  "storm",
+                  ""
+                ],
+                [
+                  "",
+                  "rage",
+                  ""
+                ],
+                [
+                  "",
+                  "on",
+                  ""
+                ]
+              ]
+            },
+            {
+              "t": 84.14,
+              "e": 88.64,
+              "words": [
+                [
+                  "",
+                  "The",
+                  ""
+                ],
+                [
+                  "",
+                  "cold",
+                  ""
+                ],
+                [
+                  "",
+                  "never",
+                  ""
+                ],
+                [
+                  "",
+                  "bothered",
+                  ""
+                ],
+                [
+                  "",
+                  "me",
+                  ""
+                ],
+                [
+                  "",
+                  "anyway",
+                  ""
+                ]
+              ]
+            }
+          ],
+          "target": 1,
+          "blanks": [
+            1
+          ],
+          "answers": [
+            "snow",
+            "cold",
+            "wind",
+            "dark"
+          ],
+          "correctAnswer": "cold"
+        }
+      ]
     },
     {
-     "id": "t3",
-     "question": "What do children hang up for Santa to fill with presents?",
-     "answers": [
-      "Umbrellas",
-      "Bags",
-      "Hats",
-      "Stockings"
-     ],
-     "correctAnswer": "Stockings"
+      "kind": "trivia",
+      "id": "trivia2",
+      "title": "Santa Facts",
+      "questions": [
+        {
+          "id": "t4",
+          "question": "In Japan, which food do many families eat on Christmas Eve?",
+          "answers": [
+            "Curry rice",
+            "Fried chicken",
+            "Sushi",
+            "Ramen"
+          ],
+          "correctAnswer": "Fried chicken"
+        },
+        {
+          "id": "t5",
+          "question": "What is the name of the reindeer with a red nose?",
+          "answers": [
+            "Rudolph",
+            "Rodney",
+            "Ronald",
+            "Robert"
+          ],
+          "correctAnswer": "Rudolph"
+        }
+      ]
+    },
+    {
+      "kind": "music",
+      "id": "m2",
+      "title": "Do You Want to Build a Snowman?",
+      "artist": "Frozen",
+      "yt": "V-zXT5bIBM0",
+      "offset": 1.8,
+      "questions": [
+        {
+          "id": "V-zXT5bIBM0-1",
+          "from": 4.61,
+          "to": 12.32,
+          "lines": [
+            {
+              "t": 5.21,
+              "e": 8.53,
+              "words": [
+                [
+                  "",
+                  "Elsa",
+                  ""
+                ]
+              ]
+            },
+            {
+              "t": 8.53,
+              "e": 12.07,
+              "words": [
+                [
+                  "",
+                  "Do",
+                  ""
+                ],
+                [
+                  "",
+                  "you",
+                  ""
+                ],
+                [
+                  "",
+                  "wanna",
+                  ""
+                ],
+                [
+                  "",
+                  "build",
+                  ""
+                ],
+                [
+                  "",
+                  "a",
+                  ""
+                ],
+                [
+                  "",
+                  "snowman",
+                  "?"
+                ]
+              ]
+            }
+          ],
+          "target": 1,
+          "blanks": [
+            5
+          ],
+          "answers": [
+            "sandcastle",
+            "robot",
+            "house",
+            "snowman"
+          ],
+          "correctAnswer": "snowman"
+        },
+        {
+          "id": "V-zXT5bIBM0-6",
+          "from": 18.22,
+          "to": 24.44,
+          "lines": [
+            {
+              "t": 18.82,
+              "e": 21.88,
+              "words": [
+                [
+                  "",
+                  "It's",
+                  ""
+                ],
+                [
+                  "",
+                  "like",
+                  ""
+                ],
+                [
+                  "",
+                  "you've",
+                  ""
+                ],
+                [
+                  "",
+                  "gone",
+                  ""
+                ],
+                [
+                  "",
+                  "away",
+                  ""
+                ]
+              ]
+            },
+            {
+              "t": 21.88,
+              "e": 24.19,
+              "words": [
+                [
+                  "",
+                  "We",
+                  ""
+                ],
+                [
+                  "",
+                  "used",
+                  ""
+                ],
+                [
+                  "",
+                  "to",
+                  ""
+                ],
+                [
+                  "",
+                  "be",
+                  ""
+                ],
+                [
+                  "",
+                  "best",
+                  ""
+                ],
+                [
+                  "",
+                  "buddies",
+                  ""
+                ]
+              ]
+            }
+          ],
+          "target": 1,
+          "blanks": [
+            5
+          ],
+          "answers": [
+            "neighbours",
+            "teachers",
+            "buddies",
+            "sisters"
+          ],
+          "correctAnswer": "buddies"
+        },
+        {
+          "id": "V-zXT5bIBM0-14",
+          "from": 55.72,
+          "to": 62.43,
+          "lines": [
+            {
+              "t": 56.32,
+              "e": 59.58,
+              "words": [
+                [
+                  "",
+                  "Do",
+                  ""
+                ],
+                [
+                  "",
+                  "you",
+                  ""
+                ],
+                [
+                  "",
+                  "wanna",
+                  ""
+                ],
+                [
+                  "",
+                  "build",
+                  ""
+                ],
+                [
+                  "",
+                  "a",
+                  ""
+                ],
+                [
+                  "",
+                  "snowman",
+                  "?"
+                ]
+              ]
+            },
+            {
+              "t": 59.58,
+              "e": 62.18,
+              "words": [
+                [
+                  "",
+                  "Or",
+                  ""
+                ],
+                [
+                  "",
+                  "ride",
+                  ""
+                ],
+                [
+                  "",
+                  "our",
+                  ""
+                ],
+                [
+                  "",
+                  "bikes",
+                  ""
+                ],
+                [
+                  "",
+                  "around",
+                  ""
+                ],
+                [
+                  "",
+                  "the",
+                  ""
+                ],
+                [
+                  "",
+                  "halls",
+                  ""
+                ]
+              ]
+            }
+          ],
+          "target": 1,
+          "blanks": [
+            3
+          ],
+          "answers": [
+            "bikes",
+            "horses",
+            "skates",
+            "cars"
+          ],
+          "correctAnswer": "bikes"
+        }
+      ]
+    },
+    {
+      "kind": "tf",
+      "id": "demo-tf",
+      "title": "Christmas Facts",
+      "questions": [
+        {
+          "id": "tf0",
+          "question": "Rudolph has a red nose.",
+          "answers": [
+            "True",
+            "False"
+          ],
+          "correctAnswer": "True"
+        },
+        {
+          "id": "tf1",
+          "question": "Christmas Day is on December 20th.",
+          "answers": [
+            "True",
+            "False"
+          ],
+          "correctAnswer": "False"
+        }
+      ]
     }
-   ]
-  },
-  {
-   "kind": "music",
-   "id": "m1",
-   "title": "Let It Go",
-   "artist": "Idina Menzel",
-   "yt": "YVVTZgwYwVo",
-   "offset": 0,
-   "questions": [
-    {
-     "id": "YVVTZgwYwVo-0",
-     "from": 10.5,
-     "to": 17.51,
-     "lines": [
-      {
-       "t": 14.11,
-       "e": 17.26,
-       "words": [
-        [
-         "",
-         "The",
-         ""
-        ],
-        [
-         "",
-         "snow",
-         ""
-        ],
-        [
-         "",
-         "glows",
-         ""
-        ],
-        [
-         "",
-         "white",
-         ""
-        ],
-        [
-         "",
-         "on",
-         ""
-        ],
-        [
-         "",
-         "the",
-         ""
-        ],
-        [
-         "",
-         "mountain",
-         ""
-        ],
-        [
-         "",
-         "tonight",
-         ""
-        ]
-       ]
-      }
-     ],
-     "target": 0,
-     "blanks": [
-      1
-     ],
-     "answers": [
-      "wind",
-      "snow",
-      "rain",
-      "sun"
-     ],
-     "correctAnswer": "snow"
-    },
-    {
-     "id": "YVVTZgwYwVo-11",
-     "from": 58.52,
-     "to": 66.32,
-     "lines": [
-      {
-       "t": 59.12,
-       "e": 62.68,
-       "words": [
-        [
-         "",
-         "Let",
-         ""
-        ],
-        [
-         "",
-         "it",
-         ""
-        ],
-        [
-         "",
-         "go",
-         ","
-        ],
-        [
-         "",
-         "let",
-         ""
-        ],
-        [
-         "",
-         "it",
-         ""
-        ],
-        [
-         "",
-         "go",
-         ""
-        ]
-       ]
-      },
-      {
-       "t": 62.68,
-       "e": 66.07,
-       "words": [
-        [
-         "",
-         "Can't",
-         ""
-        ],
-        [
-         "",
-         "hold",
-         ""
-        ],
-        [
-         "",
-         "it",
-         ""
-        ],
-        [
-         "",
-         "back",
-         ""
-        ],
-        [
-         "",
-         "anymore",
-         ""
-        ]
-       ]
-      }
-     ],
-     "target": 1,
-     "blanks": [
-      3
-     ],
-     "answers": [
-      "out",
-      "back",
-      "up",
-      "down"
-     ],
-     "correctAnswer": "back"
-    },
-    {
-     "id": "YVVTZgwYwVo-16",
-     "from": 79.46,
-     "to": 88.89,
-     "lines": [
-      {
-       "t": 80.06,
-       "e": 84.14,
-       "words": [
-        [
-         "",
-         "Let",
-         ""
-        ],
-        [
-         "",
-         "the",
-         ""
-        ],
-        [
-         "",
-         "storm",
-         ""
-        ],
-        [
-         "",
-         "rage",
-         ""
-        ],
-        [
-         "",
-         "on",
-         ""
-        ]
-       ]
-      },
-      {
-       "t": 84.14,
-       "e": 88.64,
-       "words": [
-        [
-         "",
-         "The",
-         ""
-        ],
-        [
-         "",
-         "cold",
-         ""
-        ],
-        [
-         "",
-         "never",
-         ""
-        ],
-        [
-         "",
-         "bothered",
-         ""
-        ],
-        [
-         "",
-         "me",
-         ""
-        ],
-        [
-         "",
-         "anyway",
-         ""
-        ]
-       ]
-      }
-     ],
-     "target": 1,
-     "blanks": [
-      1
-     ],
-     "answers": [
-      "snow",
-      "cold",
-      "wind",
-      "dark"
-     ],
-     "correctAnswer": "cold"
-    }
-   ]
-  },
-  {
-   "kind": "trivia",
-   "id": "trivia2",
-   "title": "Santa Facts",
-   "questions": [
-    {
-     "id": "t4",
-     "question": "In Japan, which food do many families eat on Christmas Eve?",
-     "answers": [
-      "Curry rice",
-      "Fried chicken",
-      "Sushi",
-      "Ramen"
-     ],
-     "correctAnswer": "Fried chicken"
-    },
-    {
-     "id": "t5",
-     "question": "What is the name of the reindeer with a red nose?",
-     "answers": [
-      "Rudolph",
-      "Rodney",
-      "Ronald",
-      "Robert"
-     ],
-     "correctAnswer": "Rudolph"
-    }
-   ]
-  },
-  {
-   "kind": "music",
-   "id": "m2",
-   "title": "Do You Want to Build a Snowman?",
-   "artist": "Frozen",
-   "yt": "V-zXT5bIBM0",
-   "offset": 1.8,
-   "questions": [
-    {
-     "id": "V-zXT5bIBM0-1",
-     "from": 4.61,
-     "to": 12.32,
-     "lines": [
-      {
-       "t": 5.21,
-       "e": 8.53,
-       "words": [
-        [
-         "",
-         "Elsa",
-         ""
-        ]
-       ]
-      },
-      {
-       "t": 8.53,
-       "e": 12.07,
-       "words": [
-        [
-         "",
-         "Do",
-         ""
-        ],
-        [
-         "",
-         "you",
-         ""
-        ],
-        [
-         "",
-         "wanna",
-         ""
-        ],
-        [
-         "",
-         "build",
-         ""
-        ],
-        [
-         "",
-         "a",
-         ""
-        ],
-        [
-         "",
-         "snowman",
-         "?"
-        ]
-       ]
-      }
-     ],
-     "target": 1,
-     "blanks": [
-      5
-     ],
-     "answers": [
-      "sandcastle",
-      "robot",
-      "house",
-      "snowman"
-     ],
-     "correctAnswer": "snowman"
-    },
-    {
-     "id": "V-zXT5bIBM0-6",
-     "from": 18.22,
-     "to": 24.44,
-     "lines": [
-      {
-       "t": 18.82,
-       "e": 21.88,
-       "words": [
-        [
-         "",
-         "It's",
-         ""
-        ],
-        [
-         "",
-         "like",
-         ""
-        ],
-        [
-         "",
-         "you've",
-         ""
-        ],
-        [
-         "",
-         "gone",
-         ""
-        ],
-        [
-         "",
-         "away",
-         ""
-        ]
-       ]
-      },
-      {
-       "t": 21.88,
-       "e": 24.19,
-       "words": [
-        [
-         "",
-         "We",
-         ""
-        ],
-        [
-         "",
-         "used",
-         ""
-        ],
-        [
-         "",
-         "to",
-         ""
-        ],
-        [
-         "",
-         "be",
-         ""
-        ],
-        [
-         "",
-         "best",
-         ""
-        ],
-        [
-         "",
-         "buddies",
-         ""
-        ]
-       ]
-      }
-     ],
-     "target": 1,
-     "blanks": [
-      5
-     ],
-     "answers": [
-      "neighbours",
-      "teachers",
-      "buddies",
-      "sisters"
-     ],
-     "correctAnswer": "buddies"
-    },
-    {
-     "id": "V-zXT5bIBM0-14",
-     "from": 55.72,
-     "to": 62.43,
-     "lines": [
-      {
-       "t": 56.32,
-       "e": 59.58,
-       "words": [
-        [
-         "",
-         "Do",
-         ""
-        ],
-        [
-         "",
-         "you",
-         ""
-        ],
-        [
-         "",
-         "wanna",
-         ""
-        ],
-        [
-         "",
-         "build",
-         ""
-        ],
-        [
-         "",
-         "a",
-         ""
-        ],
-        [
-         "",
-         "snowman",
-         "?"
-        ]
-       ]
-      },
-      {
-       "t": 59.58,
-       "e": 62.18,
-       "words": [
-        [
-         "",
-         "Or",
-         ""
-        ],
-        [
-         "",
-         "ride",
-         ""
-        ],
-        [
-         "",
-         "our",
-         ""
-        ],
-        [
-         "",
-         "bikes",
-         ""
-        ],
-        [
-         "",
-         "around",
-         ""
-        ],
-        [
-         "",
-         "the",
-         ""
-        ],
-        [
-         "",
-         "halls",
-         ""
-        ]
-       ]
-      }
-     ],
-     "target": 1,
-     "blanks": [
-      3
-     ],
-     "answers": [
-      "bikes",
-      "horses",
-      "skates",
-      "cars"
-     ],
-     "correctAnswer": "bikes"
-    }
-   ]
-  }
- ]
+  ]
 }

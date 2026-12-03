@@ -1,7 +1,7 @@
 import JSZip from 'jszip'
 import { compressVideo } from '@/helpers/compressVideo'
 
-export const MAX_MOVIES = 20 // rounds of any kind
+export const MAX_MOVIES = 40 // rounds of any kind
 
 // Where the music rounds get their songs (Listen Up song processor output, same site)
 export const SONG_SOURCES = [
@@ -13,6 +13,8 @@ let counter = Date.now()
 export const uid = () => ++counter
 
 export const newQuestion = () => ({ id: uid(), question: '', answers: ['', '', '', ''], correct: -1, image: null, coverShape: null })
+export const newTfQuestion = () => ({ ...newQuestion(), answers: ['True', 'False'] })
+export const newTf = () => ({ id: uid(), kind: 'tf', title: '', questions: [newTfQuestion()] })
 export const newMovie = (over = {}) => ({ id: uid(), kind: 'movie', title: '', poster: null, video: null, coveredImage: null, coveredImageBlurred: true, questions: [], ...over })
 export const newTrivia = (over = {}) => ({ id: uid(), kind: 'trivia', title: '', questions: [newQuestion()], ...over })
 // song = a Listen Up song file ({ id, yt, title, artist, offset, lines:[{ t, e, w:[[pre, word, post, ...]] }] })
@@ -99,6 +101,7 @@ export async function loadQuizForEditing (file) {
 	const movies = []
 	for (const m of raw) {
 		if (m.kind === 'trivia') { movies.push({ id: m.id || uid(), kind: 'trivia', title: m.title || '', questions: await readQuestions(m.questions) }); continue }
+		if (m.kind === 'tf') { movies.push({ id: m.id || uid(), kind: 'tf', title: m.title || '', questions: (await readQuestions(m.questions)).map((q) => ({ ...q, answers: q.answers.slice(0, 2) })) }); continue }
 		if (m.kind === 'music') { movies.push(await reopenMusic(m)); continue }
 		movies.push({
 			id: m.id || uid(),
@@ -150,7 +153,7 @@ export function validate (movies) {
 		else if (unmatched(q.question)) add('warn', i, j, 'Question has an unmatched bracket.')
 		const filled = q.answers.filter((a) => a && a.trim()).length
 		if (filled < 2) add('error', i, j, 'Needs at least 2 answers.')
-		else if (filled < 4) add('warn', i, j, `Only ${filled} answers filled in (4 is usual).`)
+		else if (filled < 4 && movies[i].kind !== 'tf') add('warn', i, j, `Only ${filled} answers filled in (4 is usual).`)
 		if (q.correct < 0) add('error', i, j, 'Click the circle next to the correct answer.')
 		else if (!correctText(q)) add('error', i, j, 'The answer marked correct is empty.')
 		if (q.answers.some((a) => a && unmatched(a))) add('warn', i, j, 'An answer has an unmatched bracket.')
@@ -162,6 +165,7 @@ export function validate (movies) {
 			m.questions.forEach((q, j) => checkQ(i, j, q))
 			return
 		}
+		if (m.kind === 'tf') { m.questions.forEach((q, j) => checkQ(i, j, q)); return }
 		if (m.kind === 'music') {
 			m.questions.forEach((q, j) => {
 				if (!q.blanks.length) add('error', i, j, 'Click the word(s) the students must fill in.')
@@ -204,7 +208,7 @@ export async function buildQuizZip ({ title, theme, movies, compress, onProgress
 			if (q.coverShape) qe.coverShape = q.coverShape
 			return qe
 		})
-		if (m.kind === 'trivia') { quiz.items.push({ kind: 'trivia', id: m.id, title: m.title, questions: plainQuestions() }); continue }
+		if (m.kind === 'trivia' || m.kind === 'tf') { quiz.items.push({ kind: m.kind, id: m.id, title: m.title, questions: plainQuestions() }); continue }
 		if (m.kind === 'music') {
 			const off = m.offset || 0
 			quiz.items.push({
