@@ -19,6 +19,8 @@ export const newMovie = (over = {}) => ({ id: uid(), kind: 'movie', title: '', p
 export const newTrivia = (over = {}) => ({ id: uid(), kind: 'trivia', title: '', questions: [newQuestion()], ...over })
 // song = a Listen Up song file ({ id, yt, title, artist, offset, lines:[{ t, e, w:[[pre, word, post, ...]] }] })
 export const newMusic = (song, songUrl) => ({ id: uid(), kind: 'music', title: song.title || '', artist: song.artist || '', yt: song.yt || song.id, offset: song.offset || 0, songUrl, lyrics: song.lines.map((l) => ({ t: l.t, e: l.e, words: l.w.map((w) => [w[0] || '', w[1], w[2] || '']) })), questions: [] })
+// An uploaded video with lyrics read from its subtitles
+export const newFileMusic = (video, lyrics, title) => ({ id: uid(), kind: 'music', title, artist: '', video, offset: 0, lyrics, questions: [] })
 export const newMusicQuestion = (line) => ({ id: uid(), line, ctx: 1, blanks: [], answers: ['', '', '', ''], correct: Math.floor(Math.random() * 4) })
 export const musicAnswer = (item, q) => [...q.blanks].sort((a, b) => a - b).map((i) => item.lyrics[q.line].words[i][1]).join(' ')
 // Video times for a music question: start a little before the context lines, stop just after the line.
@@ -102,7 +104,7 @@ export async function loadQuizForEditing (file) {
 	for (const m of raw) {
 		if (m.kind === 'trivia') { movies.push({ id: m.id || uid(), kind: 'trivia', title: m.title || '', questions: await readQuestions(m.questions) }); continue }
 		if (m.kind === 'tf') { movies.push({ id: m.id || uid(), kind: 'tf', title: m.title || '', questions: (await readQuestions(m.questions)).map((q) => ({ ...q, answers: q.answers.slice(0, 2) })) }); continue }
-		if (m.kind === 'music') { movies.push(await reopenMusic(m)); continue }
+		if (m.kind === 'music') { movies.push(await reopenMusic(m, extractAsFile)); continue }
 		movies.push({
 			id: m.id || uid(),
 			kind: 'movie',
@@ -118,7 +120,11 @@ export async function loadQuizForEditing (file) {
 }
 
 // A saved music round: fetch the full lyrics again so more lines can be used.
-async function reopenMusic (m) {
+async function reopenMusic (m, extractAsFile) {
+	if (m.video) {
+		const video = await extractAsFile(m.video)
+		return reopenQuestions(m, m.lyrics || [], m.offset || 0, { video })
+	}
 	let lyrics = null
 	try { const r = await fetch(m.songUrl); if (r.ok) { const song = await r.json(); lyrics = newMusic(song, m.songUrl).lyrics } } catch (e) {}
 	const off = m.offset || 0
@@ -127,6 +133,10 @@ async function reopenMusic (m) {
 		for (const q of m.questions) q.lines.forEach((l) => seen.set(l.t.toFixed(2), { t: l.t - off, e: l.e - off, words: l.words }))
 		lyrics = [...seen.values()].sort((a, b) => a.t - b.t)
 	}
+	return reopenQuestions(m, lyrics, off, { yt: m.yt, songUrl: m.songUrl })
+}
+
+function reopenQuestions (m, lyrics, off, source) {
 	const questions = (m.questions || []).map((q) => {
 		const tl = q.lines[q.target]
 		let line = lyrics.findIndex((l) => Math.abs(l.t + off - tl.t) < 0.05)
@@ -134,7 +144,7 @@ async function reopenMusic (m) {
 		const answers = [...q.answers, '', '', '', ''].slice(0, 4)
 		return { id: q.id || uid(), line, ctx: q.target, blanks: q.blanks, answers, correct: Math.max(0, answers.findIndex((a) => a.trim() === (q.correctAnswer || '').trim())) }
 	})
-	return { id: m.id || uid(), kind: 'music', title: m.title || '', artist: m.artist || '', yt: m.yt, offset: off, songUrl: m.songUrl, lyrics, questions }
+	return { id: m.id || uid(), kind: 'music', title: m.title || '', artist: m.artist || '', ...source, offset: off, lyrics, questions }
 }
 
 // ---------- checks ----------
@@ -192,7 +202,7 @@ export async function buildQuizZip ({ title, theme, movies, compress, onProgress
 	const zip = new JSZip()
 	const assets = zip.folder('assets')
 	const quiz = { type: 'christmas-quiz', version: 2, title, theme, created: new Date().toISOString(), items: [] }
-	const clips = movies.filter((m) => m.kind === 'movie' && m.video).length
+	const clips = movies.filter((m) => m.video).length
 	let clipNo = 0
 
 	for (let i = 0; i < movies.length; i++) {
@@ -211,18 +221,28 @@ export async function buildQuizZip ({ title, theme, movies, compress, onProgress
 		if (m.kind === 'trivia' || m.kind === 'tf') { quiz.items.push({ kind: m.kind, id: m.id, title: m.title, questions: plainQuestions() }); continue }
 		if (m.kind === 'music') {
 			const off = m.offset || 0
+			let source = { yt: m.yt, songUrl: m.songUrl }
+			if (m.video) {
+				let video = m.video
+				clipNo++
+				if (compress) {
+					onProgress && onProgress(`Compressing clip ${clipNo} of ${clips}…`, 0)
+					video = await compressVideo(m.video, (p) => onProgress && onProgress(`Compressing clip ${clipNo} of ${clips}…`, p))
+				}
+				// the lyrics go in the quiz file, so the subtitle file is not needed again
+				source = { video: put(video, 'video'), lyrics: m.lyrics }
+			}
 			quiz.items.push({
 				kind: 'music',
 				id: m.id,
 				title: m.title,
 				artist: m.artist,
-				yt: m.yt,
+				...source,
 				offset: off,
-				songUrl: m.songUrl,
 				questions: m.questions.map((q) => {
 					const { from, to } = musicTimes(m, q)
 					const s0 = Math.max(0, q.line - q.ctx)
-					const lines = m.lyrics.slice(s0, q.line + 1).map((l) => ({ t: +(l.t + off).toFixed(2), e: +(l.e + off).toFixed(2), words: l.words }))
+					const lines = m.lyrics.slice(s0, q.line + 1).map((l) => ({ t: +(l.t + off).toFixed(2), e: +(l.e + off).toFixed(2), words: l.words, ...(l.k ? { k: l.k.map(([a, b]) => [+(a + off).toFixed(2), +(b + off).toFixed(2)]) } : {}) }))
 					return { id: q.id, from: +from.toFixed(2), to: +to.toFixed(2), lines, target: lines.length - 1, blanks: [...q.blanks].sort((a, b) => a - b), answers: q.answers.map((a) => a.trim()), correctAnswer: (q.answers[q.correct] || '').trim() }
 				})
 			})

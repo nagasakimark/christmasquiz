@@ -218,7 +218,7 @@ function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, addTf, pic
 				<button type="button" onClick={pickSong} className={tile}>
 					<div className="text-3xl mb-2">🎵</div>
 					<div className="font-black text-lg">A song</div>
-					<div className="text-sm text-white/60">From your Listen Up / Christmas Music songs. Students fill in missing words.</div>
+					<div className="text-sm text-white/60">Upload a video with subtitles, or use your song lists. Students fill in missing words.</div>
 				</button>
 				<button type="button" onClick={addTrivia} className={tile}>
 					<div className="text-3xl mb-2">❓</div>

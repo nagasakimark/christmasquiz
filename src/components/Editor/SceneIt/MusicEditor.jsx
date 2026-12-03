@@ -1,10 +1,62 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { SONG_SOURCES, newMusic, newMusicQuestion, musicAnswer, musicTimes } from './model'
+import { SONG_SOURCES, newMusic, newFileMusic, newMusicQuestion, musicAnswer, musicTimes, titleFromFilename } from './model'
+import { embeddedSubtitles, readSubtitleFile } from '@/helpers/subtitles'
+import { createFilePlayer } from '@/show/filePlayer'
 import { createPlayer, ytThumb } from '@/show/yt'
 
 const card = 'bg-th-panel border-2 border-white/10 rounded-2xl p-5'
 const label = 'block text-xs font-black uppercase tracking-wide text-th-soft mb-1'
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+
+const SUB_TYPES = '.srt,.vtt,.ass,.ssa,.lrc'
+const text = (l) => l.words.map((w) => `${w[0]}${w[1]}${w[2]}`).join(' ')
+
+// ---------- upload a video + subtitles ----------
+function UploadSong ({ onPick }) {
+	const [video, setVideo] = useState(null)
+	const [tracks, setTracks] = useState([]) // [{ label, lines }] from the video and any subtitle file
+	const [pick, setPick] = useState(0)
+	const [msg, setMsg] = useState('')
+	const [busy, setBusy] = useState(false)
+
+	const onVideo = async (f) => {
+		if (!f) return
+		setVideo(f); setBusy(true); setMsg('')
+		const found = (await embeddedSubtitles(f)).map((t) => ({ ...t, label: `In the video: ${t.label}`, inside: true }))
+		setTracks((old) => [...old.filter((t) => !t.inside), ...found])
+		setPick(0); setBusy(false)
+		if (!found.length) setMsg('No subtitles found inside this video. Add a subtitle file.')
+	}
+	const onSubs = async (f) => {
+		if (!f) return
+		const lines = await readSubtitleFile(f)
+		if (!lines.length) { setMsg('No lyrics could be read from that file. Use .srt, .vtt, .ass or .lrc.'); return }
+		setMsg('')
+		setTracks((old) => [{ label: f.name, lines }, ...old])
+		setPick(0)
+	}
+	const chosen = tracks[pick]
+	const box = 'block rounded-xl border-2 border-dashed border-white/30 p-4 cursor-pointer hover:border-th-accent'
+
+	return (
+		<div className="grid gap-3 overflow-auto">
+			<div className="grid sm:grid-cols-2 gap-3">
+				<label className={box}><span className="font-black">1. Video file</span><span className="block text-sm text-white/60 break-all">{video ? video.name : 'MP4 works best. MKV and WebM can be tried.'}</span><input type="file" accept="video/*,.mkv" className="hidden" onChange={(e) => onVideo(e.target.files[0])} /></label>
+				<label className={box}><span className="font-black">2. Subtitle file (optional)</span><span className="block text-sm text-white/60">Only needed if the video has no subtitles inside. .srt .vtt .ass .lrc</span><input type="file" accept={SUB_TYPES} className="hidden" onChange={(e) => onSubs(e.target.files[0])} /></label>
+			</div>
+			{busy && <p>Looking for subtitles inside the video…</p>}
+			{msg && !chosen && <p className="text-th-badl font-bold">{msg}</p>}
+			{tracks.length > 1 && <div className="flex flex-wrap gap-2">{tracks.map((t, i) => <button key={i} type="button" onClick={() => setPick(i)} className={`px-3 py-1 rounded-full text-sm font-bold border-2 ${i === pick ? 'bg-th-accent text-th-onaccent border-white' : 'border-white/20'}`}>{t.label}</button>)}</div>}
+			{chosen && (
+				<div className="rounded-lg bg-black/30 p-3 text-sm">
+					<b>{chosen.lines.length} lines of lyrics</b> ({chosen.label})
+					{chosen.lines.slice(0, 4).map((l, i) => <div key={i} className="text-white/70">{text(l)}</div>)}
+				</div>
+			)}
+			<div><button type="button" disabled={!video || !chosen || busy} onClick={() => onPick(newFileMusic(video, chosen.lines, titleFromFilename(video.name)))} className="px-5 py-2 rounded-lg bg-th-ok text-white font-black disabled:opacity-40">Use this song</button></div>
+		</div>
+	)
+}
 
 // ---------- choose a song from Listen Up / Christmas Music ----------
 export function SongPicker ({ onPick, onClose }) {
@@ -13,6 +65,7 @@ export function SongPicker ({ onPick, onClose }) {
 	const [err, setErr] = useState('')
 	const [q, setQ] = useState('')
 	const [busy, setBusy] = useState(null)
+	const [upload, setUpload] = useState(false)
 	useEffect(() => {
 		setList(null); setErr('')
 		fetch(src.base + 'index.json', { cache: 'no-cache' }).then((r) => r.json()).then(setList).catch(() => setErr(`Could not load the ${src.label.replace(/^\S+ /, '')} song list. Is that site switched on (GitHub → Settings → Pages) and is the internet working?`))
@@ -32,35 +85,55 @@ export function SongPicker ({ onPick, onClose }) {
 			<div className={`${card} w-full max-w-4xl max-h-[90vh] flex flex-col gap-3`} onClick={(e) => e.stopPropagation()}>
 				<div className="flex flex-wrap items-center gap-2">
 					<h2 className="text-2xl font-black flex-1">🎵 Choose a song</h2>
-					{SONG_SOURCES.map((s) => <button key={s.id} type="button" onClick={() => setSrc(s)} className={`px-3 py-1 rounded-full font-black text-sm border-2 ${src.id === s.id ? 'bg-th-accent text-th-onaccent border-white' : 'border-white/20 bg-black/30'}`}>{s.label}</button>)}
+					<button type="button" onClick={() => setUpload(true)} className={`px-3 py-1 rounded-full font-black text-sm border-2 ${upload ? 'bg-th-accent text-th-onaccent border-white' : 'border-white/20 bg-black/30'}`}>⬆ My own video</button>
+					{SONG_SOURCES.map((s) => <button key={s.id} type="button" onClick={() => { setSrc(s); setUpload(false) }} className={`px-3 py-1 rounded-full font-black text-sm border-2 ${!upload && src.id === s.id ? 'bg-th-accent text-th-onaccent border-white' : 'border-white/20 bg-black/30'}`}>{s.label}</button>)}
 					<button type="button" onClick={onClose} className="px-3 py-1 rounded bg-black/30 font-bold">✕</button>
 				</div>
-				<p className="text-sm text-white/60">Songs come from your Listen Up song lists, with the lyrics already timed. To add a new song, put its YouTube link in that site&apos;s <code>songs.txt</code>.</p>
-				<input className="w-full bg-th-panel2 border-2 border-white/10 rounded-lg px-3 py-2" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
-				{err && <p className="text-th-badl font-bold">{err}</p>}
-				{!list && !err && <p>Loading songs…</p>}
-				{list && list.length === 0 && <p className="text-white/70">No songs in this list yet.</p>}
-				<div className="grid grid-cols-2 sm:grid-cols-4 gap-3 overflow-auto">
-					{shown.map((s) => (
-						<button key={s.id} type="button" disabled={!!busy} onClick={() => pick(s)} className="text-left rounded-xl overflow-hidden bg-black/30 border-2 border-white/10 hover:border-th-accent">
-							{/* eslint-disable-next-line @next/next/no-img-element */}
-							<img src={ytThumb(s.yt, 'mqdefault')} alt="" className="w-full aspect-video object-cover" />
-							<div className="p-2"><div className="font-black text-sm truncate">{busy === s.id ? 'Loading…' : s.title}</div><div className="text-xs text-white/60 truncate">{s.artist}</div></div>
-						</button>
-					))}
-				</div>
+				{upload && <UploadSong onPick={onPick} />}
+				{!upload && (
+					<>
+						<p className="text-sm text-white/60">Songs come from your Listen Up song lists, with the lyrics already timed. To add a new song, put its YouTube link in that site&apos;s <code>songs.txt</code>.</p>
+						<input className="w-full bg-th-panel2 border-2 border-white/10 rounded-lg px-3 py-2" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
+						{err && <p className="text-th-badl font-bold">{err}</p>}
+						{!list && !err && <p>Loading songs…</p>}
+						{list && list.length === 0 && <p className="text-white/70">No songs in this list yet.</p>}
+						<div className="grid grid-cols-2 sm:grid-cols-4 gap-3 overflow-auto">
+							{shown.map((s) => (
+								<button key={s.id} type="button" disabled={!!busy} onClick={() => pick(s)} className="text-left rounded-xl overflow-hidden bg-black/30 border-2 border-white/10 hover:border-th-accent">
+									{/* eslint-disable-next-line @next/next/no-img-element */}
+									<img src={ytThumb(s.yt, 'mqdefault')} alt="" className="w-full aspect-video object-cover" />
+									<div className="p-2"><div className="font-black text-sm truncate">{busy === s.id ? 'Loading…' : s.title}</div><div className="text-xs text-white/60 truncate">{s.artist}</div></div>
+								</button>
+							))}
+						</div>
+					</>
+				)}
 			</div>
 		</div>
 	)
 }
 
+function useFileUrl (file) {
+	const [url, setUrl] = useState(null)
+	useEffect(() => {
+		if (!file) { setUrl(null); return }
+		const u = URL.createObjectURL(file)
+		setUrl(u)
+		return () => URL.revokeObjectURL(u)
+	}, [file])
+	return url
+}
+
 // ---------- the card in the Rounds list ----------
 export function MusicCard ({ m, i, count, problems, onChangeSong, move, remove }) {
+	const url = useFileUrl(m.video)
 	return (
 		<div className={`${card} ${problems.length ? 'border-th-bad/60' : 'border-th-ok/50'}`}>
 			<div className="flex gap-4 flex-col sm:flex-row items-start">
 				{/* eslint-disable-next-line @next/next/no-img-element */}
-				<img src={ytThumb(m.yt, 'mqdefault')} alt="" className="sm:w-48 w-full rounded-lg aspect-video object-cover" />
+				{m.video
+					? <video src={url ? `${url}#t=5` : undefined} muted preload="metadata" className="sm:w-48 w-full rounded-lg aspect-video object-cover bg-black" />
+					: <img src={ytThumb(m.yt, 'mqdefault')} alt="" className="sm:w-48 w-full rounded-lg aspect-video object-cover" />}
 				<div className="flex-1 min-w-0 grid gap-2">
 					<div className="flex items-center gap-2">
 						<span className="w-8 h-8 grid place-items-center rounded-full bg-th-ok text-white font-black shrink-0">{i + 1}</span>
@@ -85,6 +158,8 @@ export function MusicCard ({ m, i, count, problems, onChangeSong, move, remove }
 
 // ---------- making the questions for one song ----------
 export function MusicQuestions ({ m, issues, patch }) {
+	const url = useFileUrl(m.video)
+	const subsInput = useRef(null)
 	const player = useRef(null)
 	const mount = useRef(null)
 	const [ready, setReady] = useState(false)
@@ -95,10 +170,11 @@ export function MusicQuestions ({ m, issues, patch }) {
 	useEffect(() => {
 		let dead = false
 		setReady(false)
-		createPlayer(mount.current, m.yt).then((p) => { if (dead) p.destroy(); else { player.current = p; setReady(true) } }).catch(() => {})
+		if (m.video && !url) return
+		;(m.video ? createFilePlayer(mount.current, url) : createPlayer(mount.current, m.yt)).then((p) => { if (dead) p.destroy(); else { player.current = p; setReady(true) } }).catch(() => {})
 		const t = setInterval(() => player.current && setNow(player.current.time()), 200)
 		return () => { dead = true; clearInterval(t); player.current && player.current.destroy(); player.current = null }
-	}, [m.yt])
+	}, [m.yt, url])
 
 	const setQ = (qi, p) => patch({ questions: m.questions.map((q, k) => (k === qi ? { ...q, ...p } : q)) })
 	// keep the correct answer in step with the words chosen
@@ -121,7 +197,26 @@ export function MusicQuestions ({ m, issues, patch }) {
 	return (
 		<div className="grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 items-start">
 			<div className={`${card} lg:sticky lg:top-4`}>
-				<div className="rounded-lg overflow-hidden bg-black aspect-video relative mb-3"><div ref={mount} className="absolute inset-0 [&>iframe]:w-full [&>iframe]:h-full" />{!ready && <div className="absolute inset-0 grid place-items-center text-sm text-white/60">Loading the video…</div>}</div>
+				<div className="rounded-lg overflow-hidden bg-black aspect-video relative mb-3"><div ref={mount} className="absolute inset-0 [&>iframe]:w-full [&>iframe]:h-full [&>video]:w-full [&>video]:h-full" />{!ready && <div className="absolute inset-0 grid place-items-center text-sm text-white/60">Loading the video…</div>}</div>
+				<div className="flex flex-wrap items-center gap-2 mb-3 text-sm">
+					<label className="font-bold" htmlFor={`title-${m.id}`}>Song name</label>
+					<input id={`title-${m.id}`} className="flex-1 min-w-0 bg-th-panel2 border-2 border-white/10 rounded px-2 py-1" value={m.title} onChange={(e) => patch({ title: e.target.value })} />
+				</div>
+				{m.video && (
+					<div className="flex flex-wrap items-center gap-2 mb-3 text-sm">
+						<span className="font-bold">Subtitle timing: {off > 0 ? '+' : ''}{off.toFixed(1)}s</span>
+						{[-0.5, -0.1, 0.1, 0.5].map((d) => <button key={d} type="button" onClick={() => patch({ offset: Math.round((off + d) * 10) / 10 })} className="px-2 py-0.5 rounded bg-black/30 font-bold">{d > 0 ? '+' : ''}{d}</button>)}
+						<button type="button" onClick={() => subsInput.current.click()} className="text-th-soft font-bold hover:underline">Replace subtitles</button>
+						<input ref={subsInput} type="file" accept={SUB_TYPES} className="hidden" onChange={async (e) => {
+							const f = e.target.files[0]
+							e.target.value = ''
+							if (!f) return
+							const lines = await readSubtitleFile(f)
+							if (!lines.length) { window.alert('No lyrics could be read from that file.'); return }
+							if (!m.questions.length || window.confirm('New subtitles will remove the questions for this song. Continue?')) patch({ lyrics: lines, questions: [], offset: 0 })
+						}} />
+					</div>
+				)}
 				<span className={label}>Lyrics — click ＋ to make a question from a line</span>
 				<ol className="max-h-[50vh] overflow-auto grid gap-1 pr-1">
 					{m.lyrics.map((l, i) => {

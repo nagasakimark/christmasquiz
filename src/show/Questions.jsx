@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPlayer } from './yt'
+import { createFilePlayer } from './filePlayer'
+import Karaoke from './Karaoke'
 import { sfx } from './sfx'
 
 const LETTER_COLORS = ['#e0283f', '#1f9d63', '#2b6fd6', '#f2a516']
@@ -68,7 +70,7 @@ export function QuestionView ({ q, imageUrl, revealed }) {
 }
 
 // Music: play the clip, the song stops after the line, students pick the missing word(s).
-export function MusicQuestion ({ item, q, revealed, onPlayed }) {
+export function MusicQuestion ({ item, q, videoUrl, revealed, onPlayed }) {
 	const mount = useRef(null)
 	const player = useRef(null)
 	const [status, setStatus] = useState('loading') // loading | ready | playing | waiting | done | error
@@ -79,7 +81,8 @@ export function MusicQuestion ({ item, q, revealed, onPlayed }) {
 	useEffect(() => {
 		let dead = false
 		setStatus('loading')
-		createPlayer(mount.current, item.yt, {
+		const make = (el, opts) => (videoUrl ? createFilePlayer(el, videoUrl, opts) : createPlayer(el, item.yt, opts))
+		make(mount.current, {
 			onState: (s) => { if (!dead && s === 1) setStatus((st) => (st === 'waiting' ? 'playing' : st)) },
 			onError: (m) => { if (!dead) { setMsg(m); setStatus('error') } }
 		}).then((p) => {
@@ -90,7 +93,7 @@ export function MusicQuestion ({ item, q, revealed, onPlayed }) {
 		}).catch((e) => { if (!dead) { setMsg(e.message); setStatus('error') } })
 		const tick = setInterval(() => { if (player.current) setNow(player.current.time()) }, 120)
 		return () => { dead = true; clearInterval(tick); if (player.current) player.current.destroy(); player.current = null }
-	}, [item.yt, q.id])
+	}, [item.yt, videoUrl, q.id])
 
 	const play = () => {
 		const p = player.current; if (!p) return
@@ -105,6 +108,30 @@ export function MusicQuestion ({ item, q, revealed, onPlayed }) {
 	const active = (() => { let k = -1; q.lines.forEach((l, i) => { if (now >= l.t - 0.15) k = i }); return k })()
 	const isPlaying = status === 'playing' || status === 'waiting'
 
+	const controls = (
+		<div className="mcontrols a-up" style={{ animationDelay: '.5s' }}>
+			<button className="btn green sm" disabled={status === 'loading' || status === 'error'} onClick={play}>{played ? '↺ Play again' : '▶ Play'}</button>
+			{isPlaying && <button className="btn ghost sm" onClick={() => { player.current?.stopSegment(); player.current?.pause(); setStatus('done') }}>⏸ Stop</button>}
+		</div>
+	)
+	const choices = (played || revealed || status === 'error') && <Answers answers={q.answers} correctAnswer={q.correctAnswer} revealed={revealed} delay={0.1} />
+
+	// Uploaded video: big picture with karaoke lyrics on top
+	if (videoUrl) {
+		return (
+			<div className={`mfile ${choices ? 'asking' : ''}`}>
+				<div className="stage a-zoom">
+					<div ref={mount} style={{ width: '100%', height: '100%' }} />
+					<Karaoke q={q} revealed={revealed} time={() => (player.current ? player.current.time() : 0)} />
+					{status === 'loading' && <div className="tv-msg">🎵 Getting the song ready…</div>}
+					{status === 'error' && <div className="tv-msg">⚠️ {msg}</div>}
+				</div>
+				{controls}
+				{choices && <Answers answers={q.answers} correctAnswer={q.correctAnswer} revealed={revealed} delay={0.1} oneCol />}
+			</div>
+		)
+	}
+
 	return (
 		<div className="mwrap">
 			<div style={{ display: 'flex', flexDirection: 'column', gap: '2vh' }}>
@@ -114,10 +141,7 @@ export function MusicQuestion ({ item, q, revealed, onPlayed }) {
 					{status === 'loading' && <div className="tv-msg">🎵 Getting the song ready…</div>}
 					{status === 'error' && <div className="tv-msg">⚠️ {msg}</div>}
 				</div>
-				<div className="mcontrols a-up" style={{ animationDelay: '.5s' }}>
-					<button className="btn green sm" disabled={status === 'loading' || status === 'error'} onClick={play}>{played ? '↺ Play again' : '▶ Play'}</button>
-					{isPlaying && <button className="btn ghost sm" onClick={() => { player.current?.stopSegment(); player.current?.pause(); setStatus('done') }}>⏸ Stop</button>}
-				</div>
+				{controls}
 				{status === 'waiting' && <div className="small" style={{ textAlign: 'center' }}>If an advert starts, press “Skip” on the video.</div>}
 			</div>
 			<div className="lyr">
@@ -137,7 +161,7 @@ export function MusicQuestion ({ item, q, revealed, onPlayed }) {
 						</div>
 					)
 				})}
-				{(played || revealed || status === 'error') && <Answers answers={q.answers} correctAnswer={q.correctAnswer} revealed={revealed} delay={0.1} />}
+				{choices}
 			</div>
 		</div>
 	)

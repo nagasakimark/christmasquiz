@@ -393,7 +393,7 @@ export default function ShowPlayer () {
 					<div className="topbar"><RoundPill /></div>
 					{toolbar}
 					{item.kind === 'music'
-						? <MusicQuestion item={item} q={question} revealed={revealed} />
+						? <MusicQuestion videoUrl={item.video ? asset(item.video) : null} item={item} q={question} revealed={revealed} />
 						: <QuestionView q={question} imageUrl={question.image ? asset(question.image) : null} revealed={revealed} />}
 					<div className="qactions">
 						{!revealed
