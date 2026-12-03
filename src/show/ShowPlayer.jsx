@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { loadQuizZip } from '@/helpers/loadQuizZip'
 import { withBasePath as bp } from '@/helpers/basePath'
-import { RaceGame, RaceThumb, RACES } from '@/race'
+import { RACES, raceUrl, raceThumb, prepareRace, teamIndex } from './races'
 import { SongRound, LastOneStanding } from './SongRounds'
 import { KINDS, shuffle, normalizeQuiz } from './model'
 import { Studio, Confetti } from './Studio'
@@ -14,8 +14,6 @@ import { sfx, soundOn, setSoundOn } from './sfx'
 const TEAM_COLORS = ['#e0283f', '#2b6fd6', '#1fa463', '#f08a00', '#8e3bd1', '#e6b400', '#e83fb0', '#12b5d6', '#8a5a3c', '#5f6f86']
 const TEAM_NAMES = ['Red', 'Blue', 'Green', 'Orange', 'Purple', 'Yellow', 'Pink', 'Light Blue', 'Brown', 'Gray']
 const makeTeams = (n, old = []) => Array.from({ length: n }, (_, i) => ({ name: old[i]?.name || `Team ${TEAM_NAMES[i]}`, color: TEAM_COLORS[i], score: old[i]?.score || 0 }))
-// Christmas races first
-const RACE_LIST = [...RACES.filter((r) => ['santa', 'ski'].includes(r.id)), ...RACES.filter((r) => !['santa', 'ski'].includes(r.id))]
 const SESSION = 'cqSession'
 
 export default function ShowPlayer () {
@@ -38,6 +36,7 @@ export default function ShowPlayer () {
 	const [race, setRace] = useState(null)
 	const [raceOrder, setRaceOrder] = useState([])
 	const [countdown, setCountdown] = useState(null)
+	const [raceRun, setRaceRun] = useState(0)
 	const [bonus, setBonus] = useState({})
 	const [bumped, setBumped] = useState({})
 	const [shakeGift, setShakeGift] = useState(null)
@@ -146,14 +145,24 @@ export default function ShowPlayer () {
 		setBonus(points)
 		setPhase('results'); sfx.whoosh()
 	}
-	const pickRace = (r) => { setRace(r); setCountdown(null); setPhase('racing') }
+	const pickRace = (r) => {
+		prepareRace(teams, Object.keys(marks).map(Number))
+		setRace(r); setRaceRun((n) => n + 1); setCountdown(null); setPhase('racing')
+	}
 	const raceFinished = (ids) => {
-		const ord = (ids || []).map(Number)
+		const ord = [...new Set((ids || []).map(teamIndex))].filter((i) => marks[i])
+		if (!ord.length) return
 		setRaceOrder(ord)
 		const b = {}; ord.forEach((ti, pos) => { b[ti] = ord.length - pos })
 		setBonus(b)
 		setTimeout(() => setCountdown(3), 1800)
 	}
+	// the race pages report their finishing order to the window around them
+	useEffect(() => {
+		if (phase !== 'racing') return
+		window.raceFinished = raceFinished
+		return () => { delete window.raceFinished }
+	})
 	useEffect(() => {
 		if (countdown === null) return
 		if (countdown === 0) { setCountdown(null); setPhase('results'); return }
@@ -459,30 +468,28 @@ export default function ShowPlayer () {
 					<div className="topbar"><span className="t-title a-drop" style={{ fontSize: 'calc(var(--u) * 4.4)', color: 'var(--gold)', textShadow: '0 .06em .1em rgba(0,0,0,.6)', flex: 1, textAlign: 'center' }}>🏁 Pick a race!</span></div>
 					<div className="toolbtn l"><button className="btn ghost sm" onClick={() => setPhase('mark')}>← Back</button></div>
 					<div className="races">
-						{RACE_LIST.map((r, i) => (
-							<button key={r.id} className={`race-card ${['santa', 'ski'].includes(r.id) ? 'xmas' : ''}`} style={{ animationDelay: `${i * 0.04}s` }} onClick={() => pickRace(r)}>
-								<RaceThumb race={r} /><span>{r.emoji} {r.name}</span>
+						{RACES.map((r, i) => (
+							<button key={r.dir} className={`race-card ${r.xmas ? 'xmas' : ''}`} style={{ animationDelay: `${i * 0.04}s` }} onClick={() => pickRace(r)}>
+								{/* eslint-disable-next-line @next/next/no-img-element */}
+								<img src={bp(raceThumb(r))} alt="" /><span>{r.emoji} {r.name}</span>
 							</button>
 						))}
 					</div>
 				</div>
 			)}
 			{phase === 'racing' && race && (
-				<div className="layer" style={{ zIndex: 25, background: '#000' }}>
-					<div style={{ height: '6vh', display: 'flex', alignItems: 'center', gap: '1em', padding: '0 1em', background: 'linear-gradient(180deg,#18245e,#0b1233)', borderBottom: '.4vh solid var(--gold)' }}>
-						<button className="btn ghost sm" onClick={() => setPhase('racePick')}>← Back</button>
-						<span className="t-title" style={{ fontSize: '3vh', color: 'var(--gold)' }}>{race.emoji} {race.name}</span>
+				<div className="layer racing">
+					<div className="racebar">
+						<button className="btn ghost sm" onClick={() => { setCountdown(null); setPhase('racePick') }}>← Back</button>
+						<span className="t-title">{race.emoji} {race.name}</span>
 					</div>
-					<div style={{ flex: 1, position: 'relative' }}>
-						<RaceGame key={race.id} race={race} racers={Object.keys(marks).map(Number).map((i) => ({ id: String(i), name: teams[i].name, color: teams[i].color }))} duration={14} onFinish={raceFinished} />
+					<div className="racestage" style={{ background: `url(${bp('/scenes/snow.jpg')}) center / cover` }}>
+						<iframe key={raceRun} title={race.name} src={bp(raceUrl(race, Object.keys(marks).length))} allow="autoplay" />
 						{countdown !== null && (
 							<div className="overlay"><div className="t-title a-zoom" key={countdown} style={{ fontSize: '30vh', color: '#fff', textShadow: '0 0 6vh var(--red)' }}>{countdown}</div></div>
 						)}
 					</div>
 				</div>
-			)}
-			{phase === 'gifts' && (
-				<div className="layer"><GiftOpening teams={teams} counts={presents} onDone={songPoints} /></div>
 			)}
 			{phase === 'results' && (
 				<div className="layer">
