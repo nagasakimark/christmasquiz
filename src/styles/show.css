@@ -410,3 +410,7 @@ body.in-show .th-particle, body.in-show .th-corner { display: none !important; }
 .rules li { display: flex; align-items: center; gap: 1.5vw; font-size: min(4.6vh, 2.5vw); line-height: 1.7; }
 .rules li b { flex: 0 0 auto; width: 1.7em; height: 1.7em; border-radius: 50%; display: grid; place-items: center; background: #d62f45; color: #fff; }
 .rules rt { font-size: .45em; }
+
+/* what each way of playing does: a tooltip over the list, so it takes no room */
+.mode-help-at { position: relative; height: 0; margin-top: calc(var(--u) * -.8); z-index: 5; }
+.mode-help { position: absolute; left: 0; right: 0; top: calc(var(--u) * 1); margin: 0; padding: .6em .9em; border-radius: .6em; background: #4a1f1a; color: #fff; font-size: calc(var(--u) * 1.8); font-weight: 600; line-height: 1.35; box-shadow: 0 .6vh 1.4vh rgba(60,40,30,.4); pointer-events: none; }

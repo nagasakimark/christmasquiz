@@ -16,6 +16,17 @@ const TEAM_COLORS = ['#e0283f', '#2b6fd6', '#1fa463', '#f08a00', '#8e3bd1', '#e6
 const TEAM_NAMES = ['Red', 'Blue', 'Green', 'Orange', 'Purple', 'Yellow', 'Pink', 'Light Blue', 'Brown', 'Gray']
 const makeTeams = (n, old = []) => Array.from({ length: n }, (_, i) => ({ name: old[i]?.name || `Team ${TEAM_NAMES[i]}`, color: TEAM_COLORS[i], score: old[i]?.score || 0 }))
 const SESSION = 'cqSession'
+// the ways of running a show, explained on the setup screen when hovered
+const MODES = [
+	['order', '📋 In my order', 'Rounds play one after another, from the top of the list below to the bottom. Use ▲ ▼ to change the order. There are no presents to pick.'],
+	['turns', '🔁 Presents, types take turns', 'Each round is a present. Only one type is shown at a time, and the types take turns (for example Movie, then Trivia, then Music). The class picks which present of that type to open.'],
+	['board', '🎁 Any present', 'Each round is a present, and they are all on screen together. The class picks any present, in any order. Each present shows what type it is.'],
+	['mystery', '❓ Mystery mix', 'Like Any present, but the presents are shuffled and only numbered, so nobody knows what is inside until it is opened.']
+]
+const SPLITS = [
+	[false, '🎁 = a whole round', 'Each mystery present holds a whole round with all of its questions.'],
+	[true, '🎁 = one question (movies and songs stay whole)', 'Each trivia or True or False question gets its own present, so the types get mixed up more. A movie or song present still holds the whole round.']
+]
 
 export default function ShowPlayer () {
 	const [phase, setPhase] = useState('load')
@@ -28,6 +39,7 @@ export default function ShowPlayer () {
 	const [lastKind, setLastKind] = useState(null)
 	const [pickKind, setPickKind] = useState(null) // teacher override on the presents screen
 	const [single, setSingle] = useState(false) // mystery: one question per present
+	const [hint, setHint] = useState(null) // the setup choice being hovered
 	const [order, setOrder] = useState([]) // item indexes in running order
 	const [skip, setSkip] = useState({}) // items left out of tonight's show
 	const [done, setDone] = useState({})
@@ -232,6 +244,7 @@ export default function ShowPlayer () {
 	})
 
 	// ---------- pieces ----------
+	const hover = (text) => ({ onMouseEnter: () => setHint(text), onMouseLeave: () => setHint(null), onFocus: () => setHint(text), onBlur: () => setHint(null) })
 	const Scorebar = () => (
 		<div className="scorebar">
 			{teams.map((t, i) => <div key={i} className={`chip ${bumped[i] ? 'bump' : ''}`} style={{ '--c': t.color, animationDelay: `${i * 0.05}s` }}>{t.name.replace(/^Team /, '')}<b>{t.score}</b></div>)}
@@ -306,8 +319,9 @@ export default function ShowPlayer () {
 						<div className="panel card a-right">
 							<div className="h">📋 Rounds</div>
 							<div className="seg">
-								{[['order', '📋 In my order'], ['turns', '🔁 Presents, types take turns'], ['board', '🎁 Any present'], ['mystery', '❓ Mystery mix']].map(([m, l]) => <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{l}</button>)}
+								{MODES.map(([m, l, text]) => <button key={m} className={mode === m ? 'on' : ''} aria-describedby="mode-help" {...hover(text)} onClick={() => setMode(m)}>{l}</button>)}
 							</div>
+							<div className="mode-help-at">{hint && <p role="tooltip" id="mode-help" className="mode-help">{hint}</p>}</div>
 							<div className="seg" style={{ alignItems: 'center' }}>
 								<span className="small">{mode === 'turns' ? 'Turn order (tap to include, ◀ moves earlier):' : 'Include:'}</span>
 								{turnOrder.filter((k) => quiz.items.some((it) => it.kind === k)).map((k, pos, list) => (
@@ -319,8 +333,7 @@ export default function ShowPlayer () {
 							</div>
 							{mode === 'mystery' && (
 								<div className="seg">
-									<button className={single ? '' : 'on'} onClick={() => setSingle(false)}>🎁 = a whole round</button>
-									<button className={single ? 'on' : ''} onClick={() => setSingle(true)}>🎁 = one question (movies and songs stay whole)</button>
+									{SPLITS.map(([v, l, text]) => <button key={l} className={single === v ? 'on' : ''} aria-describedby="mode-help" {...hover(text)} onClick={() => setSingle(v)}>{l}</button>)}
 								</div>
 							)}
 							<ul className="order" style={{ margin: 0, padding: 0 }}>
@@ -502,6 +515,9 @@ export default function ShowPlayer () {
 						)}
 					</div>
 				</div>
+			)}
+			{phase === 'gifts' && (
+				<div className="layer"><GiftOpening teams={teams} counts={presents} onDone={songPoints} /></div>
 			)}
 			{phase === 'results' && (
 				<div className="layer">
