@@ -20,11 +20,17 @@
     // race drama: see src/show/fair.js for where the weights come from
     var luck = {};
     try { luck = JSON.parse(localStorage.getItem('cqRaceLuck') || '{}'); } catch (e) {}
+    // now and then somebody sprints clear: `runner` leads going into the last stretch (and may be caught),
+    // `lead` is how far a winner pulls away at the line
+    var runner = -1, count = 0, lead = 0;
     window.cqFair = {
         // weighted draw for the finishing order, winner first
         order: function (list) {
             var left = list.slice(), out = [];
             var w = function (c) { return luck[c.name] || 1; };
+            count = 0;
+            runner = Math.random() < 0.35 ? Math.floor(Math.random() * list.length) : -1;
+            lead = Math.random() < 0.25 ? 120 + Math.random() * 90 : 0;
             while (left.length) {
                 var r = Math.random() * left.reduce(function (a, c) { return a + w(c); }, 0), i = 0;
                 while (i < left.length - 1 && (r -= w(left[i])) > 0) i++;
@@ -33,9 +39,9 @@
             return out;
         },
         // where a racer is just before the final sprint: the same spread for winner and loser
-        mid: function (lineX) { return lineX * (0.1 + Math.random() * 0.7); },
-        // how far behind the winner the racer in place i finishes: a tight pack
-        gap: function (i) { return i * 42 + Math.random() * 16 - 8; }
+        mid: function (lineX) { return lineX * (count++ === runner ? 0.9 + Math.random() * 0.08 : 0.1 + Math.random() * 0.6); },
+        // how far behind the winner the racer in place i finishes: usually a tight pack
+        gap: function (i) { return lead + i * 42 + Math.random() * 16 - 8; }
     };
 
     if (!teams.length || !window.Helper) return;
