@@ -64,15 +64,15 @@ function useKeys (handler) {
 }
 
 // ---------- missing words: the song stops after each line, presents are opened at the end ----------
-export function SongRound ({ item, videoUrl, teams, onEnd }) {
+export function SongRound ({ item, videoUrl, teams, onEnd, startAt, onProgress }) {
 	const lines = useRef(songLines(item)).current
 	// in song order, so the song only ever moves forwards
 	const questions = useRef([...item.questions].sort((a, b) => a.lines[a.target].t - b.lines[b.target].t)).current
 	const song = useSongPlayer(item, videoUrl)
-	const [n, setN] = useState(0)
+	const [n, setN] = useState(startAt?.n || 0)
 	const [stage, setStage] = useState('start') // start | playing | paused | asking | revealed
 	const [marks, setMarks] = useState({})
-	const [gifts, setGifts] = useState({}) // presents won in this song
+	const [gifts, setGifts] = useState(startAt?.gifts || {}) // presents won in this song
 	const q = questions[n]
 	const target = q.lines[q.target]
 	const last = n === questions.length - 1
@@ -100,6 +100,7 @@ export function SongRound ({ item, videoUrl, teams, onEnd }) {
 		setMarks({})
 		if (last) { halt(); onEnd(total); return }
 		setN(n + 1)
+		onProgress(n + 1, Object.assign({}, total))
 		// no jumping about: the song just carries on from where it is
 		run(null, questions[n + 1])
 	}

@@ -414,3 +414,15 @@ body.in-show .th-particle, body.in-show .th-corner { display: none !important; }
 /* what each way of playing does: a tooltip over the list, so it takes no room */
 .mode-help-at { position: relative; height: 0; margin-top: calc(var(--u) * -.8); z-index: 5; }
 .mode-help { position: absolute; left: 0; right: 0; top: calc(var(--u) * 1); margin: 0; padding: .6em .9em; border-radius: .6em; background: #4a1f1a; color: #fff; font-size: calc(var(--u) * 1.8); font-weight: 600; line-height: 1.35; box-shadow: 0 .6vh 1.4vh rgba(60,40,30,.4); pointer-events: none; }
+
+/* ---------- teacher controls: fix scores, finish early ---------- */
+.teacher { position: absolute; z-index: 28; top: .5vh; right: 1vw; display: flex; gap: .5vw; }
+.teacher button { border: 0; border-radius: 99em; padding: .25em .8em; background: rgba(255,250,240,.92); color: #4a1f1a; font: 600 max(12px, 2.1vh) 'Fredoka', sans-serif; cursor: pointer; box-shadow: 0 .2vh .6vh rgba(60,40,30,.35); }
+.overlay.tbox { z-index: 40; }
+.tbox .panel { display: flex; flex-direction: column; align-items: center; gap: 2.4vh; padding: 3vh 3vw; max-width: 90vw; color: #4a1f1a; font-weight: 600; text-align: center; }
+.fix { display: grid; grid-template-columns: repeat(2, auto); gap: 1.2vh 2vw; }
+.fixrow { display: flex; align-items: center; gap: .6em; font-size: 2.8vh; }
+.fixrow span { min-width: 8em; text-align: left; color: var(--c); font-weight: 700; }
+.fixrow b { min-width: 2.2ch; text-align: center; }
+.fixrow button { width: 2.1em; height: 2.1em; border: 0; border-radius: 50%; background: var(--c); color: #fff; font: 700 1em 'Fredoka', sans-serif; cursor: pointer; }
+.fixrow button:disabled { opacity: .35; cursor: default; }

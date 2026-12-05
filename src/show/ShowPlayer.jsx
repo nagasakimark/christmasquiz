@@ -10,6 +10,8 @@ import { QuestionView, Furi } from './Questions'
 import Standings from './Standings'
 import GiftOpening from './GiftOpening'
 import Rules from './Rules'
+import Controls from './Controls'
+import { keepFile, keptFile, saveGame, savedGame } from './save'
 import { sfx, soundOn, setSoundOn } from './sfx'
 
 const TEAM_COLORS = ['#e0283f', '#2b6fd6', '#1fa463', '#f08a00', '#8e3bd1', '#e6b400', '#e83fb0', '#12b5d6', '#8a5a3c', '#5f6f86']
@@ -60,6 +62,10 @@ export default function ShowPlayer () {
 	const [scratch, setScratch] = useState([])
 	const [showScratch, setShowScratch] = useState(false)
 	const [loadErr, setLoadErr] = useState('')
+	const [songAt, setSongAt] = useState(null) // missing-word song: { n, gifts } reached so far
+	const [fixes, setFixes] = useState(0) // redraws the score screen after the teacher edits scores
+	const [saved, setSaved] = useState(null) // a game that can be carried on after a refresh
+	const source = useRef(null) // the open quiz: a File, or 'demo'
 	const confetti = useRef(null)
 	const explained = useRef({}) // round types whose rules have been shown in this show
 
@@ -91,20 +97,50 @@ export default function ShowPlayer () {
 	}
 
 	// ---------- loading ----------
-	const useQuiz = (data, urls) => {
+	const useQuiz = (data, urls, from) => {
 		const q = normalizeQuiz(data)
 		if (!q.items.length) { setLoadErr('This quiz has no rounds with questions yet.'); return }
+		source.current = from
 		setQuiz(q); setAssets(urls); setOrder(q.items.map((_, i) => i)); setSkip({}); setDone({}); setOff({}); setLastKind(null); setPickKind(null)
 		setPhase('setup'); sfx.unlock(); sfx.bells()
 	}
 	const onFile = async (e) => {
 		const f = e.target.files[0]; if (!f) return
 		setLoadErr('')
-		try { const { quizData, assets: a } = await loadQuizZip(f); useQuiz(quizData, a) } catch (err) { console.error(err); setLoadErr('Sorry, that file could not be opened. Make a quiz in the Editor and save it as a .zip.') }
+		try { const { quizData, assets: a } = await loadQuizZip(f); useQuiz(quizData, a, f) } catch (err) { console.error(err); setLoadErr('Sorry, that file could not be opened. Make a quiz in the Editor and save it as a .zip.') }
 		e.target.value = ''
 	}
 	const onDemo = async () => {
-		try { const r = await fetch(bp('/demo/quiz.json')); useQuiz(await r.json(), {}) } catch (e) { setLoadErr('The demo quiz could not be loaded.') }
+		try { const r = await fetch(bp('/demo/quiz.json')); useQuiz(await r.json(), {}, 'demo') } catch (e) { setLoadErr('The demo quiz could not be loaded.') }
+	}
+
+	// ---------- carrying on after a refresh ----------
+	useEffect(() => { setSaved(savedGame()) }, [])
+	const resume = async () => {
+		setLoadErr('')
+		try {
+			let urls = {}
+			if (!saved.demo) {
+				const file = await keptFile()
+				if (!file) throw new Error('no file')
+				source.current = file
+				urls = (await loadQuizZip(file)).assets
+			} else source.current = 'demo'
+			const g = saved
+			setAssets(urls); setQuiz(g.quiz); setTeams(g.teams); setMode(g.mode); setSingle(g.single); setOff(g.off); setTurnOrder(g.turnOrder)
+			setLastKind(g.lastKind); setPickKind(g.pickKind); setOrder(g.order); setSkip(g.skip); setDone(g.done); setCur(g.cur)
+			setRevealed(g.revealed); setMarks(g.marks); setBonus(g.bonus); setRaceOrder(g.raceOrder); setPresents(g.presents); setSongAt(g.songAt)
+			setStudents(g.students); setScratch(g.scratch); explained.current = g.explained || {}
+			// a half-watched clip starts again from the round title; a half-run race is picked again
+			setPhase(['rules', 'poster', 'video'].includes(g.phase) ? 'intro' : g.phase === 'racing' ? 'racePick' : g.phase)
+			sfx.unlock()
+		} catch (e) { console.error(e); setLoadErr('Sorry, that game could not be restored. Please open the quiz file again.') }
+	}
+	const changeScore = (i, by) => setTeams((ts) => ts.map((t, k) => (k === i ? { ...t, score: Math.max(0, t.score + by) } : t)))
+	const finishNow = () => {
+		// points already on the results screen still count
+		if (phase === 'results') setTeams((ts) => ts.map((t, i) => (bonus[i] ? { ...t, score: t.score + bonus[i] } : t)))
+		setBonus({}); setMarks({}); setCountdown(null); setPhase('final')
 	}
 
 	// ---------- show flow ----------
@@ -113,6 +149,8 @@ export default function ShowPlayer () {
 		if (n > 0) { const nums = Array.from({ length: n }, (_, i) => i + 1); setScratch(nums); try { localStorage.setItem('studentPickerSettingsV1', JSON.stringify({ mode: 'list', names: nums.join('\n'), removeFromPool: true, pool: nums.map(String) })) } catch (e) {} } else setScratch([])
 		setLastKind(null); setPickKind(null)
 		explained.current = {}
+		keepFile(source.current === 'demo' ? null : source.current)
+		setSongAt(null)
 		if (mode === 'mystery') {
 			let items = playable().map((i) => quiz.items[i])
 			// movies and songs stay whole, because their questions belong to the clip
@@ -129,7 +167,7 @@ export default function ShowPlayer () {
 		if (idx === undefined) { setPhase('final'); return }
 		const round = Object.keys(done).length + 1
 		setCur({ item: idx, q: 0, round }); setRevealed(false); setMarks({}); setUnblur(false)
-		setLastKind(quiz.items[idx].kind); setPickKind(null)
+		setLastKind(quiz.items[idx].kind); setPickKind(null); setSongAt(null)
 		setPhase('intro'); sfx.sting()
 	}
 	const afterIntro = () => {
@@ -155,6 +193,10 @@ export default function ShowPlayer () {
 	}
 	// song rounds have no race: presents (missing words) or survival points (last one standing)
 	const [presents, setPresents] = useState([])
+	useEffect(() => {
+		if (!quiz || ['load', 'setup'].includes(phase)) return
+		saveGame({ demo: source.current === 'demo', quiz, phase, teams, mode, single, off, turnOrder, lastKind, pickKind, order, skip, done, cur, revealed, marks, bonus, raceOrder, presents, songAt, students, scratch, explained: explained.current })
+	}, [quiz, phase, teams, done, cur, revealed, marks, bonus, raceOrder, presents, songAt, pickKind])
 	const songDone = (counts) => {
 		setPresents(counts)
 		setCur((c) => ({ ...c, q: item.questions.length - 1 }))
@@ -287,6 +329,7 @@ export default function ShowPlayer () {
 						<button className="btn ghost sm" onClick={onDemo}>▶ Try the demo quiz</button>
 						{loadErr && <div style={{ color: '#ffb3bd', fontWeight: 700 }}>{loadErr}</div>}
 					</div>
+					{saved && <button className="btn green a-zoom" onClick={resume}>↩ Carry on the last game: {saved.quiz.title}</button>}
 					<div className="a-up" style={{ display: 'flex', gap: '2vh', animationDelay: '.6s' }}>
 						<Link href="/editor" className="btn ghost sm">✏️ Make a quiz</Link>
 						<Link href="/" className="btn ghost sm">← Home</Link>
@@ -385,7 +428,6 @@ export default function ShowPlayer () {
 							<span style={{ flex: 1 }} /></div>
 						<div className="toolbtn r" style={{ top: 'calc(var(--u) * 3.8)' }}>
 							{scratch.length > 0 && <button className="btn ghost sm" onClick={() => setShowScratch(true)}>🎟 Students ({scratch.length})</button>}
-							<button className="btn ghost sm" onClick={() => window.confirm('Finish the show and reveal the winners?') && setPhase('final')}>🏁 Finish show</button>
 						</div>
 						<div className={`board ${n > 8 ? 'many' : ''}`} key={current || 'all'} style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` }}>
 							{list.map((idx, k) => {
@@ -443,7 +485,7 @@ export default function ShowPlayer () {
 					<div className="topbar"><RoundPill /></div>
 					{toolbar}
 					{item.kind === 'music'
-						? <SongRound item={item} videoUrl={item.video ? asset(item.video) : null} teams={teams} onEnd={songDone} />
+						? <SongRound item={item} startAt={songAt} onProgress={(n, gifts) => setSongAt({ n, gifts })} videoUrl={item.video ? asset(item.video) : null} teams={teams} onEnd={songDone} />
 						: <LastOneStanding item={item} videoUrl={item.video ? asset(item.video) : null} teams={teams} onFinish={songPoints} />}
 				</div>
 			)}
@@ -521,7 +563,7 @@ export default function ShowPlayer () {
 			)}
 			{phase === 'results' && (
 				<div className="layer">
-					<Standings teams={teams} bonus={bonus} startOrder={[...raceOrder, ...teams.map((_, i) => i).filter((i) => !raceOrder.includes(i))]} title={item?.kind === 'standing' ? '🧍 Last one standing' : item?.kind === 'music' ? '🎁 Present points' : raceOrder.length > 1 ? '🏁 Race results' : '⭐ Bonus points!'}>
+					<Standings key={fixes} teams={teams} bonus={bonus} startOrder={[...raceOrder, ...teams.map((_, i) => i).filter((i) => !raceOrder.includes(i))]} title={item?.kind === 'standing' ? '🧍 Last one standing' : item?.kind === 'music' ? '🎁 Present points' : raceOrder.length > 1 ? '🏁 Race results' : '⭐ Bonus points!'}>
 						<button className="btn big green" onClick={applyBonus}>Continue ▶</button>
 					</Standings>
 					<div className="hint-keys">Space = next</div>
@@ -531,7 +573,7 @@ export default function ShowPlayer () {
 			{/* ---------- SCORES BETWEEN ROUNDS ---------- */}
 			{phase === 'standings' && (
 				<div className="layer">
-					<Standings teams={teams} title={`Scores after Round ${cur.round}`} subtitle={`${playable().filter((i) => !done[i]).length} round${playable().filter((i) => !done[i]).length === 1 ? '' : 's'} to go`}>
+					<Standings key={fixes} teams={teams} title={`Scores after Round ${cur.round}`} subtitle={`${playable().filter((i) => !done[i]).length} round${playable().filter((i) => !done[i]).length === 1 ? '' : 's'} to go`}>
 						<button className="btn big green" onClick={afterStandings}>{playable().some((i) => !done[i]) ? 'Next round ▶' : 'And the winner is… ▶'}</button>
 					</Standings>
 				</div>
@@ -539,6 +581,11 @@ export default function ShowPlayer () {
 
 			{/* ---------- FINAL ---------- */}
 			{phase === 'final' && <Final teams={teams} confetti={confetti} onBack={() => (onBoard && playable().some((i) => !done[i]) ? setPhase('board') : toSetup())} />}
+
+			{!['load', 'setup'].includes(phase) && quiz && (
+				<Controls teams={teams} onScore={changeScore} onClose={() => setFixes((n) => n + 1)} onFinish={finishNow} canFinish={phase !== 'final'}
+					warning={phase === 'results' ? 'The points on this screen will be added first.' : phase === 'gifts' ? 'These presents have not been added yet. Open them first to keep the points.' : 'Any points not yet added in this round will be lost.'} />
+			)}
 
 			{/* ---------- student picker (his scratch card tool) ---------- */}
 			{showScratch && (
