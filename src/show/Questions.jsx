@@ -44,7 +44,7 @@ export function Answers ({ answers, correctAnswer, revealed, oneCol = false, del
 export function QuestionView ({ q, imageUrl, revealed }) {
 	const long = (q.question || '').length > 60
 	return (
-		<div className="qwrap">
+		<div className={`qwrap ${imageUrl ? 'with-img' : ''}`}>
 			{imageUrl && (
 				<div className="qimg a-left" style={{ animationDelay: '.25s' }}>
 					<div className="frame">
@@ -60,7 +60,7 @@ export function QuestionView ({ q, imageUrl, revealed }) {
 			)}
 			<div className="qmain">
 				<div className={`panel qcard a-flip ${long ? 'long' : ''}`} style={{ animationDelay: '.1s' }}><Furi text={q.question} /></div>
-				<Answers answers={q.answers} correctAnswer={q.correctAnswer} revealed={revealed} oneCol={!!imageUrl} />
+				<Answers answers={q.answers} correctAnswer={q.correctAnswer} revealed={revealed} />
 			</div>
 		</div>
 	)

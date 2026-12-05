@@ -17,6 +17,27 @@
     setTimeout(clearBg, 500);
     setTimeout(clearBg, 1500);
 
+    // race drama: see src/show/fair.js for where the weights come from
+    var luck = {};
+    try { luck = JSON.parse(localStorage.getItem('cqRaceLuck') || '{}'); } catch (e) {}
+    window.cqFair = {
+        // weighted draw for the finishing order, winner first
+        order: function (list) {
+            var left = list.slice(), out = [];
+            var w = function (c) { return luck[c.name] || 1; };
+            while (left.length) {
+                var r = Math.random() * left.reduce(function (a, c) { return a + w(c); }, 0), i = 0;
+                while (i < left.length - 1 && (r -= w(left[i])) > 0) i++;
+                out.push(left.splice(i, 1)[0]);
+            }
+            return out;
+        },
+        // where a racer is just before the final sprint: the same spread for winner and loser
+        mid: function (lineX) { return lineX * (0.1 + Math.random() * 0.7); },
+        // how far behind the winner the racer in place i finishes: a tight pack
+        gap: function (i) { return i * 42 + Math.random() * 16 - 8; }
+    };
+
     if (!teams.length || !window.Helper) return;
     // a racer's "name" and "number" are both its team number (team 10 is 0), drawn as a team-colour dot
     var racers = function () { return teams.map(function (id) { return { name: id, number: Number(id) }; }); };

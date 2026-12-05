@@ -11,6 +11,7 @@ import Standings from './Standings'
 import GiftOpening from './GiftOpening'
 import Rules from './Rules'
 import Controls from './Controls'
+import { newLuck } from './fair'
 import { keepFile, keptFile, saveGame, savedGame } from './save'
 import { sfx, soundOn, setSoundOn } from './sfx'
 
@@ -215,6 +216,7 @@ export default function ShowPlayer () {
 		const ord = [...new Set((ids || []).map(teamIndex))].filter((i) => marks[i])
 		if (!ord.length) return
 		setRaceOrder(ord)
+		setTeams((ts) => newLuck(ts, ord))
 		const b = {}; ord.forEach((ti, pos) => { b[ti] = ord.length - pos })
 		setBonus(b)
 		setTimeout(() => setCountdown(3), 1800)

@@ -1,3 +1,4 @@
+import { raceWeights } from './fair'
 // The race games in public/race. Each is its own page, shown in a frame.
 const race = (dir, name, emoji, xmas) => ({ dir, name, emoji, xmas })
 export const RACES = [
@@ -26,9 +27,11 @@ const teamNumber = (i) => String((i + 1) % 10)
 export const teamIndex = (n) => (Number(n) + 9) % 10
 
 export function prepareRace (teams, racing) {
+	const weights = raceWeights(teams, racing)
 	try {
 		localStorage.setItem('sceneItTeamNames', JSON.stringify(racing.map(teamNumber)))
 		localStorage.setItem('sceneItSession', JSON.stringify({ teams: teams.map((t) => ({ name: t.name, color: t.color })) }))
 		localStorage.removeItem('raceFinishOrder')
+		localStorage.setItem('cqRaceLuck', JSON.stringify(Object.fromEntries(racing.map((i, k) => [teamNumber(i), weights[k]]))))
 	} catch (e) {}
 }

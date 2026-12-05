@@ -353,7 +353,7 @@ if(isHost){
         const j = Math.floor(Math.random() * (i + 1));
         let tmp = pendingDeaths[i]; pendingDeaths[i] = pendingDeaths[j]; pendingDeaths[j] = tmp;
     }
-    pendingDeaths.forEach(function(item){ item.kill(); });
+    pendingDeaths.forEach(function(item){ if(!rimSave(item)) item.kill(); });
         
 
     nn++;
@@ -387,6 +387,23 @@ if(isHost){
     
     }
 });
+
+// Race drama: a top about to fly out sometimes bounces off the rim instead. Teams the quiz
+// gives a higher weight (losing lately, or behind) are saved more often; nobody more than twice.
+function rimSave(item){
+    var luck = {};
+    try { luck = JSON.parse(localStorage.getItem('cqRaceLuck') || '{}'); } catch (e) {}
+    var ids = Object.keys(luck);
+    if(!game || !ids.length || !item.PlayerObj) return false;
+    if(item.savesIn !== game.startTime){ item.savesIn = game.startTime; item.saves = 0; }
+    var mean = ids.reduce(function(a, k){ return a + luck[k]; }, 0) / ids.length;
+    if(item.saves >= 2 || Math.random() > Math.min(0.8, 0.3 * (luck[item.ID] || 1) / mean)) return false;
+    item.saves++;
+    var dir = Matter.Vector.normalise(item.PlayerObj.position);
+    Matter.Body.setPosition(item.PlayerObj, Matter.Vector.mult(dir, 480));
+    Matter.Body.setVelocity(item.PlayerObj, Matter.Vector.mult(dir, -10));
+    return true;
+}
 
 function sendPosData(){
 

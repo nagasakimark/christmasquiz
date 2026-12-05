@@ -563,6 +563,7 @@ function Main(fromURL)
 		if (finishCharacters.length<10) step=step/2;
 
 
+		if(window.cqRacing){finishCharacters=cqFair.order(finishCharacters);}
 		for (var i=0;i<finishCharacters.length;i++)
 		{
 			character=finishCharacters[i].instance;
@@ -584,7 +585,7 @@ function Main(fromURL)
 			{
 
 				createjs.Tween.get(character,{override:true})
-					.to({x:Math.getRandomArbitrary(character.nominalBounds.width*character.scaleX,charPos.x-charPos.x/3)},timeLeftMls-timeLeftMls/timeDelimiter)
+					.to({x:window.cqRacing?cqFair.mid(charPos.x):Math.getRandomArbitrary(character.nominalBounds.width*character.scaleX,charPos.x-charPos.x/3)},timeLeftMls-timeLeftMls/timeDelimiter)
 					.to({x:charPos.x+character.nominalBounds.width*character.scaleX},timeLeftMls/timeDelimiter);
 
 			}
@@ -594,8 +595,8 @@ function Main(fromURL)
 				var minX=charPos.x-step*(i+1);
 
 				createjs.Tween.get(character,{override:true})
-					.to({x:Math.getRandomArbitrary(character.x,maxX-Math.getRandomArbitrary(character.x,maxX))},timeLeftMls-timeLeftMls/timeDelimiter)
-					.to({x:Math.getRandomArbitrary(minX,maxX)},timeLeftMls/timeDelimiter);
+					.to({x:window.cqRacing?cqFair.mid(charPos.x):Math.getRandomArbitrary(character.x,maxX-Math.getRandomArbitrary(character.x,maxX))},timeLeftMls-timeLeftMls/timeDelimiter)
+					.to({x:(window.cqRacing?charPos.x+character.nominalBounds.width*character.scaleX-cqFair.gap(i):Math.getRandomArbitrary(minX,maxX))},timeLeftMls/timeDelimiter);
 			}
 
 
