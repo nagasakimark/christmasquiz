@@ -292,7 +292,7 @@ export default function ShowPlayer () {
 	const hover = (text) => ({ onMouseEnter: () => setHint(text), onMouseLeave: () => setHint(null), onFocus: () => setHint(text), onBlur: () => setHint(null) })
 	const Scorebar = () => (
 		<div className="scorebar" style={{ '--chip': teams.length > 8 ? 1.3 : teams.length > 6 ? 1.5 : 1.75 }}>
-			{teams.map((t, i) => <div key={i} className={`chip ${bumped[i] ? 'bump' : ''}`} style={{ '--c': t.color, animationDelay: `${i * 0.05}s` }}>{t.name.replace(/^Team /, '')}<b>{t.score}</b></div>)}
+			{teams.map((t, i) => <div key={i} title={t.name} className={`chip ${bumped[i] ? 'bump' : ''}`} style={{ '--c': t.color, animationDelay: `${i * 0.05}s` }}><b>{t.score}</b></div>)}
 		</div>
 	)
 	const kind = item ? KINDS[item.kind] : null
@@ -309,11 +309,12 @@ export default function ShowPlayer () {
 			{(item.kind === 'trivia' || item.kind === 'tf') && item.title && <span className="pill">{item.title}</span>}
 		</>
 	)
-	const toolbar = (
-		<div className="toolbtn r">
-			{scratch.length > 0 && <button className="btn ghost sm" onClick={() => setShowScratch(true)}>🎟 Students ({scratch.length})</button>}
-			<button className="btn ghost sm" onClick={() => { const v = !sound; setSound(v); setSoundOn(v) }}>{sound ? '🔊' : '🔇'}</button>
-		</div>
+	const toolbar = null // the Students and sound buttons live in the top bar with Scores / Finish now
+	const topExtra = (
+		<>
+			{scratch.length > 0 && <button onClick={() => setShowScratch(true)}>🎟 Students ({scratch.length})</button>}
+			<button aria-label="Sound" onClick={() => { const v = !sound; setSound(v); setSoundOn(v) }}>{sound ? '🔊' : '🔇'}</button>
+		</>
 	)
 
 	const correctText = () => {
@@ -411,8 +412,8 @@ export default function ShowPlayer () {
 
 			{/* ---------- OPENING TITLES ---------- */}
 			{phase === 'opening' && (
-				<div className="layer"><div className="center">
-					<div className="logo a-zoom"><span className="l1 t-title">Welcome to</span><span className="l2 t-title" style={{ fontSize: 'calc(var(--u) * 8)' }}><Furi text={quiz.title} /></span></div>
+				<div className="layer"><div className={`center ${teams.length > 5 ? 'dense' : ''}`}>
+					<div className="logo a-zoom"><span className="l1 t-title">Welcome to</span><span className="l2 t-title" style={{ fontSize: `calc(var(--u) * ${teams.length > 5 ? 6 : 8})` }}><Furi text={quiz.title} /></span></div>
 					<div className="t-title a-up" style={{ fontSize: 'calc(var(--u) * 3)', animationDelay: '.8s' }}>Tonight&apos;s teams…</div>
 					<div className="teams" style={{ '--cols': Math.min(5, teams.length), '--tw': teams.length > 5 ? 'min(94vw, 165vh)' : undefined }}>
 						{teams.map((t, i) => <div key={i} className="tbtn a-zoom" style={{ '--c': t.color, animationDelay: `${1.1 + i * 0.25}s`, justifyContent: 'center' }} onAnimationStart={() => sfx.pop()}><span className="tn" style={{ fontSize: t.name.length > 24 ? '.68em' : t.name.length > 16 ? '.82em' : undefined }}>{t.name}</span></div>)}
@@ -434,9 +435,6 @@ export default function ShowPlayer () {
 						<div className="topbar"><span className="pill" style={{ fontSize: 'calc(var(--u) * 2)' }}>🎁 {current ? `Pick a ${KINDS[current].label} present!` : 'Pick a present!'}</span>
 							{mode === 'turns' && turnOrder.filter((k) => playable().some((i) => !done[i] && quiz.items[i].kind === k)).map((k) => <button key={k} className="pill" style={k === current ? { background: KINDS[k].color, color: '#fff' } : null} onClick={() => setPickKind(k)}>{KINDS[k].emoji} {KINDS[k].label}</button>)}
 							<span style={{ flex: 1 }} /></div>
-						<div className="toolbtn r" style={{ top: 'calc(var(--u) * 3.8)' }}>
-							{scratch.length > 0 && <button className="btn ghost sm" onClick={() => setShowScratch(true)}>🎟 Students ({scratch.length})</button>}
-						</div>
 						<div className={`board ${n > 8 ? 'many' : ''}`} key={current || 'all'} style={{ gridTemplateColumns: `repeat(${cols * 2}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` }}>
 							{list.map((idx, k) => {
 								const it = quiz.items[idx]; const K = KINDS[it.kind]
@@ -594,7 +592,7 @@ export default function ShowPlayer () {
 			{phase === 'final' && <Final teams={teams} confetti={confetti} onBack={() => (onBoard && playable().some((i) => !done[i]) ? setPhase('board') : toSetup())} />}
 
 			{!['load', 'setup'].includes(phase) && quiz && (
-				<Controls teams={teams} onScore={changeScore} onClose={() => setFixes((n) => n + 1)} onFinish={finishNow} canFinish={phase !== 'final'}
+				<Controls extra={topExtra} teams={teams} onScore={changeScore} onClose={() => setFixes((n) => n + 1)} onFinish={finishNow} canFinish={phase !== 'final'}
 					warning={phase === 'results' ? 'The points on this screen will be added first.' : phase === 'gifts' ? 'These presents have not been added yet. Open them first to keep the points.' : 'Any points not yet added in this round will be lost.'} />
 			)}
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 // Teacher buttons that are there for the whole show: fix the scores, or stop and go to the winners.
-export default function Controls ({ teams, onScore, onClose, onFinish, canFinish, warning }) {
+export default function Controls ({ teams, onScore, onClose, onFinish, canFinish, warning, extra }) {
 	const [open, setOpen] = useState(null) // null | scores | finish
 	const close = () => { setOpen(null); onClose() }
 	// while a box is open, the game's keys do nothing
@@ -19,6 +19,7 @@ export default function Controls ({ teams, onScore, onClose, onFinish, canFinish
 	return (
 		<>
 			<div className="teacher">
+				{extra}
 				<button onClick={() => setOpen('scores')}>✏️ Scores</button>
 				{canFinish && <button onClick={() => setOpen('finish')}>🏁 Finish now</button>}
 			</div>

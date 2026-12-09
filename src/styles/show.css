@@ -501,3 +501,20 @@ ruby.furi { ruby-position: over; ruby-align: center; }
 ruby.furi rt { font-size: .55em; font-weight: 700; letter-spacing: .02em; line-height: 1.1; color: currentColor; opacity: .82; font-family: 'Fredoka', 'Hiragino Maru Gothic ProN', 'Noto Sans JP', sans-serif; text-shadow: none; }
 .qcard:has(ruby.furi) { line-height: 1.75; padding-top: calc(var(--u) * 2.8); }
 .ans .txt:has(ruby.furi) { line-height: 1.8; }
+
+/* ---------- tidy-up: many teams, short screens ---------- */
+.scorebar { gap: calc(var(--u) * .7); padding-top: calc(var(--u) * .5); padding-bottom: calc(var(--u) * 1.1); flex-wrap: nowrap; }
+.scorebar .chip { padding: .22em; gap: 0; font-size: calc(var(--u) * 2); min-width: 3.2em; justify-content: center; }
+.scorebar .chip b { flex: 1; min-width: 0; font-size: 1em; padding: .05em .3em; }
+.qactions { padding: calc(var(--u) * .8) 0 calc(var(--u) * .2); }
+.qactions .btn.big { font-size: calc(var(--u) * 2.3); padding: .4em 1.5em; }
+.center.dense { padding-top: calc(var(--u) * 3.2); gap: calc(var(--u) * 1.1); }
+.center.dense .logo .l1 { font-size: calc(var(--u) * 2.4); }
+.center.dense > .t-title { font-size: calc(var(--u) * 2.2) !important; }
+.center.dense .teams { gap: calc(var(--u) * .9); }
+.center.dense .teams .tbtn { font-size: calc(var(--u) * 2); min-height: 2.2em; padding-block: .3em; }
+.center.dense .btn.big { font-size: calc(var(--u) * 2.4); padding-block: .35em; }
+/* picture clues: never taller than the box they sit in, so the presents stay lined up with the picture */
+.qimg { container-type: size; }
+.qimg img { max-width: 100cqw; max-height: 100cqh; }
+.qwrap.with-img .qimg img { max-height: 100cqh; }
