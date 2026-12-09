@@ -298,7 +298,7 @@ export default function ShowPlayer () {
 	const kind = item ? KINDS[item.kind] : null
 	// quiet Christmas music for the transitions and while students think; never over songs, clips or races
 	const songItem = item && ['music', 'standing'].includes(item.kind)
-	const musicPhase = ['setup', 'opening', 'board', 'intro', 'rules', 'poster', 'mark', 'standings', 'final'].includes(phase) || (['question', 'results', 'gifts'].includes(phase) && !songItem)
+	const musicPhase = ['setup', 'opening', 'board', 'intro', 'rules', 'poster', 'mark', 'standings', 'final'].includes(phase) || (['question', 'results', 'gifts'].includes(phase) && !songItem) || (phase === 'racing' && race?.dir === 'beyblade')
 	useEffect(() => { bgm(musicPhase, sound, bp('/bgm')) }, [musicPhase, sound])
 	useEffect(() => () => bgm(false, false, bp('/bgm')), [])
 	const RoundPill = () => item && (

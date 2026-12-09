@@ -429,12 +429,14 @@ body.in-show .th-particle, body.in-show .th-corner { display: none !important; }
 .fixrow button:disabled { opacity: .35; cursor: default; }
 
 /* picture questions: answers go two by two so the question isn't pushed off a short screen */
-.qwrap.with-img .qimg { flex-basis: 36%; min-height: 0; }
+.qwrap.with-img .qimg { flex: 0 0 57%; min-height: 0; }
+.qwrap.with-img .qimg img { max-height: 76vh; }
+.qwrap.with-img .answers { grid-template-columns: 1fr; }
 .qwrap.with-img .qmain { min-height: 0; gap: calc(var(--u) * 1.8); }
 .qwrap.with-img .qcard { flex-shrink: 0; padding: calc(var(--u) * 1.4) calc(var(--u) * 2); font-size: calc(var(--u) * 3.2); }
 .qwrap.with-img .qcard.long { font-size: calc(var(--u) * 2.5); }
-.qwrap.with-img .answers { gap: calc(var(--u) * 1.4) calc(var(--u) * 1.6); }
-.qwrap.with-img .ans .bar { font-size: calc(var(--u) * 2.5); min-height: calc(var(--u) * 6.4); gap: calc(var(--u) * 1); padding-right: calc(var(--u) * 2); }
+.qwrap.with-img .answers { gap: calc(var(--u) * 1) calc(var(--u) * 1.6); }
+.qwrap.with-img .ans .bar { font-size: calc(var(--u) * 2.4); min-height: calc(var(--u) * 5.2); gap: calc(var(--u) * 1); padding-right: calc(var(--u) * 2); }
 .qwrap.with-img .ans.long .bar { font-size: calc(var(--u) * 2); }
 
 /* ---------- long team names, many teams, and short screens ---------- */
