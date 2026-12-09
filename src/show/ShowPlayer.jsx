@@ -437,12 +437,15 @@ export default function ShowPlayer () {
 						<div className="toolbtn r" style={{ top: 'calc(var(--u) * 3.8)' }}>
 							{scratch.length > 0 && <button className="btn ghost sm" onClick={() => setShowScratch(true)}>🎟 Students ({scratch.length})</button>}
 						</div>
-						<div className={`board ${n > 8 ? 'many' : ''}`} key={current || 'all'} style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` }}>
+						<div className={`board ${n > 8 ? 'many' : ''}`} key={current || 'all'} style={{ gridTemplateColumns: `repeat(${cols * 2}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` }}>
 							{list.map((idx, k) => {
 								const it = quiz.items[idx]; const K = KINDS[it.kind]
 								const open = !!done[idx]
+								const lastRow = n - (rows - 1) * cols // presents on the last row: centre them when it isn't full
+								const firstOfLast = (rows - 1) * cols
+								const place = { gridColumn: k >= firstOfLast && lastRow < cols ? `${(cols - lastRow) + (k - firstOfLast) * 2 + 1} / span 2` : 'span 2' }
 								return (
-									<button key={idx} className={`gift ${open ? 'open' : ''} ${shakeGift === idx ? 'shake' : ''}`} style={{ '--gc': `linear-gradient(160deg, ${colours[k % colours.length]}, color-mix(in srgb, ${colours[k % colours.length]} 60%, #000))`, background: `linear-gradient(160deg, ${colours[k % colours.length]}, color-mix(in srgb, ${colours[k % colours.length]} 55%, #000))`, animationDelay: `${k * 0.08}s` }} onClick={() => openGift(idx)}>
+									<button key={idx} className={`gift ${open ? 'open' : ''} ${shakeGift === idx ? 'shake' : ''}`} style={{ ...place, '--gc': `linear-gradient(160deg, ${colours[k % colours.length]}, color-mix(in srgb, ${colours[k % colours.length]} 60%, #000))`, background: `linear-gradient(160deg, ${colours[k % colours.length]}, color-mix(in srgb, ${colours[k % colours.length]} 55%, #000))`, animationDelay: `${k * 0.08}s` }} onClick={() => openGift(idx)}>
 										<span className="rib-v" /><span className="rib-h" />
 										<div className="tag">{mode === 'mystery' && !open
 											? <><img src={bp('/img/question.webp')} alt="" /><b>{k + 1}</b></>
