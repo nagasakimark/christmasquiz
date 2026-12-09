@@ -1,6 +1,7 @@
 import JSZip from 'jszip'
 import { compressVideo } from '@/helpers/compressVideo'
 import { autoWords, firstTimes } from '@/show/lyrics'
+import { shapesOf } from '@/show/Present'
 
 export const MAX_MOVIES = 40 // rounds of any kind
 
@@ -13,7 +14,7 @@ export const SONG_SOURCES = [
 let counter = Date.now()
 export const uid = () => ++counter
 
-export const newQuestion = () => ({ id: uid(), question: '', answers: ['', '', '', ''], correct: -1, image: null, coverShape: null })
+export const newQuestion = () => ({ id: uid(), question: '', answers: ['', '', '', ''], correct: -1, image: null, coverShapes: [] })
 export const newTfQuestion = () => ({ ...newQuestion(), answers: ['True', 'False'] })
 export const newTf = () => ({ id: uid(), kind: 'tf', title: '', questions: [newTfQuestion()] })
 export const newMovie = (over = {}) => ({ id: uid(), kind: 'movie', title: '', poster: null, video: null, coveredImage: null, coveredImageBlurred: true, questions: [], ...over })
@@ -98,7 +99,7 @@ export async function loadQuizForEditing (file) {
 		for (const q of list || []) {
 			const answers = [...(q.answers || []), '', '', '', ''].slice(0, Math.max(4, (q.answers || []).length))
 			const want = (q.correctAnswer || '').trim()
-			questions.push({ id: q.id || uid(), question: q.question || '', answers, correct: want ? answers.findIndex((a) => a && a.trim() === want) : -1, image: await extractAsFile(q.image), coverShape: q.coverShape || null })
+			questions.push({ id: q.id || uid(), question: q.question || '', answers, correct: want ? answers.findIndex((a) => a && a.trim() === want) : -1, image: await extractAsFile(q.image), coverShapes: shapesOf(q) })
 		}
 		return questions
 	}
@@ -231,7 +232,7 @@ export async function buildQuizZip ({ title, theme, movies, compress, onProgress
 		const plainQuestions = () => m.questions.map((q, j) => {
 			const qe = { id: q.id, question: q.question, answers: q.answers, correctAnswer: correctText(q) }
 			if (q.image) qe.image = put(q.image, `q_${j}`)
-			if (q.coverShape) qe.coverShape = q.coverShape
+			if (q.coverShapes && q.coverShapes.length) qe.coverShapes = q.coverShapes
 			return qe
 		})
 		if (m.kind === 'trivia' || m.kind === 'tf') { quiz.items.push({ kind: m.kind, id: m.id, title: m.title, questions: plainQuestions() }); continue }

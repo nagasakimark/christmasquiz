@@ -461,6 +461,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function autoWipe() {
         if (wipeInProgress) return;
         wipeInProgress = true;
+        if (window.sfxScratch) window.sfxScratch.reveal();
         const myToken = ++wipeToken;
         const cx = canvas.width / 2;
         const cy = canvas.height / 2;
@@ -584,6 +585,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     function scratch(x, y) {
+          if (window.sfxScratch) window.sfxScratch.move(lastX || lastY ? Math.hypot(x - lastX, y - lastY) : 6);
           // Clip erase operations to inside the safe margin so the border is immune
           ctx.save();
           ctx.beginPath();
@@ -881,6 +883,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Bottom new button behavior with animate out/in
     newBottomBtn.addEventListener('click', () => {
+        if (window.sfxScratch) window.sfxScratch.whoosh();
         // prevent re-click while animating, and stop any current wipe
         hideNewButton();
         cancelWipe();

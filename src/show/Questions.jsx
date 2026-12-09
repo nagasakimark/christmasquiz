@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { PresentsOverlay, shapesOf } from './Present'
 import { sfx } from './sfx'
 
 const LETTER_COLORS = ['#e0283f', '#1f9d63', '#2b6fd6', '#f2a516']
@@ -42,6 +43,7 @@ export function Answers ({ answers, correctAnswer, revealed, oneCol = false, del
 
 // Movie and trivia questions
 export function QuestionView ({ q, imageUrl, revealed }) {
+	const [aspect, setAspect] = useState(16 / 9)
 	const long = (q.question || '').length > 60
 	return (
 		<div className={`qwrap ${imageUrl ? 'with-img' : ''}`}>
@@ -49,12 +51,8 @@ export function QuestionView ({ q, imageUrl, revealed }) {
 				<div className="qimg a-left" style={{ animationDelay: '.25s' }}>
 					<div className="frame">
 						{/* eslint-disable-next-line @next/next/no-img-element */}
-						<img src={imageUrl} alt="" />
-						{q.coverShape && (
-							<div style={{ position: 'absolute', left: `${q.coverShape.x}%`, top: `${q.coverShape.y}%`, width: `${q.coverShape.width}%`, height: `${q.coverShape.height}%`, background: 'linear-gradient(135deg,#e0283f,#9c1029)', boxShadow: '0 0 0 .4vh #ffcf4a, 0 0 2vh rgba(0,0,0,.5)', display: 'grid', placeItems: 'center', transition: 'opacity .8s, transform .8s', opacity: revealed ? 0 : 1, transform: revealed ? 'scale(1.3)' : 'none' }}>
-								<span className="t-title" style={{ fontSize: '6vmin', color: '#ffcf4a' }}>?</span>
-							</div>
-						)}
+						<img src={imageUrl} alt="" onLoad={(e) => e.target.naturalHeight && setAspect(e.target.naturalWidth / e.target.naturalHeight)} />
+						<PresentsOverlay shapes={shapesOf(q)} aspect={aspect} revealed={revealed} />
 					</div>
 				</div>
 			)}

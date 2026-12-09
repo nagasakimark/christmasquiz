@@ -176,7 +176,7 @@
 .mark .answer-was { padding: calc(var(--u) * 1.4) calc(var(--u) * 3); text-align: center; }
 .mark .answer-was small { display: block; font-weight: 700; letter-spacing: .2em; font-size: calc(var(--u) * 1.5); opacity: .8; }
 .mark .answer-was b { display: block; font-size: calc(var(--u) * 4.2); color: var(--gold); text-shadow: 0 .06em .1em rgba(0,0,0,.5); }
-.teams { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: calc(var(--u) * 1.6); width: min(100%, 120vh); }
+.teams { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: calc(var(--u) * 1.4); width: var(--tw, min(100%, 120vh)); }
 .tbtn { position: relative; display: flex; white-space: nowrap; align-items: center; gap: .6em; padding: .55em .9em; border-radius: .7em; font-weight: 700; font-size: calc(var(--u) * 2.6); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 92%, #fff), var(--c)); box-shadow: 0 .25em 0 color-mix(in srgb, var(--c) 55%, #000), 0 .5em 1em rgba(0,0,0,.45); text-shadow: 0 .06em .12em rgba(0,0,0,.5); transition: transform .15s; }
 .tbtn .ok { margin-left: auto; width: 1.4em; height: 1.4em; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.25); font-size: .9em; }
 .tbtn.on { transform: translateY(-.3em) scale(1.04); box-shadow: 0 0 0 .14em #fff, 0 0 1.4em .2em rgba(255,255,255,.6), 0 .5em 1em rgba(0,0,0,.45); }
@@ -201,7 +201,8 @@
 .final-title { font-size: calc(var(--u) * 5.6); text-align: center; line-height: 1; color: var(--gold); text-shadow: 0 .06em 0 #8a4b00, 0 .15em .3em rgba(0,0,0,.6); }
 .winner { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1); }
 .winner img.trophy { height: calc(var(--u) * 15); animation: aZoom .8s cubic-bezier(.2,1.5,.4,1) both, floaty 2.5s ease-in-out 1s infinite alternate; filter: drop-shadow(0 0 4vh rgba(255,207,74,.8)); }
-.winner .wname { font-size: calc(var(--u) * 5.2); padding: .1em .8em; border-radius: .3em; background: var(--c); text-shadow: 0 .06em .1em rgba(0,0,0,.5); box-shadow: 0 0 0 .08em #fff, 0 0 2em rgba(255,255,255,.5); animation: aZoom .7s cubic-bezier(.2,1.6,.4,1) .2s both; }
+.wnames { display: flex; gap: calc(var(--u) * 1); flex-wrap: wrap; justify-content: center; max-width: 94vw; }
+.winner .wname { font-size: calc(var(--u) * 5.2 * var(--k, 1)); max-width: 92vw; padding: .1em .8em; line-height: 1.15; text-align: center; border-radius: .3em; background: var(--c); text-shadow: 0 .06em .1em rgba(0,0,0,.5); box-shadow: 0 0 0 .08em #fff, 0 0 2em rgba(255,255,255,.5); animation: aZoom .7s cubic-bezier(.2,1.6,.4,1) .2s both; }
 
 /* ---------- setup / load screens ---------- */
 .center { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 2); padding: calc(var(--u) * 4) calc(var(--u) * 4) calc(var(--u) * 2); }
@@ -435,3 +436,44 @@ body.in-show .th-particle, body.in-show .th-corner { display: none !important; }
 .qwrap.with-img .answers { gap: calc(var(--u) * 1.4) calc(var(--u) * 1.6); }
 .qwrap.with-img .ans .bar { font-size: calc(var(--u) * 2.5); min-height: calc(var(--u) * 6.4); gap: calc(var(--u) * 1); padding-right: calc(var(--u) * 2); }
 .qwrap.with-img .ans.long .bar { font-size: calc(var(--u) * 2); }
+
+/* ---------- long team names, many teams, and short screens ---------- */
+.tbtn { white-space: normal; min-width: 0; }
+.tbtn .tn { flex: 1; min-width: 0; line-height: 1.1; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tbtn .tn:only-child { text-align: center; }
+.teams .tbtn { font-size: calc(var(--u) * 2.4); }
+.wname .tn { overflow-wrap: anywhere; }
+.row .nm { text-overflow: ellipsis; }
+/* the setup team list never collapses: the card scrolls instead */
+.setup-grid .card { overflow-y: auto; overscroll-behavior: contain; }
+.setup-grid .card > * { flex-shrink: 0; }
+.setup-grid .card > .team-edit { flex: 0 0 auto; overflow: visible; }
+.setup-grid .card > .order { flex: 1 0 auto; min-height: 14vh; overflow: visible; }
+.setup-grid .card > .seg:last-child, .setup-grid .card > .seg[style] { margin-top: auto; }
+.setup-grid .card .btn.sm { white-space: normal; text-align: center; line-height: 1.2; max-width: 100%; }
+/* screens taller than the window can be scrolled to their bottom buttons */
+.center { overflow-y: auto; overflow-x: hidden; justify-content: flex-start; }
+.center > :first-child { margin-top: auto; }
+.center > :last-child { margin-bottom: auto; }
+.stand { overflow-y: auto; justify-content: flex-start; }
+.stand > :first-child { margin-top: auto; }
+.stand > :last-child { margin-bottom: auto; }
+@media (max-height: 640px) {
+  .center:has(.carry) .logo { zoom: .6; }
+  .center:has(.carry) .drop img { display: none; }
+  .center:has(.carry) { gap: calc(var(--u) * 1); }
+  .center .carry { max-width: 90vw; white-space: normal; line-height: 1.15; padding-block: .35em; }
+}
+
+/* the leaderboard glides to its new order */
+.rows .row { transition: top 1.5s cubic-bezier(.5, .05, .25, 1) var(--lag, 0s), transform .9s, opacity .5s, box-shadow .6s; }
+.rows .row.climb { z-index: 3; box-shadow: 0 0 0 .14em #fff, 0 0 1.6em .2em rgba(255,255,255,.55), 0 1vh 2vh rgba(0,0,0,.4); }
+.rows .row.slip { z-index: 1; filter: brightness(.92); }
+
+/* team buttons: the name gets the whole button, key hint and tick sit in the corners */
+.teams .tbtn { justify-content: center; text-align: center; min-height: 2.7em; padding: .5em .5em; }
+.teams .tbtn kbd { position: absolute; left: .35em; top: .25em; font-size: .5em; }
+.teams .tbtn .ok { position: absolute; right: .3em; top: .25em; margin: 0; width: 1.15em; height: 1.15em; font-size: .75em; }
+.teams .tbtn .tn { flex: 0 1 auto; width: 100%; text-align: center; -webkit-line-clamp: 3; }
+.teams .tbtn kbd + .tn { padding-top: .35em; }
+@media (max-height: 640px) { .scorebar { padding-block: calc(var(--u) * .4) calc(var(--u) * .7); gap: calc(var(--u) * .5) calc(var(--u) * .6); } .scorebar .chip { font-size: calc(var(--u) * var(--chip, 1.75)); } .mark-wrap .btn.big, .center .btn.big { padding-block: .35em; } }

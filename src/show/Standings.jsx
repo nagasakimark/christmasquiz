@@ -41,8 +41,10 @@ export default function Standings ({ teams, bonus = {}, startOrder, title, subti
 			<div className="rows" style={{ height: `${rowH * n}vh` }}>
 				{teams.map((t, i) => {
 					const pos = order.indexOf(i)
+					const move = first.indexOf(i) - finalOrder.indexOf(i) // > 0 = climbs the table
+					// the rows slide by their `top` (the entry animation owns `transform`, so a transform change would just snap)
 					return (
-						<div key={i} className="row a-left" style={{ '--c': t.color, height: `${rowH - 0.8}vh`, fontSize: `${font}vh`, transform: `translateY(${pos * rowH}vh)`, animationDelay: `${first.indexOf(i) * 0.12}s` }}>
+						<div key={i} className={`row a-left ${phase >= 3 && move > 0 ? 'climb' : ''} ${phase >= 3 && move < 0 ? 'slip' : ''}`} style={{ '--c': t.color, height: `${rowH - 0.8}vh`, fontSize: `${font}vh`, top: `${pos * rowH}vh`, '--lag': `${Math.max(0, finalOrder.indexOf(i)) * 0.07}s`, animationDelay: `${first.indexOf(i) * 0.12}s` }}>
 							<span className="pos">{phase >= 3 && pos < 3 && finalScore(i) > 0 ? MEDALS[pos] : pos + 1}</span>
 							<span className="nm">{t.name}</span>
 							{phase >= 1 && bonus[i] > 0 && <span className="plus">+{bonus[i]}</span>}

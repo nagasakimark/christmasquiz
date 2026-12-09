@@ -1,12 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { PresentArt, newShape, newSeed, rectPoly } from '@/show/Present'
 
 // ---------- CoverShapeEditor ----------
-// Lets the author drag/resize a colored rectangle over the question image.
-// Positions are stored as percentages so they stay correct at any display size.
-export default function CoverShapeEditor ({ imageFile, coverShape, onChange }) {
-	const containerRef = useRef(null)
+// Place any number of presents over the question picture. Each one is a polygon:
+// drag it to move, drag a corner dot to reshape, drag a "+" on an edge to add a corner,
+// double-click a corner to remove it. "Draw a shape" lets you click out your own outline.
+const clamp = (v) => Math.max(0, Math.min(100, v))
+
+export default function CoverShapeEditor ({ imageFile, shapes, onChange }) {
+	const boxRef = useRef(null)
 	const [imgUrl, setImgUrl] = useState(null)
-	const draggingRef = useRef(null) // { type, startMousePct, startShape }
+	const [aspect, setAspect] = useState(16 / 9)
+	const [sel, setSel] = useState(null)
+	const [draft, setDraft] = useState(null) // points while drawing a custom outline
+	const drag = useRef(null)
+	const latest = useRef(shapes)
+	latest.current = shapes
 
 	useEffect(() => {
 		if (!imageFile) return
@@ -15,102 +24,111 @@ export default function CoverShapeEditor ({ imageFile, coverShape, onChange }) {
 		return () => URL.revokeObjectURL(url)
 	}, [imageFile])
 
-	const getPct = useCallback((e) => {
-		const rect = containerRef.current.getBoundingClientRect()
-		return {
-			x: Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100)),
-			y: Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100))
+	const pct = (e) => {
+		const r = boxRef.current.getBoundingClientRect()
+		return [clamp(((e.clientX - r.left) / r.width) * 100), clamp(((e.clientY - r.top) / r.height) * 100)]
+	}
+	const setPoints = (id, fn) => onChange(latest.current.map((s) => (s.id === id ? { ...s, points: fn(s.points) } : s)))
+
+	const down = (e, kind, id, idx) => {
+		e.preventDefault(); e.stopPropagation()
+		boxRef.current.setPointerCapture?.(e.pointerId)
+		setSel(id)
+		const sh = latest.current.find((s) => s.id === id)
+		if (kind === 'edge') { // insert a corner here and start dragging it
+			const a = sh.points[idx]; const b = sh.points[(idx + 1) % sh.points.length]
+			const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+			setPoints(id, (pts) => [...pts.slice(0, idx + 1), mid, ...pts.slice(idx + 1)])
+			drag.current = { kind: 'vertex', id, idx: idx + 1 }
+		} else drag.current = { kind, id, idx, last: pct(e) }
+	}
+	const move = (e) => {
+		const d = drag.current
+		if (!d) return
+		const cur = pct(e)
+		if (d.kind === 'vertex') setPoints(d.id, (pts) => pts.map((p, i) => (i === d.idx ? cur : p)))
+		else {
+			let dx = cur[0] - d.last[0]; let dy = cur[1] - d.last[1]
+			const sh = latest.current.find((s) => s.id === d.id)
+			const xs = sh.points.map((p) => p[0]); const ys = sh.points.map((p) => p[1])
+			dx = Math.max(-Math.min(...xs), Math.min(100 - Math.max(...xs), dx))
+			dy = Math.max(-Math.min(...ys), Math.min(100 - Math.max(...ys), dy))
+			if (dx || dy) { setPoints(d.id, (pts) => pts.map((p) => [p[0] + dx, p[1] + dy])); d.last = [d.last[0] + dx, d.last[1] + dy] }
 		}
-	}, [])
+	}
+	const up = () => { drag.current = null }
 
-	const onMouseDown = useCallback((e, type) => {
-		e.preventDefault()
-		e.stopPropagation()
-		draggingRef.current = { type, start: getPct(e), shape: { ...coverShape } }
-	}, [coverShape, getPct])
-
-	const onMouseMove = useCallback((e) => {
-		if (!draggingRef.current) return
-		const { type, start, shape } = draggingRef.current
-		const cur = getPct(e)
-		const dx = cur.x - start.x
-		const dy = cur.y - start.y
-		const s = { ...shape }
-		if (type === 'move') {
-			s.x = Math.max(0, Math.min(100 - s.width, s.x + dx))
-			s.y = Math.max(0, Math.min(100 - s.height, s.y + dy))
-		} else {
-			if (type.includes('r')) { s.width = Math.max(5, Math.min(100 - s.x, s.width + dx)) }
-			if (type.includes('b')) { s.height = Math.max(5, Math.min(100 - s.y, s.height + dy)) }
-			if (type.includes('l')) {
-				const nx = Math.max(0, Math.min(s.x + s.width - 5, s.x + dx))
-				s.width = s.width - (nx - s.x)
-				s.x = nx
-			}
-			if (type.includes('t')) {
-				const ny = Math.max(0, Math.min(s.y + s.height - 5, s.y + dy))
-				s.height = s.height - (ny - s.y)
-				s.y = ny
-			}
-		}
-		// Update the start reference so deltas are incremental
-		draggingRef.current = { type, start: cur, shape: s }
-		onChange(s)
-	}, [getPct, onChange])
-
-	const onMouseUp = useCallback(() => { draggingRef.current = null }, [])
+	const click = (e) => {
+		if (!draft) { setSel(null); return }
+		const p = pct(e)
+		if (draft.length >= 3 && Math.hypot((p[0] - draft[0][0]) * aspect, p[1] - draft[0][1]) < 3.5) return finish()
+		setDraft([...draft, p])
+	}
+	const finish = () => {
+		if (draft && draft.length >= 3) { const s = newShape(draft); onChange([...shapes, s]); setSel(s.id) }
+		setDraft(null)
+	}
+	const addBox = () => {
+		const n = shapes.length
+		const s = newShape(rectPoly(Math.min(60, 12 + n * 9), Math.min(55, 15 + n * 8), 36, 32))
+		onChange([...shapes, s]); setSel(s.id)
+	}
+	const remove = () => { onChange(shapes.filter((s) => s.id !== sel)); setSel(null) }
+	const reroll = () => onChange(shapes.map((s) => (s.id === sel ? { ...s, seed: newSeed() } : s)))
+	const delVertex = (id, idx) => setPoints(id, (pts) => (pts.length > 3 ? pts.filter((_, i) => i !== idx) : pts))
 
 	if (!imageFile) return null
-
-	const handles = [
-		{ id: 't', style: { top: -6, left: '50%', transform: 'translateX(-50%)', cursor: 'n-resize' } },
-		{ id: 'b', style: { bottom: -6, left: '50%', transform: 'translateX(-50%)', cursor: 's-resize' } },
-		{ id: 'l', style: { left: -6, top: '50%', transform: 'translateY(-50%)', cursor: 'w-resize' } },
-		{ id: 'r', style: { right: -6, top: '50%', transform: 'translateY(-50%)', cursor: 'e-resize' } },
-		{ id: 'tl', style: { top: -6, left: -6, cursor: 'nwse-resize' } },
-		{ id: 'tr', style: { top: -6, right: -6, cursor: 'nesw-resize' } },
-		{ id: 'bl', style: { bottom: -6, left: -6, cursor: 'nesw-resize' } },
-		{ id: 'br', style: { bottom: -6, right: -6, cursor: 'nwse-resize' } }
-	]
-
+	const btn = 'text-sm font-bold hover:underline'
+	const sx = (p) => p[0] * aspect
+	const selShape = shapes.find((s) => s.id === sel)
 	return (
-		<div
-			ref={containerRef}
-			className="relative w-full select-none mt-2 rounded overflow-hidden border border-gray-600 bg-black"
-			onMouseMove={onMouseMove}
-			onMouseUp={onMouseUp}
-			onMouseLeave={onMouseUp}
-		>
-			{imgUrl && <img src={imgUrl} className="w-full block pointer-events-none" alt="Preview" draggable={false} />}
-			{!imgUrl && <div className="h-20 flex items-center justify-center text-gray-500 text-xs">Loading preview…</div>}
-			{coverShape && (
-				<div
-					className="absolute cursor-grab flex items-center justify-center"
-					style={{
-						left: `${coverShape.x}%`,
-						top: `${coverShape.y}%`,
-						width: `${coverShape.width}%`,
-						height: `${coverShape.height}%`,
-						background: 'linear-gradient(135deg, rgb(var(--th-surface)) 0%, #2d3a5e 100%)',
-						border: '2px solid rgb(var(--th-primary))',
-						boxShadow: '0 0 12px #685af588'
-					}}
-					onMouseDown={(e) => onMouseDown(e, 'move')}
-				>
-					<div className="flex flex-col items-center pointer-events-none select-none gap-0.5">
-						<span className="text-th-soft2 font-black" style={{ fontSize: 'clamp(10px,4cqw,2rem)' }}>?</span>
-						<span className="text-yellow-300 text-[10px] font-bold opacity-70">drag to move</span>
-					</div>
-					{handles.map(h => (
-						<div
-							key={h.id}
-							className="absolute w-3 h-3 bg-yellow-400 border-2 border-white rounded-full"
-							style={{ position: 'absolute', ...h.style }}
-							onMouseDown={(e) => onMouseDown(e, h.id)}
-						/>
+		<div>
+			<div className="flex flex-wrap items-center gap-4 mb-2">
+				<button type="button" onClick={addBox} className={btn + ' text-th-accent'}>🎁 + Add a present</button>
+				{draft
+					? <>
+						<button type="button" onClick={finish} disabled={draft.length < 3} className={btn + ' text-th-accent disabled:opacity-40'}>✔ Finish shape</button>
+						<button type="button" onClick={() => setDraft(null)} className={btn + ' text-th-badl'}>Cancel</button>
+					</>
+					: <button type="button" onClick={() => { setDraft([]); setSel(null) }} className={btn + ' text-th-accent'}>✏️ Draw a shape</button>}
+				{selShape && !draft && <>
+					<button type="button" onClick={reroll} className={btn + ' text-th-soft'}>🎲 New wrapping</button>
+					<button type="button" onClick={remove} className={btn + ' text-th-badl'}>Remove this present</button>
+				</>}
+			</div>
+			<p className="text-xs opacity-70 mb-1">
+				{draft ? 'Click on the picture to place each corner. Click the first dot (or press Finish) to close the shape.' : 'Drag a present to move it. Drag a corner dot to reshape; drag a small + on an edge to add a corner; double-click a corner to remove it.'}
+			</p>
+			<div ref={boxRef} className="relative w-full select-none rounded overflow-hidden border border-gray-600 bg-black touch-none" onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={click} style={{ cursor: draft ? 'crosshair' : 'default' }}>
+				{imgUrl && <img src={imgUrl} className="w-full block pointer-events-none" alt="Preview" draggable={false} onLoad={(e) => e.target.naturalHeight && setAspect(e.target.naturalWidth / e.target.naturalHeight)} />}
+				{!imgUrl && <div className="h-20 flex items-center justify-center text-gray-500 text-xs">Loading preview…</div>}
+				<svg viewBox={`0 0 ${100 * aspect} 100`} preserveAspectRatio="none" className="absolute inset-0 w-full h-full" style={{ overflow: 'hidden' }}>
+					{shapes.map((s) => <PresentArt key={s.id} shape={s} aspect={aspect} idPrefix="ed" />)}
+					{!draft && shapes.map((s) => (
+						<polygon key={s.id} points={s.points.map((p) => `${sx(p)},${p[1]}`).join(' ')} fill="transparent" stroke={s.id === sel ? '#ffe36b' : 'none'} strokeWidth="0.7" strokeDasharray="2 1.2" style={{ cursor: 'grab' }} onPointerDown={(e) => down(e, 'move', s.id)} onClick={(e) => e.stopPropagation()} />
 					))}
-				</div>
-			)}
+					{!draft && selShape && selShape.points.map((p, i) => {
+						const b = selShape.points[(i + 1) % selShape.points.length]
+						return (
+							<g key={i}>
+								<g onPointerDown={(e) => down(e, 'edge', selShape.id, i)} style={{ cursor: 'copy' }}>
+									<circle cx={sx([(p[0] + b[0]) / 2])} cy={(p[1] + b[1]) / 2} r="2" fill="#fff" stroke="#333" strokeWidth=".4" opacity=".85" />
+									<path d={`M${sx([(p[0] + b[0]) / 2]) - 1},${(p[1] + b[1]) / 2} h2 M${sx([(p[0] + b[0]) / 2])},${(p[1] + b[1]) / 2 - 1} v2`} stroke="#333" strokeWidth=".45" />
+								</g>
+							</g>
+						)
+					})}
+					{!draft && selShape && selShape.points.map((p, i) => (
+						<circle key={`v${i}`} cx={sx(p)} cy={p[1]} r="2.3" fill="#ffd34e" stroke="#fff" strokeWidth=".6" style={{ cursor: 'move' }} onPointerDown={(e) => down(e, 'vertex', selShape.id, i)} onDoubleClick={() => delVertex(selShape.id, i)} onClick={(e) => e.stopPropagation()} />
+					))}
+					{draft && draft.length > 0 && (
+						<g pointerEvents="none">
+							<polyline points={draft.map((p) => `${sx(p)},${p[1]}`).join(' ')} fill="rgba(255,211,78,.25)" stroke="#ffd34e" strokeWidth=".7" />
+							{draft.map((p, i) => <circle key={i} cx={sx(p)} cy={p[1]} r={i === 0 ? 2.6 : 1.6} fill={i === 0 ? '#fff' : '#ffd34e'} stroke="#333" strokeWidth=".4" />)}
+						</g>
+					)}
+				</svg>
+			</div>
 		</div>
 	)
 }

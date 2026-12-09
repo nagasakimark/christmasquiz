@@ -1,3 +1,4 @@
+import { shapesOf } from '@/show/Present'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import FramePicker from './FramePicker'
@@ -307,18 +308,14 @@ function QuestionCard ({ q, j, movie, patch, remove, duplicate }) {
 								<input ref={picInput} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files[0] && patch({ image: e.target.files[0] })} />
 								{movie.video && <FramePicker video={movie.video} onPick={(f) => patch({ image: f })} />}
 								<span className="flex-1" />
-								<button type="button" onClick={() => { patch({ image: null, coverShape: null }); setShowPic(false) }} className="text-sm text-th-badl font-bold hover:underline">Remove</button>
+								<button type="button" onClick={() => { patch({ image: null, coverShapes: [] }); setShowPic(false) }} className="text-sm text-th-badl font-bold hover:underline">Remove</button>
 							</div>
 							{q.image && (
 								<div className="mt-3">
 									<div className="flex items-center gap-3 mb-2">
-										<span className={label + ' mb-0'}>Hide part of the picture</span>
-										{q.coverShape
-											? <button type="button" onClick={() => patch({ coverShape: null })} className="text-sm text-th-badl font-bold hover:underline">Remove cover</button>
-											: <button type="button" onClick={() => patch({ coverShape: { x: 20, y: 20, width: 40, height: 30 } })} className="text-sm text-th-accent font-bold hover:underline">+ Add a cover</button>}
+										<span className={label + ' mb-0'}>Hide part of the picture with presents 🎁</span>
 									</div>
-									{q.coverShape && <p className={hint}>Drag the box to move it. Drag its edges or corners to resize.</p>}
-									<CoverShapeEditor imageFile={q.image} coverShape={q.coverShape} onChange={(s) => patch({ coverShape: s })} />
+									<CoverShapeEditor imageFile={q.image} shapes={q.coverShapes || shapesOf(q)} onChange={(shapes) => patch({ coverShapes: shapes, coverShape: null })} />
 								</div>
 							)}
 						</div>

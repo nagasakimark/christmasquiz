@@ -342,7 +342,7 @@ function Sound(soundProps)
         if (sfxNsLen) loop=sfxNsLen;
         if (menuInstance.sfx.currentFrame===0)
         {
-            sfx=createjs.Sound.play("sfx", {interrupt: createjs.Sound.INTERRUPT_ANY, loop:loop});
+            sfx=createjs.Sound.play("sfx", {interrupt: createjs.Sound.INTERRUPT_ANY, loop:loop, volume:((typeof urlData!=="undefined"&&urlData&&!isNaN(parseInt(urlData.volume)))?Math.min(1,parseInt(urlData.volume)/100):0.25)});
         }
     };
 
@@ -363,7 +363,7 @@ function Sound(soundProps)
         if (volume===undefined) volume=1;
         if (menuInstance.sfx.currentFrame===0)
         {
-            var customSfx=createjs.Sound.play(id, {interrupt: createjs.Sound.INTERRUPT_ANY, loop:loop});
+            var customSfx=createjs.Sound.play(id, {interrupt: createjs.Sound.INTERRUPT_ANY, loop:loop, volume:((typeof urlData!=="undefined"&&urlData&&!isNaN(parseInt(urlData.volume)))?Math.min(1,parseInt(urlData.volume)/100):0.25)});
             customSfx.volume=volume;
             customSFXs.push(customSfx);
             return customSfx;

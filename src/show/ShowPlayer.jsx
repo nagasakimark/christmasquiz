@@ -14,6 +14,7 @@ import Controls from './Controls'
 import { newLuck } from './fair'
 import { keepFile, keptFile, saveGame, savedGame } from './save'
 import { sfx, soundOn, setSoundOn } from './sfx'
+import { bgm } from './bgm'
 
 const TEAM_COLORS = ['#e0283f', '#2b6fd6', '#1fa463', '#f08a00', '#8e3bd1', '#e6b400', '#e83fb0', '#12b5d6', '#8a5a3c', '#5f6f86']
 const TEAM_NAMES = ['Red', 'Blue', 'Green', 'Orange', 'Purple', 'Yellow', 'Pink', 'Light Blue', 'Brown', 'Gray']
@@ -290,11 +291,16 @@ export default function ShowPlayer () {
 	// ---------- pieces ----------
 	const hover = (text) => ({ onMouseEnter: () => setHint(text), onMouseLeave: () => setHint(null), onFocus: () => setHint(text), onBlur: () => setHint(null) })
 	const Scorebar = () => (
-		<div className="scorebar">
+		<div className="scorebar" style={{ '--chip': teams.length > 8 ? 1.3 : teams.length > 6 ? 1.5 : 1.75 }}>
 			{teams.map((t, i) => <div key={i} className={`chip ${bumped[i] ? 'bump' : ''}`} style={{ '--c': t.color, animationDelay: `${i * 0.05}s` }}>{t.name.replace(/^Team /, '')}<b>{t.score}</b></div>)}
 		</div>
 	)
 	const kind = item ? KINDS[item.kind] : null
+	// quiet Christmas music for the transitions and while students think; never over songs, clips or races
+	const songItem = item && ['music', 'standing'].includes(item.kind)
+	const musicPhase = ['setup', 'opening', 'board', 'intro', 'rules', 'poster', 'mark', 'standings', 'final'].includes(phase) || (['question', 'results', 'gifts'].includes(phase) && !songItem)
+	useEffect(() => { bgm(musicPhase, sound, bp('/bgm')) }, [musicPhase, sound])
+	useEffect(() => () => bgm(false, false, bp('/bgm')), [])
 	const RoundPill = () => item && (
 		<>
 			<span className="pill kind" style={{ background: kind.color }}><img src={bp(kind.img)} alt="" />Round {cur.round} · {kind.label}</span>
@@ -331,7 +337,7 @@ export default function ShowPlayer () {
 						<button className="btn ghost sm" onClick={onDemo}>▶ Try the demo quiz</button>
 						{loadErr && <div style={{ color: '#ffb3bd', fontWeight: 700 }}>{loadErr}</div>}
 					</div>
-					{saved && <button className="btn green a-zoom" onClick={resume}>↩ Carry on the last game: {saved.quiz.title}</button>}
+					{saved && <button className="btn green sm carry a-zoom" onClick={resume}>↩ Carry on the last game: {saved.quiz.title}</button>}
 					<div className="a-up" style={{ display: 'flex', gap: '2vh', animationDelay: '.6s' }}>
 						<Link href="/editor" className="btn ghost sm">✏️ Make a quiz</Link>
 						<Link href="/" className="btn ghost sm">← Home</Link>
@@ -352,7 +358,7 @@ export default function ShowPlayer () {
 								try {
 									const s = JSON.parse(localStorage.getItem(SESSION) || 'null')
 									if (!s || s.title !== quiz.title || !s.teams?.some((t) => t.score)) return null
-									return <button className="btn ghost sm" onClick={() => { setTeams(s.teams); setDone(s.done || {}) }}>↩ Restore last game&apos;s scores ({s.teams.map((t) => t.score).join(' · ')})</button>
+									return <button className="btn ghost sm" onClick={() => { setTeams(s.teams); setDone(s.done || {}) }}>↩ Restore last game&apos;s scores</button>
 								} catch (e) { return null }
 							})()}
 							<div className="seg" style={{ marginTop: 'auto' }}>
@@ -408,8 +414,8 @@ export default function ShowPlayer () {
 				<div className="layer"><div className="center">
 					<div className="logo a-zoom"><span className="l1 t-title">Welcome to</span><span className="l2 t-title" style={{ fontSize: 'calc(var(--u) * 8)' }}><Furi text={quiz.title} /></span></div>
 					<div className="t-title a-up" style={{ fontSize: 'calc(var(--u) * 3)', animationDelay: '.8s' }}>Tonight&apos;s teams…</div>
-					<div className="teams" style={{ '--cols': Math.min(5, teams.length) }}>
-						{teams.map((t, i) => <div key={i} className="tbtn a-zoom" style={{ '--c': t.color, animationDelay: `${1.1 + i * 0.25}s`, justifyContent: 'center' }} onAnimationStart={() => sfx.pop()}>{t.name}</div>)}
+					<div className="teams" style={{ '--cols': Math.min(5, teams.length), '--tw': teams.length > 5 ? 'min(94vw, 165vh)' : undefined }}>
+						{teams.map((t, i) => <div key={i} className="tbtn a-zoom" style={{ '--c': t.color, animationDelay: `${1.1 + i * 0.25}s`, justifyContent: 'center' }} onAnimationStart={() => sfx.pop()}><span className="tn" style={{ fontSize: t.name.length > 24 ? '.68em' : t.name.length > 16 ? '.82em' : undefined }}>{t.name}</span></div>)}
 					</div>
 					<button className="btn big red a-up" style={{ animationDelay: `${1.4 + teams.length * 0.25}s` }} onClick={afterOpening}>Let&apos;s play! ▶</button>
 				</div>{toolbar}</div>
@@ -513,10 +519,10 @@ export default function ShowPlayer () {
 					<div className="mark">
 						<div className="panel answer-was a-flip"><small>THE ANSWER WAS</small><b className="t-title"><Furi text={correctText()} /></b></div>
 						<div className="t-title a-up" style={{ fontSize: 'calc(var(--u) * 4)', animationDelay: '.2s' }}>Who got it right?</div>
-						<div className="teams" style={{ '--cols': teams.length <= 4 ? 2 : teams.length <= 6 ? 3 : teams.length <= 8 ? 4 : 5 }}>
+						<div className="teams" style={{ '--cols': teams.length <= 4 ? 2 : teams.length <= 6 ? 3 : teams.length <= 8 ? 4 : 5, '--tw': teams.length > 4 ? 'min(94vw, 165vh)' : undefined }}>
 							{teams.map((t, i) => (
 								<button key={i} className={`tbtn a-zoom ${marks[i] ? 'on' : ''}`} style={{ '--c': t.color, animationDelay: `${0.3 + i * 0.06}s` }} onClick={() => toggleMark(i)}>
-									<kbd>{i === 9 ? 0 : i + 1}</kbd>{t.name}<span className="ok">{marks[i] ? '✓' : ''}</span>
+									<kbd>{i === 9 ? 0 : i + 1}</kbd><span className="tn" style={{ fontSize: t.name.length > 24 ? '.68em' : t.name.length > 16 ? '.82em' : undefined }}>{t.name}</span><span className="ok">{marks[i] ? '✓' : ''}</span>
 								</button>
 							))}
 						</div>
@@ -630,8 +636,8 @@ function Final ({ teams, confetti, onBack }) {
 				{winner && (
 					<div className="winner">
 						{/* eslint-disable-next-line @next/next/no-img-element */}
-						<img className="trophy" src={bp('/img/trophy.webp')} alt="" />
-						<div style={{ display: 'flex', gap: '2vh', flexWrap: 'wrap', justifyContent: 'center' }}>{ties.map((t) => <div key={t.i} className="wname t-title" style={{ '--c': t.color }}>{t.name} · {t.score}</div>)}</div>
+						<img className="trophy" src={bp('/img/trophy.webp')} alt="" style={{ height: `calc(var(--u) * ${ties.length > 6 ? 6 : ties.length > 3 ? 9 : 15})` }} />
+						<div className="wnames" style={{ '--k': ties.length > 6 ? 0.42 : ties.length > 3 ? 0.55 : ties.length > 1 ? 0.75 : 1 }}>{ties.map((t) => <div key={t.i} className="wname t-title" style={{ '--c': t.color }}><span className="tn" style={{ fontSize: t.name.length > 24 ? '.68em' : t.name.length > 16 ? '.82em' : undefined }}>{t.name}</span> · {t.score}</div>)}</div>
 					</div>
 				)}
 				<div className="rows" style={{ height: `${rowH * (sorted.length - (winner ? ties.length : 0))}vh`, width: 'min(80vw, 90vh)' }}>
