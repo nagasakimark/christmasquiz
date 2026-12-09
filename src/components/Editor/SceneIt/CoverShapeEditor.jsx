@@ -14,6 +14,7 @@ export default function CoverShapeEditor ({ imageFile, shapes, onChange }) {
 	const [sel, setSel] = useState(null)
 	const [draft, setDraft] = useState(null) // points while drawing a custom outline
 	const drag = useRef(null)
+	const justDragged = useRef(false)
 	const latest = useRef(shapes)
 	latest.current = shapes
 
@@ -33,6 +34,7 @@ export default function CoverShapeEditor ({ imageFile, shapes, onChange }) {
 	const down = (e, kind, id, idx) => {
 		e.preventDefault(); e.stopPropagation()
 		boxRef.current.setPointerCapture?.(e.pointerId)
+		justDragged.current = true // pointer capture sends the following click to the box: don't let it deselect
 		setSel(id)
 		const sh = latest.current.find((s) => s.id === id)
 		if (kind === 'edge') { // insert a corner here and start dragging it
@@ -56,9 +58,10 @@ export default function CoverShapeEditor ({ imageFile, shapes, onChange }) {
 			if (dx || dy) { setPoints(d.id, (pts) => pts.map((p) => [p[0] + dx, p[1] + dy])); d.last = [d.last[0] + dx, d.last[1] + dy] }
 		}
 	}
-	const up = () => { drag.current = null }
+	const up = () => { drag.current = null; setTimeout(() => { justDragged.current = false }, 60) }
 
 	const click = (e) => {
+		if (justDragged.current) return
 		if (!draft) { setSel(null); return }
 		const p = pct(e)
 		if (draft.length >= 3 && Math.hypot((p[0] - draft[0][0]) * aspect, p[1] - draft[0][1]) < 3.5) return finish()
