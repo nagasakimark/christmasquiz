@@ -3,6 +3,7 @@
    Illustrations: いらすとや (irasutoya.com) · fonts: Luckiest Guy (Apache 2.0), Fredoka (OFL)
    ===================================================================== */
 @font-face { font-family: 'Luckiest Guy'; src: url('../../public/fonts/luckiest.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'NH Handwriting'; src: url('../../public/fonts/nh-handwriting.ttf') format('truetype'); font-display: swap; }
 @font-face { font-family: 'Fredoka'; src: url('../../public/fonts/fredoka.woff2') format('woff2'); font-weight: 300 700; font-display: swap; }
 
 .show {
@@ -100,7 +101,7 @@
   clip-path: polygon(calc(var(--u) * 2.2) 0, calc(100% - var(--u) * 2.2) 0, 100% 50%, calc(100% - var(--u) * 2.2) 100%, calc(var(--u) * 2.2) 100%, 0 50%);
   background: linear-gradient(180deg, #26398c, #121d55); font-weight: 700; font-size: calc(var(--u) * 3.1); line-height: 1.15; }
 .ans .edge { position: absolute; inset: calc(var(--u) * -.35); z-index: -1; clip-path: polygon(calc(var(--u) * 2.4) 0, calc(100% - var(--u) * 2.4) 0, 100% 50%, calc(100% - var(--u) * 2.4) 100%, calc(var(--u) * 2.4) 100%, 0 50%); background: linear-gradient(180deg, #ffe58f, #d08a00); }
-.ans .let { flex: 0 0 auto; width: 1.55em; height: 1.55em; border-radius: 50%; display: grid; place-items: center; font-family: 'Luckiest Guy', sans-serif; font-weight: 400; font-size: .95em; color: #fff; background: var(--lc); box-shadow: inset 0 -.12em 0 rgba(0,0,0,.25), 0 0 0 .1em rgba(255,255,255,.75); padding-top: .12em; }
+.ans .let { flex: 0 0 auto; width: 1.55em; height: 1.55em; border-radius: 50%; display: grid; place-items: center; font-family: 'NH Handwriting', 'Fredoka', sans-serif; font-weight: 400; font-size: 1.2em; line-height: 1; padding-bottom: .08em; -webkit-text-stroke: .035em #fff; color: #fff; background: var(--lc); box-shadow: inset 0 -.12em 0 rgba(0,0,0,.25), 0 0 0 .1em rgba(255,255,255,.75); padding-top: .12em; }
 .ans .txt { flex: 1; min-width: 0; }
 .ans.long .bar { font-size: calc(var(--u) * 2.4); }
 .ans.dim { opacity: .28; transform: scale(.94); filter: grayscale(.8); }
