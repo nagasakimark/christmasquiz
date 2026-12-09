@@ -477,3 +477,9 @@ body.in-show .th-particle, body.in-show .th-corner { display: none !important; }
 .teams .tbtn .tn { flex: 0 1 auto; width: 100%; text-align: center; -webkit-line-clamp: 3; }
 .teams .tbtn kbd + .tn { padding-top: .35em; }
 @media (max-height: 640px) { .scorebar { padding-block: calc(var(--u) * .4) calc(var(--u) * .7); gap: calc(var(--u) * .5) calc(var(--u) * .6); } .scorebar .chip { font-size: calc(var(--u) * var(--chip, 1.75)); } .mark-wrap .btn.big, .center .btn.big { padding-block: .35em; } }
+
+/* Japanese helpers above English words */
+ruby.furi { ruby-position: over; ruby-align: center; }
+ruby.furi rt { font-size: .55em; font-weight: 700; letter-spacing: .02em; line-height: 1.1; color: currentColor; opacity: .82; font-family: 'Fredoka', 'Hiragino Maru Gothic ProN', 'Noto Sans JP', sans-serif; text-shadow: none; }
+.qcard:has(ruby.furi) { line-height: 1.75; padding-top: calc(var(--u) * 2.8); }
+.ans .txt:has(ruby.furi) { line-height: 1.8; }

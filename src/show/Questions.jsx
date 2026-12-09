@@ -1,22 +1,17 @@
 import { useEffect, useState } from 'react'
 import { PresentsOverlay, shapesOf } from './Present'
 import { sfx } from './sfx'
+import { parseFuri } from './furi'
 
 const LETTER_COLORS = ['#e0283f', '#1f9d63', '#2b6fd6', '#f2a516']
 
-// "Frozen (アナと雪の女王)" → the bracketed Japanese shown small above the word (like furigana)
+// "Frozen (アナと雪の女王)" or "[Merry Christmas](メリークリスマス)" → the Japanese shown small above the English
 export function Furi ({ text }) {
 	if (!text) return null
-	const parts = []
-	const re = /([^\s(]+)\s*\(([^)]+)\)/g
-	let last = 0; let m
-	while ((m = re.exec(text)) !== null) {
-		if (m.index > last) parts.push(<span key={`t${last}`}>{text.slice(last, m.index)}</span>)
-		parts.push(<ruby key={`r${m.index}`} style={{ rubyPosition: 'over' }}>{m[1]}<rt style={{ fontSize: '.42em', fontWeight: 500 }}>{m[2]}</rt></ruby>)
-		last = m.index + m[0].length
-	}
-	if (last < text.length) parts.push(<span key={`t${last}`}>{text.slice(last)}</span>)
-	return <>{parts}</>
+	const segs = parseFuri(text)
+	return <>{segs.map((s, i) => (s.g
+		? <ruby key={i} className="furi">{s.t}<rp>(</rp><rt>{s.g}</rt><rp>)</rp></ruby>
+		: <span key={i}>{s.t}</span>))}</>
 }
 
 export function Answers ({ answers, correctAnswer, revealed, oneCol = false, delay = 0.5 }) {

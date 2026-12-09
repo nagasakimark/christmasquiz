@@ -5,6 +5,7 @@ import { withBasePath as bp } from '@/helpers/basePath'
 import FramePicker from './FramePicker'
 import CoverShapeEditor from './CoverShapeEditor'
 import RoundShell from './RoundShell'
+import FuriField from './FuriField'
 import ThemePicker from '@/themes/ThemePicker'
 import { useTheme } from '@/themes/useTheme'
 import { isTheme } from '@/themes/themes'
@@ -170,7 +171,7 @@ function MovieCard ({ m, i, count, problems, patch, remove, move, drag }) {
 						</>
 					)}
 				</div>
-				<p className="rr-note">Tip: put Japanese in (brackets) after a word to show it small above the English.</p>
+				<p className="rr-note">Tip: in the next step, use the あ button to put Japanese above hard words.</p>
 			</div>
 		</RoundShell>
 	)
@@ -276,7 +277,7 @@ function QuestionCard ({ q, j, movie, patch, remove, duplicate }) {
 			</div>
 
 			<label className={label}>{movie.kind === 'tf' ? 'Sentence' : 'Question'}</label>
-			<input className={input} value={q.question} onChange={(e) => patch({ question: e.target.value })} placeholder={movie.kind === 'tf' ? 'e.g. Rudolph has a red nose.' : movie.kind === 'trivia' ? 'e.g. Who pulls Santa\'s sleigh?' : 'e.g. What colour is Elsa\'s dress?'} />
+			<FuriField value={q.question} onChange={(v) => patch({ question: v })} label="Question" placeholder={movie.kind === 'tf' ? 'e.g. Rudolph has a red nose.' : movie.kind === 'trivia' ? 'e.g. Who pulls Santa\'s sleigh?' : 'e.g. What colour is Elsa\'s dress?'} />
 
 			<div className="flex items-baseline justify-between mt-4">
 				<label className={label}>Answers</label>
@@ -291,18 +292,12 @@ function QuestionCard ({ q, j, movie, patch, remove, duplicate }) {
 				{movie.kind !== 'tf' && q.answers.map((a, k) => {
 					const right = q.correct === k
 					return (
-						<label key={k} className={`ed-ans ${right ? 'border-th-okl !bg-th-ok/15' : ''}`}>
+						<div key={k} className={`ed-ans ${right ? 'border-th-okl !bg-th-ok/15' : ''}`}>
 							<span className="ed-let" style={{ '--lc': ['#e0283f', '#1fa463', '#2b6fd6', '#f2a516'][k] }}>{'ABCD'[k]}</span>
-							<input type="radio" name={`correct-${q.id}`} checked={right} onChange={() => patch({ correct: k })} className="w-5 h-5 shrink-0" aria-label={`Answer ${k + 1} is correct`} />
-							<input
-								className="flex-1 min-w-0 bg-transparent outline-none py-1 text-th-ink placeholder-white/40"
-								value={a}
-								onChange={(e) => setAnswer(k, e.target.value)}
-								placeholder={`Answer ${'ABCD'[k]}`}
-								aria-label={`Answer ${'ABCD'[k]}`}
-							/>
+							<input type="radio" name={`correct-${q.id}`} checked={right} onChange={() => patch({ correct: k })} className="w-5 h-5 shrink-0" aria-label={`Answer ${'ABCD'[k]} is correct`} title="Tick if this is the correct answer" />
+							<FuriField inline className="flex-1 min-w-0" value={a} onChange={(v) => setAnswer(k, v)} placeholder={`Answer ${'ABCD'[k]}`} label={`Answer ${'ABCD'[k]}`} />
 							{right && <span className="text-xs font-bold text-th-okl shrink-0">✓ CORRECT</span>}
-						</label>
+						</div>
 					)
 				})}
 			</div>
