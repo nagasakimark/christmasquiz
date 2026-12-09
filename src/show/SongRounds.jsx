@@ -161,9 +161,10 @@ export function LastOneStanding ({ item, videoUrl, teams, onFinish }) {
 	const [out, setOut] = useState({}) // team -> points (set when they sit down)
 	const [gone, setGone] = useState([]) // words that have been sung and flown away
 	const [finale, setFinale] = useState(false) // the final word grows
+	const [banner, setBanner] = useState(null) // who has just sat down
+	const [shake, setShake] = useState(false)
+	const [bigKey, setBigKey] = useState(null) // the winning word, kept once known
 	const allPicked = teams.every((_, i) => choice[i])
-	const chosen = words.filter((w) => Object.values(choice).includes(w.key))
-	const finalWord = allPicked ? chosen[chosen.length - 1] : null // words are in sung order below
 
 	const board = useRef([...words].sort((a, b) => a.key.localeCompare(b.key))).current
 
@@ -198,28 +199,43 @@ export function LastOneStanding ({ item, videoUrl, teams, onFinish }) {
 			if (!sung.length) return
 			const next = { ...out }
 			let sat = false
+			const sitting = []
 			words.filter((w) => sung.includes(w.key)).forEach((w) => {
 				const here = teams.map((_, i) => i).filter((i) => choice[i] === w.key && next[i] === undefined)
 				if (!here.length) return
 				const points = new Set(Object.values(next)).size + 1 // first word out is 1 point, the next 2…
-				here.forEach((i) => { next[i] = points })
+				here.forEach((i) => { next[i] = points; sitting.push(i) })
 				sat = true
 			})
 			setGone((g) => [...g, ...sung])
 			if (!sat) return
 			setOut(next)
+			setShake(true)
+			setBanner({ key: Date.now(), teams: sitting })
 			if (teams.every((_, i) => next[i] !== undefined)) { setStage('over'); sfx.fanfare() } else sfx.swoosh()
 		}, 60)
 		return () => clearInterval(tick)
 	}, [stage, out, gone])
 
-	// only one chosen word left to hear: clear the board and make it big
-	const lastLeft = chosen.length > 1 && stage !== 'pick' && chosen.filter((w) => !gone.includes(w.key)).length <= 1
+	// as soon as only one team is still standing (or all those left share a word) the winner is known: make that word big
+	const standing = teams.map((_, i) => i).filter((i) => out[i] === undefined)
+	const leftWords = new Set(standing.map((i) => choice[i]))
+	const winnerKnown = stage !== 'pick' && teams.length > 1 && standing.length > 0 && leftWords.size === 1 && standing.length < teams.length
 	useEffect(() => {
-		if (!lastLeft) return
-		const t = setTimeout(() => setFinale(true), 1200)
+		if (!winnerKnown) return
+		setBigKey([...leftWords][0])
+		setTimeout(() => setFinale(true), 600)
+	}, [winnerKnown])
+	useEffect(() => {
+		if (!shake) return
+		const t = setTimeout(() => setShake(false), 520)
 		return () => clearTimeout(t)
-	}, [lastLeft])
+	}, [shake])
+	useEffect(() => {
+		if (!banner) return
+		const t = setTimeout(() => setBanner(null), 1900)
+		return () => clearTimeout(t)
+	}, [banner])
 
 	// teams still standing (only if the song failed or ended early) share the top points
 	const finish = () => {
@@ -244,11 +260,12 @@ export function LastOneStanding ({ item, videoUrl, teams, onFinish }) {
 		<>
 			<div className="song standing">
 				<Screen song={song} videoUrl={videoUrl} lines={lines} />
-				<div className="words">
+				<div className={`words ${shake ? 'shake' : ''}`}>
+					{banner && !finale && <div className="sitbanner" key={banner.key} style={{ '--c': teams[banner.teams[0]].color }}>{banner.teams.map((i) => teams[i].name.replace(/^Team /, '')).join(' & ')} sit{banner.teams.length > 1 ? '' : 's'} down!<small>+{out[banner.teams[0]]} points</small></div>}
 					{board.map((w) => {
 						const owners = teams.map((_, i) => i).filter((i) => choice[i] === w.key)
-						const big = finale && finalWord?.key === w.key
-						const away = !big && (gone.includes(w.key) || (finale && finalWord?.key !== w.key))
+						const big = finale && bigKey === w.key
+						const away = !big && (gone.includes(w.key) || (finale && bigKey !== w.key))
 						return (
 							<button key={w.key} className={`word ${owners.length ? 'taken' : ''} ${away ? 'away' : ''} ${big ? 'big' : ''}`} onClick={() => pick(w.key)}>
 								<span>{w.text}</span>

@@ -5,12 +5,6 @@ import { shapesOf } from '@/show/Present'
 
 export const MAX_MOVIES = 40 // rounds of any kind
 
-// Where the music rounds get their songs (Listen Up song processor output, same site)
-export const SONG_SOURCES = [
-	{ id: 'christmasmusic', label: '🎄 Christmas Music', base: 'https://nagasakimark.github.io/christmasmusic/songs/' },
-	{ id: 'listenup', label: '🎧 Listen Up', base: 'https://nagasakimark.github.io/listenup/songs/' }
-]
-
 let counter = Date.now()
 export const uid = () => ++counter
 

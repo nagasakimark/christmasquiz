@@ -23,12 +23,14 @@ export default function Karaoke ({ lines, time, hidden = () => false, hold }) {
 	const row = (i, next) => {
 		const l = lines[i]
 		const prog = next ? l.words.map(() => 0) : wordProgress(l, held >= 0 ? l.e : now)
+		const active = next || held >= 0 ? -1 : prog.findIndex((p) => p < 1) // the word the ball sits over
 		return (
 			<div key={i} className={`kline ${next ? 'next' : ''}`}>
 				{l.words.map(([pre, w, post], k) => {
 					const fill = { '--p': `${prog[k] * 100}%` }
 					return (
 						<span key={k} className="kword">
+							{k === active && <i className="kball" />}
 							{pre}
 							{hidden(l, k)
 								? <span className={`kgift ${prog[k] > 0 ? 'on' : ''}`} style={{ ...fill, minWidth: `${Math.max(2.4, w.length * 0.55)}em` }}>?</span>

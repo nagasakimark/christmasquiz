@@ -1,6 +1,6 @@
 import RoundShell from './RoundShell'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { SONG_SOURCES, newMusic, newFileMusic, newMusicQuestion, musicAnswer, musicTimes, titleFromFilename } from './model'
+import { newFileMusic, newMusicQuestion, musicAnswer, musicTimes, titleFromFilename } from './model'
 import { embeddedSubtitles, readSubtitleFile } from '@/helpers/subtitles'
 import { createFilePlayer } from '@/show/filePlayer'
 import { autoWords, firstTimes, normWord } from '@/show/lyrics'
@@ -60,56 +60,16 @@ function UploadSong ({ onPick }) {
 	)
 }
 
-// ---------- choose a song from Listen Up / Christmas Music ----------
+// ---------- add a song: your own video file + its subtitles ----------
 export function SongPicker ({ onPick, onClose }) {
-	const [src, setSrc] = useState(SONG_SOURCES[0])
-	const [list, setList] = useState(null)
-	const [err, setErr] = useState('')
-	const [q, setQ] = useState('')
-	const [busy, setBusy] = useState(null)
-	const [upload, setUpload] = useState(false)
-	useEffect(() => {
-		setList(null); setErr('')
-		fetch(src.base + 'index.json', { cache: 'no-cache' }).then((r) => r.json()).then(setList).catch(() => setErr(`Could not load the ${src.label.replace(/^\S+ /, '')} song list. Is that site switched on (GitHub → Settings → Pages) and is the internet working?`))
-	}, [src])
-	const shown = (list || []).filter((s) => !q || `${s.title} ${s.artist}`.toLowerCase().includes(q.toLowerCase()))
-	const pick = async (s) => {
-		setBusy(s.id)
-		try {
-			const url = `${src.base}${s.id}.json`
-			const song = await (await fetch(url, { cache: 'no-cache' })).json()
-			onPick(newMusic(song, url))
-		} catch (e) { setErr('Could not load that song.') }
-		setBusy(null)
-	}
 	return (
 		<div className="fixed inset-0 z-50 bg-black/80 grid place-items-center p-4" onClick={onClose}>
-			<div className={`${card} w-full max-w-4xl max-h-[90vh] flex flex-col gap-3`} onClick={(e) => e.stopPropagation()}>
-				<div className="flex flex-wrap items-center gap-2">
-					<h2 className="text-2xl font-black flex-1">🎵 Choose a song</h2>
-					<button type="button" onClick={() => setUpload(true)} className={`px-3 py-1 rounded-full font-black text-sm border-2 ${upload ? 'bg-th-accent text-th-onaccent border-white' : 'border-white/20 bg-black/30'}`}>⬆ My own video</button>
-					{SONG_SOURCES.map((s) => <button key={s.id} type="button" onClick={() => { setSrc(s); setUpload(false) }} className={`px-3 py-1 rounded-full font-black text-sm border-2 ${!upload && src.id === s.id ? 'bg-th-accent text-th-onaccent border-white' : 'border-white/20 bg-black/30'}`}>{s.label}</button>)}
+			<div className={`${card} w-full max-w-3xl max-h-[90vh] overflow-auto flex flex-col gap-3`} onClick={(e) => e.stopPropagation()}>
+				<div className="flex items-center gap-2">
+					<h2 className="text-2xl font-black flex-1">🎵 Add a song</h2>
 					<button type="button" onClick={onClose} className="px-3 py-1 rounded bg-black/30 font-bold">✕</button>
 				</div>
-				{upload && <UploadSong onPick={onPick} />}
-				{!upload && (
-					<>
-						<p className="text-sm text-white/60">Songs come from your Listen Up song lists, with the lyrics already timed. To add a new song, put its YouTube link in that site&apos;s <code>songs.txt</code>.</p>
-						<input className="w-full bg-th-panel2 border-2 border-white/10 rounded-lg px-3 py-2" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
-						{err && <p className="text-th-badl font-bold">{err}</p>}
-						{!list && !err && <p>Loading songs…</p>}
-						{list && list.length === 0 && <p className="text-white/70">No songs in this list yet.</p>}
-						<div className="grid grid-cols-2 sm:grid-cols-4 gap-3 overflow-auto">
-							{shown.map((s) => (
-								<button key={s.id} type="button" disabled={!!busy} onClick={() => pick(s)} className="text-left rounded-xl overflow-hidden bg-black/30 border-2 border-white/10 hover:border-th-accent">
-									{/* eslint-disable-next-line @next/next/no-img-element */}
-									<img src={ytThumb(s.yt, 'mqdefault')} alt="" className="w-full aspect-video object-cover" />
-									<div className="p-2"><div className="font-black text-sm truncate">{busy === s.id ? 'Loading…' : s.title}</div><div className="text-xs text-white/60 truncate">{s.artist}</div></div>
-								</button>
-							))}
-						</div>
-					</>
-				)}
+				<UploadSong onPick={onPick} />
 			</div>
 		</div>
 	)
