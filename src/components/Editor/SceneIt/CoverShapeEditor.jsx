@@ -78,27 +78,27 @@ export default function CoverShapeEditor ({ imageFile, shapes, onChange }) {
 	const delVertex = (id, idx) => setPoints(id, (pts) => (pts.length > 3 ? pts.filter((_, i) => i !== idx) : pts))
 
 	if (!imageFile) return null
-	const btn = 'text-sm font-bold hover:underline'
 	const sx = (p) => p[0] * aspect
 	const selShape = shapes.find((s) => s.id === sel)
 	return (
 		<div>
-			<div className="flex flex-wrap items-center gap-4 mb-2">
-				<button type="button" onClick={addBox} className={btn + ' text-th-accent'}>🎁 + Add a present</button>
+			<div className="cs-bar">
 				{draft
 					? <>
-						<button type="button" onClick={finish} disabled={draft.length < 3} className={btn + ' text-th-accent disabled:opacity-40'}>✔ Finish shape</button>
-						<button type="button" onClick={() => setDraft(null)} className={btn + ' text-th-badl'}>Cancel</button>
+						<button type="button" onClick={finish} disabled={draft.length < 3} className="q-btn on">✔ Finish shape</button>
+						<button type="button" onClick={() => setDraft(null)} className="rr-link">Cancel</button>
+						<span className="cs-tip">Click the picture to place each corner. Click the first dot to close the shape.</span>
 					</>
-					: <button type="button" onClick={() => { setDraft([]); setSel(null) }} className={btn + ' text-th-accent'}>✏️ Draw a shape</button>}
-				{selShape && !draft && <>
-					<button type="button" onClick={reroll} className={btn + ' text-th-soft'}>🎲 New wrapping</button>
-					<button type="button" onClick={remove} className={btn + ' text-th-badl'}>Remove this present</button>
-				</>}
+					: <>
+						<button type="button" onClick={addBox} className="q-btn on">＋ Add a present</button>
+						<button type="button" onClick={() => { setDraft([]); setSel(null) }} className="q-btn">✏️ Draw my own shape</button>
+						{selShape && <>
+							<button type="button" onClick={reroll} className="rr-link">🎲 New wrapping</button>
+							<button type="button" onClick={remove} className="rr-link !text-th-badl">Remove this present</button>
+						</>}
+						<span className="cs-tip">{selShape ? 'Drag it to move · drag a yellow dot to reshape · drag a ＋ to add a corner' : 'Click a present to select it.'}</span>
+					</>}
 			</div>
-			<p className="text-xs opacity-70 mb-1">
-				{draft ? 'Click on the picture to place each corner. Click the first dot (or press Finish) to close the shape.' : 'Drag a present to move it. Drag a corner dot to reshape; drag a small + on an edge to add a corner; double-click a corner to remove it.'}
-			</p>
 			<div ref={boxRef} className="relative w-full select-none rounded overflow-hidden border border-gray-600 bg-black touch-none" onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={click} style={{ cursor: draft ? 'crosshair' : 'default' }}>
 				{imgUrl && <img src={imgUrl} className="w-full block pointer-events-none" alt="Preview" draggable={false} onLoad={(e) => e.target.naturalHeight && setAspect(e.target.naturalWidth / e.target.naturalHeight)} />}
 				{!imgUrl && <div className="h-20 flex items-center justify-center text-gray-500 text-xs">Loading preview…</div>}

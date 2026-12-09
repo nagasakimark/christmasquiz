@@ -1,4 +1,4 @@
-import { shapesOf } from '@/show/Present'
+import { shapesOf, newShape, rectPoly } from '@/show/Present'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { withBasePath as bp } from '@/helpers/basePath'
@@ -263,6 +263,7 @@ function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, addTf, pic
 // ---------- step 3: questions ----------
 function QuestionCard ({ q, j, movie, patch, remove, duplicate }) {
 	const [showPic, setShowPic] = useState(!!q.image)
+	const shapes = q.coverShapes || shapesOf(q)
 	const picInput = useRef(null)
 	const setAnswer = (k, v) => patch({ answers: q.answers.map((a, n) => (n === k ? v : a)) })
 	return (
@@ -270,8 +271,8 @@ function QuestionCard ({ q, j, movie, patch, remove, duplicate }) {
 			<div className="flex items-center gap-2 mb-3">
 				<span className="ed-num bg-th-accent text-th-onaccent">{j + 1}</span><span className="font-semibold">Question {j + 1}</span>
 				<span className="flex-1" />
-				<button type="button" onClick={duplicate} className="text-sm text-th-soft font-bold hover:underline">Duplicate</button>
-				<button type="button" onClick={() => window.confirm('Delete this question?') && remove()} className="text-sm text-th-badl font-bold hover:underline">Delete</button>
+				<button type="button" onClick={duplicate} className="ed-iconbtn" title="Duplicate this question" aria-label="Duplicate question">⧉</button>
+				<button type="button" onClick={() => window.confirm('Delete this question?') && remove()} className="ed-iconbtn del" title="Delete this question" aria-label="Delete question">🗑</button>
 			</div>
 
 			<label className={label}>{movie.kind === 'tf' ? 'Sentence' : 'Question'}</label>
@@ -306,26 +307,32 @@ function QuestionCard ({ q, j, movie, patch, remove, duplicate }) {
 				})}
 			</div>
 
-			<div className="mt-4">
+			<div className="mt-5">
 				{!showPic
-					? <button type="button" onClick={() => setShowPic(true)} className="text-th-soft font-bold hover:underline text-sm">＋ Add a picture clue (optional)</button>
+					? <button type="button" onClick={() => setShowPic(true)} className="q-addpic">🖼 Add a picture clue <span>(optional)</span></button>
 					: (
-						<div className="rounded-xl bg-black/20 p-3">
-							<div className="flex flex-wrap items-center gap-3">
-								<span className={label + ' mb-0'}>Picture clue</span>
-								{q.image && <Thumb file={q.image} className="w-16 h-10 rounded" />}
-								<button type="button" onClick={() => picInput.current.click()} className="text-sm text-th-soft font-bold hover:underline">{q.image ? 'Replace picture' : 'Upload a picture'}</button>
-								<input ref={picInput} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files[0] && patch({ image: e.target.files[0] })} />
-								{movie.video && <FramePicker video={movie.video} onPick={(f) => patch({ image: f })} />}
+						<div className="q-pic">
+							<div className="q-pic-head">
+								<span className="ed-label !mb-0">🖼 Picture clue</span>
 								<span className="flex-1" />
-								<button type="button" onClick={() => { patch({ image: null, coverShapes: [] }); setShowPic(false) }} className="text-sm text-th-badl font-bold hover:underline">Remove</button>
+								<button type="button" className="rr-link" onClick={() => { patch({ image: null, coverShapes: [], coverShape: null }); setShowPic(false) }}>Remove picture</button>
+							</div>
+							<div className="q-pic-body">
+								{q.image && <div className="q-pic-thumb"><Thumb file={q.image} className="w-full h-full" /></div>}
+								<div className="q-pic-actions">
+									<button type="button" className="q-btn" onClick={() => picInput.current.click()}>{q.image ? '🔄 Replace picture' : '⬆ Upload a picture'}</button>
+									{movie.video && <FramePicker video={movie.video} label="🎞 Use a frame from the clip" onPick={(f) => patch({ image: f })} />}
+									<input ref={picInput} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files[0] && patch({ image: e.target.files[0] })} />
+								</div>
 							</div>
 							{q.image && (
-								<div className="mt-3">
-									<div className="flex items-center gap-3 mb-2">
-										<span className={label + ' mb-0'}>Hide part of the picture with presents 🎁</span>
-									</div>
-									<CoverShapeEditor imageFile={q.image} shapes={q.coverShapes || shapesOf(q)} onChange={(shapes) => patch({ coverShapes: shapes, coverShape: null })} />
+								<div className="q-cover">
+									<label className="q-switch">
+										<input type="checkbox" checked={shapes.length > 0} onChange={(e) => patch({ coverShapes: e.target.checked ? [newShape(rectPoly(30, 25, 40, 40))] : [], coverShape: null })} />
+										<span className="track" />
+										<span><b>🎁 Hide part of the picture with presents</b><small>Students can&apos;t see the covered part until you reveal the answer.</small></span>
+									</label>
+									{shapes.length > 0 && <CoverShapeEditor imageFile={q.image} shapes={shapes} onChange={(sh) => patch({ coverShapes: sh, coverShape: null })} />}
 								</div>
 							)}
 						</div>
