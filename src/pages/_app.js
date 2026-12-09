@@ -1,5 +1,6 @@
 import '@/styles/globals.css'
 import '@/styles/show.css'
+import '@/styles/editor.css'
 import { Rubik } from '@next/font/google'
 import Head from 'next/head'
 import { useEffect } from 'react'

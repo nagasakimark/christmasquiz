@@ -5,7 +5,7 @@ import { createFilePlayer } from '@/show/filePlayer'
 import { autoWords, firstTimes, normWord } from '@/show/lyrics'
 import { createPlayer, ytThumb } from '@/show/yt'
 
-const card = 'bg-th-panel border-2 border-white/10 rounded-2xl p-5'
+const card = 'ed-card'
 const label = 'block text-xs font-black uppercase tracking-wide text-th-soft mb-1'
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 

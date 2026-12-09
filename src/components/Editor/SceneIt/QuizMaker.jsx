@@ -1,6 +1,7 @@
 import { shapesOf } from '@/show/Present'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { withBasePath as bp } from '@/helpers/basePath'
 import FramePicker from './FramePicker'
 import CoverShapeEditor from './CoverShapeEditor'
 import ThemePicker from '@/themes/ThemePicker'
@@ -18,16 +19,16 @@ const TONES = {
 	ok: 'bg-th-ok before:bg-th-okd',
 	accent: 'bg-th-accent before:bg-th-accentd',
 	bad: 'bg-th-bad before:bg-th-badd',
-	soft: 'bg-th-panel2 before:bg-th-paneld'
+	soft: 'bg-white border-2 border-th-primary/20 before:bg-th-paneld'
 }
 
 function Btn ({ tone = 'primary', className = '', ...p }) {
-	return <button type="button" {...p} className={`btn-primary ${TONES[tone]} px-5 py-2 font-black uppercase tracking-wide text-sm ${className}`} />
+	return <button type="button" {...p} className={`btn-primary ${TONES[tone]} ${tone === 'soft' ? 'soft-tone' : ''} px-5 py-2 font-bold text-base ${className}`} />
 }
 
-const card = 'bg-th-panel border-2 border-white/10 rounded-2xl p-5'
-const input = 'w-full bg-th-panel2 border-2 border-white/10 focus:border-th-accent outline-none rounded-lg px-3 py-2 text-th-ink placeholder-white/40'
-const label = 'block text-xs font-black uppercase tracking-wide text-th-soft mb-1'
+const card = 'ed-card'
+const input = 'ed-input'
+const label = 'ed-label'
 const hint = 'text-xs text-white/60 mt-1'
 
 function useObjectUrl (file) {
@@ -49,22 +50,20 @@ function Thumb ({ file, className = '' }) {
 
 const STEPS = ['Start', 'Rounds', 'Questions', 'Check & Save']
 
-function Stepper ({ step, setStep, canGo }) {
+function Stepper ({ step, setStep, canGo, counts, visited }) {
 	return (
-		<ol className="flex flex-wrap gap-2 mb-6">
+		<ol className="ed-steps">
 			{STEPS.map((s, i) => {
 				const on = i === step
-				const ok = canGo(i)
+				const bad = counts[i] || 0
+				const done = !on && visited.has(i) && i < 3 && !bad && i < step
 				return (
-					<li key={s}>
-						<button
-							type="button"
-							disabled={!ok}
-							onClick={() => setStep(i)}
-							className={`flex items-center gap-2 px-4 py-2 rounded-full font-black text-sm border-2 transition-all ${on ? 'bg-th-primary text-th-onprimary border-white' : 'bg-black/30 text-th-ink border-white/20 hover:bg-white/10'} ${ok ? '' : 'opacity-40 cursor-not-allowed'}`}
-						>
-							<span className={`w-6 h-6 grid place-items-center rounded-full text-xs ${on ? 'bg-th-ink text-th-panel' : 'bg-white/20'}`}>{i + 1}</span>
-							{s}
+					<li key={s} className="flex items-center">
+						{i > 0 && <span className="ed-bar" />}
+						<button type="button" disabled={!canGo(i)} onClick={() => setStep(i)} className={`ed-step ${on ? 'on' : ''} ${done ? 'done' : ''}`} aria-current={on ? 'step' : undefined}>
+							<span className="n">{done ? '✓' : i + 1}</span>
+							<span className="t">{s}</span>
+							{bad > 0 && <span className="bad" title={`${bad} to fix`}>{bad}</span>}
 						</button>
 					</li>
 				)
@@ -77,34 +76,37 @@ function Stepper ({ step, setStep, canGo }) {
 function StepStart ({ title, setTitle, theme, setTheme, draft, onResume, onOpen, onNew, busy }) {
 	return (
 		<div className="grid gap-5">
+			<div>
+				<h1 className="ed-hello ed-title">Let&apos;s make a quiz!</h1>
+				<p className="ed-sub">Mix movie clips, songs, trivia and True or False rounds. You choose the order, write the questions, and save one file to open in the show.</p>
+			</div>
 			<div className={card}>
-				<h2 className="text-2xl font-black mb-1">🎄 Make a Christmas quiz</h2>
-				<p className="text-white/70 mb-4">Mix four kinds of round: 🎬 <b>movie clips</b> with questions, 🎵 <b>songs</b> where students fill in missing lyrics, ❓ <b>trivia</b> and ⭕ <b>True or False</b>. Put the rounds in the order you want to play them, write the questions, and save one quiz file to open in the show.</p>
-				<label className={label} htmlFor="quiz-title">Quiz name (optional)</label>
+				<label className={label} htmlFor="quiz-title">Quiz name</label>
 				<input id="quiz-title" className={input} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. The Big Christmas Quiz 2026" />
-				<div className="mt-5">
-					<span className={label}>Pick a look</span>
-					<ThemePicker value={theme} onChange={setTheme} label="Quiz theme" />
-					<p className={hint}>You can see the look change on this page. Students will see it in the game.</p>
-				</div>
+				<details className="mt-4">
+					<summary className="cursor-pointer font-semibold text-th-soft select-none">🎨 Colour scheme for the show (optional)</summary>
+					<div className="mt-3">
+						<ThemePicker value={theme} onChange={setTheme} label="Quiz theme" />
+					</div>
+				</details>
 			</div>
 
-			<div className="grid sm:grid-cols-3 gap-4">
-				<button type="button" onClick={onNew} className={`${card} text-left hover:border-th-accent transition-colors`}>
-					<div className="text-3xl mb-2">✨</div>
-					<div className="font-black text-lg">Start a new quiz</div>
-					<div className="text-sm text-white/60">Begin with an empty quiz</div>
+			<div className="grid sm:grid-cols-3 gap-4 ed-list">
+				<button type="button" onClick={onNew} className={`${card} ed-tile text-left`}>
+					<div className="ic">✨</div>
+					<div className="font-bold text-xl">Start a new quiz</div>
+					<div className="text-white/60">Begin with an empty quiz</div>
 				</button>
-				<label className={`${card} text-left hover:border-th-accent transition-colors cursor-pointer ${busy ? 'opacity-50 pointer-events-none' : ''}`}>
-					<div className="text-3xl mb-2">📂</div>
-					<div className="font-black text-lg">{busy ? 'Opening…' : 'Open a saved quiz'}</div>
-					<div className="text-sm text-white/60">Choose a .zip you saved before</div>
+				<label className={`${card} ed-tile text-left ${busy ? 'opacity-50 pointer-events-none' : ''}`}>
+					<div className="ic">📂</div>
+					<div className="font-bold text-xl">{busy ? 'Opening…' : 'Open a saved quiz'}</div>
+					<div className="text-white/60">Choose a .zip you saved before</div>
 					<input type="file" accept=".zip" className="hidden" onChange={onOpen} />
 				</label>
-				<button type="button" disabled={!draft} onClick={onResume} className={`${card} text-left transition-colors ${draft ? 'hover:border-th-accent' : 'opacity-40 cursor-not-allowed'}`}>
-					<div className="text-3xl mb-2">↩️</div>
-					<div className="font-black text-lg">Continue where I left off</div>
-					<div className="text-sm text-white/60">
+				<button type="button" disabled={!draft} onClick={onResume} className={`${card} ed-tile text-left ${draft ? '' : 'opacity-45 pointer-events-none'}`}>
+					<div className="ic">↩️</div>
+					<div className="font-bold text-xl">Continue where I left off</div>
+					<div className="text-white/60">
 						{draft ? `${draft.title || 'Untitled quiz'} · ${draft.movies.length} round${draft.movies.length === 1 ? '' : 's'} · saved ${new Date(draft.savedAt).toLocaleString()}` : 'No automatic draft yet'}
 					</div>
 				</button>
@@ -132,7 +134,7 @@ function MovieCard ({ m, i, count, problems, patch, remove, move }) {
 
 				<div className="flex-1 min-w-0 grid gap-3">
 					<div className="flex items-center gap-2">
-						<span className="w-8 h-8 grid place-items-center rounded-full bg-th-primary text-th-onprimary font-black shrink-0">{i + 1}</span>
+						<span className="ed-num bg-th-primary text-th-onprimary font-black shrink-0 ed-num">{i + 1}</span>
 						<span className="px-2 py-0.5 rounded bg-th-primary text-white text-xs font-black shrink-0">🎬 MOVIE</span>
 						<input className={input} value={m.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Movie title, e.g. Frozen (アナと雪の女王)" aria-label="Movie title" />
 					</div>
@@ -166,8 +168,8 @@ function MovieCard ({ m, i, count, problems, patch, remove, move }) {
 							? <span className="px-3 py-1 rounded-full bg-th-ok text-th-onok text-xs font-black">✓ Ready · {m.questions.length} question{m.questions.length === 1 ? '' : 's'}</span>
 							: problems.map((p, k) => <span key={k} className="px-3 py-1 rounded-full bg-th-bad/25 border border-th-bad text-xs font-bold">{p.text}</span>)}
 						<span className="flex-1" />
-						<button type="button" disabled={i === 0} onClick={() => move(-1)} className="px-2 py-1 rounded bg-black/30 disabled:opacity-30" aria-label="Move up">↑</button>
-						<button type="button" disabled={i === count - 1} onClick={() => move(1)} className="px-2 py-1 rounded bg-black/30 disabled:opacity-30" aria-label="Move down">↓</button>
+						<button type="button" disabled={i === 0} onClick={() => move(-1)} className="ed-iconbtn" aria-label="Move up">↑</button>
+						<button type="button" disabled={i === count - 1} onClick={() => move(1)} className="ed-iconbtn" aria-label="Move down">↓</button>
 						<button type="button" onClick={() => window.confirm(`Delete "${m.title || 'this movie'}" and its questions?`) && remove()} className="px-3 py-1 rounded bg-th-bad/30 hover:bg-th-bad/60 text-sm font-bold">Delete</button>
 					</div>
 				</div>
@@ -182,12 +184,12 @@ function TriviaCard ({ m, i, count, patch, move, remove }) {
 	return (
 		<div className={`${card} border-th-info/60`}>
 			<div className="flex flex-wrap items-center gap-2">
-				<span className="w-8 h-8 grid place-items-center rounded-full bg-th-info text-white font-black shrink-0">{i + 1}</span>
+				<span className="ed-num bg-th-info text-white font-black shrink-0">{i + 1}</span>
 				<span className="px-2 py-0.5 rounded bg-th-info text-white text-xs font-black">{tf ? '⭕ TRUE OR FALSE' : '❓ TRIVIA'}</span>
 				<input className={`${input} flex-1 min-w-[12rem]`} value={m.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Topic, e.g. Christmas Around the World" aria-label="Round topic" />
 				<span className="px-3 py-1 rounded-full bg-black/30 text-xs font-black">{m.questions.length} question{m.questions.length === 1 ? '' : 's'}</span>
-				<button type="button" disabled={i === 0} onClick={() => move(-1)} className="px-2 py-1 rounded bg-black/30 disabled:opacity-30" aria-label="Move up">↑</button>
-				<button type="button" disabled={i === count - 1} onClick={() => move(1)} className="px-2 py-1 rounded bg-black/30 disabled:opacity-30" aria-label="Move down">↓</button>
+				<button type="button" disabled={i === 0} onClick={() => move(-1)} className="ed-iconbtn" aria-label="Move up">↑</button>
+				<button type="button" disabled={i === count - 1} onClick={() => move(1)} className="ed-iconbtn" aria-label="Move down">↓</button>
 				<button type="button" onClick={() => window.confirm(`Delete the ${name} round "${m.title || 'untitled'}"?`) && remove()} className="px-3 py-1 rounded bg-th-bad/30 hover:bg-th-bad/60 text-sm font-bold">Delete</button>
 			</div>
 			<p className={hint}>{tf ? 'Write sentences that are true or false, with an optional picture, in the next step.' : 'Questions with 4 answers, and an optional picture. Write them in the next step.'}</p>
@@ -199,46 +201,51 @@ function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, addTf, pic
 	const [over, setOver] = useState(false)
 	const pick = useRef(null)
 	const full = movies.length >= MAX_MOVIES
-	const tile = `${card} text-left hover:border-th-accent transition-colors ${full ? 'opacity-50 pointer-events-none' : ''}`
+	const tile = `${card} ed-tile text-left ${full ? 'opacity-50 pointer-events-none' : ''}`
 	return (
 		<div className="grid gap-4">
-			<p className="text-white/70">Add rounds, then use ↑ ↓ to put them in your running order. In the show you can play them in this order, or let the class pick presents from a board.</p>
+			<div>
+				<h1 className="ed-hello ed-title">Add your rounds</h1>
+				<p className="ed-sub">Click a round type to add it, then use the ↑ ↓ buttons to put the rounds in running order. In the show you can play them in order or let the class pick presents from a board.</p>
+			</div>
 			<div className="grid sm:grid-cols-3 gap-4">
 				<div
 					onDragOver={(e) => { e.preventDefault(); setOver(true) }}
 					onDragLeave={() => setOver(false)}
 					onDrop={(e) => { e.preventDefault(); setOver(false); addFiles(e.dataTransfer.files) }}
 					onClick={() => !full && pick.current.click()}
-					className={`${tile} cursor-pointer border-dashed ${over ? 'border-th-accent bg-th-accent/10' : ''}`}
+					className={`${tile} border-dashed ${over ? 'border-th-accent bg-th-accent/10' : ''}`}
 				>
-					<div className="text-3xl mb-2">🎬</div>
-					<div className="font-black text-lg">Movie clips</div>
+					<div className="ic">🎬</div>
+					<div className="font-bold text-lg">Movie clips</div>
 					<div className="text-sm text-white/60">{preparing ? 'Getting posters ready…' : 'Drop video clips here or click. One clip = one round.'}</div>
 					<input ref={pick} type="file" accept="video/*" multiple className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
 				</div>
 				<button type="button" onClick={pickSong} className={tile}>
-					<div className="text-3xl mb-2">🎵</div>
-					<div className="font-black text-lg">A song</div>
+					<div className="ic">🎵</div>
+					<div className="font-bold text-lg">A song</div>
 					<div className="text-sm text-white/60">Upload a video with subtitles, or use your song lists. Students fill in missing words.</div>
 				</button>
 				<button type="button" onClick={addTrivia} className={tile}>
-					<div className="text-3xl mb-2">❓</div>
-					<div className="font-black text-lg">Trivia round</div>
+					<div className="ic">❓</div>
+					<div className="font-bold text-lg">Trivia round</div>
 					<div className="text-sm text-white/60">Quiz questions on a topic, with optional pictures.</div>
 				</button>
 				<button type="button" onClick={addTf} className={tile}>
-					<div className="text-3xl mb-2">⭕</div>
-					<div className="font-black text-lg">True or False</div>
+					<div className="ic">⭕</div>
+					<div className="font-bold text-lg">True or False</div>
 					<div className="text-sm text-white/60">Students decide if each sentence is true or false.</div>
 				</button>
 				<button type="button" onClick={pickStanding} className={tile}>
-					<div className="text-3xl mb-2">🧍</div>
-					<div className="font-black text-lg">Last one standing</div>
+					<div className="ic">🧍</div>
+					<div className="font-bold text-lg">Last one standing</div>
 					<div className="text-sm text-white/60">Teams sit down when their word is sung. Last team standing wins.</div>
 				</button>
 			</div>
 			{full && <p className="font-bold">Maximum {MAX_MOVIES} rounds.</p>}
 
+			{movies.length === 0 && <div className={`${card} ed-empty`}><div className="big">🎁</div><div className="font-semibold text-lg">No rounds yet</div><div>Pick a round type above to get started.</div></div>}
+			{movies.length > 0 && <h2 className="ed-title text-2xl text-th-primary -mb-1">Your running order</h2>}
 			{movies.map((m, i) => {
 				const problems = issues.filter((x) => x.level === 'error' && x.movie === i && x.question === null && !x.text.startsWith('Needs at least one question'))
 				const common = { m, i, count: movies.length, remove: () => removeMovie(i), move: (d) => moveMovie(i, d) }
@@ -259,7 +266,7 @@ function QuestionCard ({ q, j, movie, patch, remove, duplicate }) {
 	return (
 		<div className={card}>
 			<div className="flex items-center gap-2 mb-3">
-				<span className="px-3 py-1 rounded-full bg-th-accent text-th-onaccent font-black text-sm">Question {j + 1}</span>
+				<span className="ed-num bg-th-accent text-th-onaccent">{j + 1}</span><span className="font-semibold">Question {j + 1}</span>
 				<span className="flex-1" />
 				<button type="button" onClick={duplicate} className="text-sm text-th-soft font-bold hover:underline">Duplicate</button>
 				<button type="button" onClick={() => window.confirm('Delete this question?') && remove()} className="text-sm text-th-badl font-bold hover:underline">Delete</button>
@@ -270,18 +277,19 @@ function QuestionCard ({ q, j, movie, patch, remove, duplicate }) {
 
 			<div className="flex items-baseline justify-between mt-4">
 				<label className={label}>Answers</label>
-				<span className="text-xs text-white/60">Click the circle next to the correct one</span>
+				<span className="text-sm text-white/60">Tick the circle next to the correct answer</span>
 			</div>
 			<div className="grid sm:grid-cols-2 gap-2">
 				{movie.kind === 'tf' && q.answers.map((a, k) => (
-					<label key={a} className={`flex items-center gap-2 rounded-lg border-2 px-3 py-2 cursor-pointer font-black ${q.correct === k ? 'border-th-okl bg-th-ok/25' : 'border-white/10 bg-th-panel2'}`}>
+					<label key={a} className={`ed-ans font-bold text-lg ${q.correct === k ? 'border-th-okl !bg-th-ok/15' : ''}`}>
 						<input type="radio" name={`correct-${q.id}`} checked={q.correct === k} onChange={() => patch({ correct: k })} className="w-5 h-5" />{a}
 					</label>
 				))}
 				{movie.kind !== 'tf' && q.answers.map((a, k) => {
 					const right = q.correct === k
 					return (
-						<label key={k} className={`flex items-center gap-2 rounded-lg border-2 px-2 py-1 cursor-pointer transition-colors ${right ? 'border-th-okl bg-th-ok/25' : 'border-white/10 bg-th-panel2'}`}>
+						<label key={k} className={`ed-ans ${right ? 'border-th-okl !bg-th-ok/15' : ''}`}>
+							<span className="ed-let" style={{ '--lc': ['#e0283f', '#1fa463', '#2b6fd6', '#f2a516'][k] }}>{'ABCD'[k]}</span>
 							<input type="radio" name={`correct-${q.id}`} checked={right} onChange={() => patch({ correct: k })} className="w-5 h-5 shrink-0" aria-label={`Answer ${k + 1} is correct`} />
 							<input
 								className="flex-1 min-w-0 bg-transparent outline-none py-1 text-th-ink placeholder-white/40"
@@ -290,7 +298,7 @@ function QuestionCard ({ q, j, movie, patch, remove, duplicate }) {
 								placeholder={`Answer ${'ABCD'[k]}`}
 								aria-label={`Answer ${'ABCD'[k]}`}
 							/>
-							{right && <span className="text-xs font-black text-th-okl shrink-0">✓ CORRECT</span>}
+							{right && <span className="text-xs font-bold text-th-okl shrink-0">✓ CORRECT</span>}
 						</label>
 					)
 				})}
@@ -331,6 +339,10 @@ function StepQuestions ({ movies, active, setActive, issues, addQuestion, patchQ
 	if (!m) return <div className={card}>Add a round first.</div>
 	return (
 		<div className="grid gap-4">
+			<div>
+				<h1 className="ed-hello ed-title">Write the questions</h1>
+				<p className="ed-sub">Choose a round, then fill in each question. ⚠️ means something still needs fixing.</p>
+			</div>
 			<div className="flex flex-wrap gap-2">
 				{movies.map((mv, i) => {
 					const bad = issues.some((x) => x.level === 'error' && x.movie === i && x.question !== null)
@@ -339,7 +351,7 @@ function StepQuestions ({ movies, active, setActive, issues, addQuestion, patchQ
 							key={mv.id}
 							type="button"
 							onClick={() => setActive(i)}
-							className={`px-4 py-2 rounded-full font-black text-sm border-2 ${i === active ? 'bg-th-primary text-th-onprimary border-white' : 'bg-black/30 border-white/20 hover:bg-white/10'}`}
+							className={`ed-pill ${i === active ? 'on' : ''}`}
 						>
 							{i + 1}. {KIND_ICON[mv.kind || 'movie']} {mv.title || (mv.kind === 'trivia' ? 'Trivia' : mv.kind === 'tf' ? 'True or False' : 'Untitled')} <span className="opacity-70">({mv.kind === 'standing' ? mv.words.length : mv.questions.length})</span>{bad ? ' ⚠️' : ''}
 						</button>
@@ -347,7 +359,7 @@ function StepQuestions ({ movies, active, setActive, issues, addQuestion, patchQ
 				})}
 			</div>
 			{(m.kind === 'music' || m.kind === 'standing') && <MusicQuestions m={m} issues={issues.filter((x) => x.movie === active && (x.question !== null || m.kind === 'standing'))} patch={(p) => patchMovie(active, p)} />}
-			{m.kind !== 'music' && m.kind !== 'standing' && m.questions.length === 0 && <div className={`${card} text-center text-white/70`}>No questions in this round yet. Add the first one below.</div>}
+			{m.kind !== 'music' && m.kind !== 'standing' && m.questions.length === 0 && <div className={`${card} ed-empty`}><div className="big">✏️</div><div className="font-semibold text-lg">No questions in this round yet</div><div>Add the first one below.</div></div>}
 			{m.kind !== 'music' && m.kind !== 'standing' && m.questions.map((q, j) => (
 				<QuestionCard
 					key={q.id}
@@ -375,7 +387,7 @@ function StepSave ({ movies, issues, compress, setCompress, onSave, saving, prog
 	return (
 		<div className="grid gap-4">
 			<div className={card}>
-				<h2 className="text-2xl font-black mb-1">{errors.length ? `${errors.length} thing${errors.length === 1 ? '' : 's'} to fix` : '✅ Your quiz is ready to save'}</h2>
+				<h2 className="mb-1">{errors.length ? `${errors.length} thing${errors.length === 1 ? '' : 's'} to fix` : '✅ Your quiz is ready to save'}</h2>
 				<p className="text-white/70">{movies.length} round{movies.length === 1 ? '' : 's'} · {qCount} question{qCount === 1 ? '' : 's'}{bytes ? ` · clips total ${formatBytes(bytes)}` : ''}</p>
 
 				{[...errors, ...warns].length > 0 && (
@@ -433,6 +445,9 @@ export default function QuizMaker () {
 	const [draftSavedAt, setDraftSavedAt] = useState(null)
 	const [songFor, setSongFor] = useState(null) // null | 'new' | round index to change
 	const dirty = useRef(false)
+	const [visited, setVisited] = useState(() => new Set([0]))
+	useEffect(() => { setVisited((v) => (v.has(step) ? v : new Set(v).add(step))) }, [step])
+	useEffect(() => { document.body.classList.add('in-editor'); return () => document.body.classList.remove('in-editor') }, [])
 
 	const issues = validate(movies)
 
@@ -518,15 +533,22 @@ export default function QuizMaker () {
 
 	const canGo = (i) => i < 2 || movies.length > 0
 
-	return (
-		<div className="max-w-5xl mx-auto px-4 py-6 text-th-ink">
-			<div className="flex flex-wrap items-center gap-3 mb-4">
-				<h1 className="text-3xl font-black flex-1">🎄 Christmas Quiz Maker</h1>
-				{draftSavedAt && <span className="text-xs text-white/60">Draft saved ✓</span>}
-				<Link href="/" className="px-4 py-2 rounded-lg bg-black/30 hover:bg-white/10 text-sm font-bold">← Home</Link>
-			</div>
-			<Stepper step={step} setStep={setStep} canGo={canGo} />
+	const counts = [0, issues.filter((x) => x.level === 'error' && x.question === null).length, issues.filter((x) => x.level === 'error' && x.question !== null).length, 0]
+	const qTotal = movies.reduce((n, m) => n + (m.questions ? m.questions.length : 0), 0)
 
+	return (
+		<div className="ed text-th-ink">
+			<div className="ed-bg" style={{ '--bg': `url(${bp('/scenes/village.jpg')})` }} />
+			<header className="ed-top">
+				<div className="ed-top-in">
+					<div className="ed-logo ed-title">🎄 Quiz Maker<small>THE BIG CHRISTMAS QUIZ</small></div>
+					<Stepper step={step} setStep={setStep} canGo={canGo} counts={counts} visited={visited} />
+					{draftSavedAt && <span className="ed-saved">✓ Draft saved</span>}
+					<Link href="/" className="ed-home">← Home</Link>
+				</div>
+			</header>
+			<main className="ed-main">
+			<div key={step} className="ed-stage">
 			{step === 0 && <StepStart title={title} setTitle={(v) => touch(() => setTitle(v))} theme={theme} setTheme={(id) => touch(() => setTheme(id))} draft={draft} onResume={resume} onOpen={openZip} onNew={() => setStep(1)} busy={opening} />}
 			{step === 1 && (
 				<StepMovies
@@ -559,6 +581,7 @@ export default function QuizMaker () {
 			)}
 			{step === 3 && <StepSave movies={movies} issues={issues} compress={compress} setCompress={setCompress} onSave={save} saving={saving} progress={progress} savedName={savedName} goFix={goFix} />}
 
+			</div>
 			{songFor !== null && (
 				<SongPicker
 					onClose={() => setSongFor(null)}
@@ -570,13 +593,19 @@ export default function QuizMaker () {
 					}}
 				/>
 			)}
-			<div className="flex justify-between mt-8">
-				<Btn tone="soft" disabled={step === 0} onClick={() => setStep(step - 1)}>← Back</Btn>
-				{step < 3 && <Btn tone="primary" disabled={!canGo(step + 1)} onClick={() => setStep(step + 1)}>Next →</Btn>}
+			<div className="mt-10 text-center">
+				<button type="button" className="text-sm font-semibold text-white/60 underline" onClick={() => window.confirm('Clear the automatic draft saved in this browser?') && clearDraft().then(() => setDraft(null))}>Clear saved draft</button>
 			</div>
-			<div className="mt-6 text-center">
-				<Btn tone="soft" className="text-xs" onClick={() => window.confirm('Clear the automatic draft saved in this browser?') && clearDraft().then(() => setDraft(null))}>Clear saved draft</Btn>
-			</div>
+			</main>
+			<footer className="ed-foot">
+				<div className="ed-foot-in">
+					<Btn tone="soft" className={step === 0 ? 'invisible' : ''} onClick={() => setStep(step - 1)}>← Back</Btn>
+					<div className="ed-foot-mid">{movies.length} round{movies.length === 1 ? '' : 's'} · {qTotal} question{qTotal === 1 ? '' : 's'}{issues.some((x) => x.level === 'error') ? ` · ${issues.filter((x) => x.level === 'error').length} to fix` : movies.length ? ' · looking good ✓' : ''}</div>
+					{step < 3
+						? <Btn tone="primary" disabled={!canGo(step + 1)} onClick={() => setStep(step + 1)}>{step === 2 ? 'Check & save →' : 'Next →'}</Btn>
+						: <Btn tone="ok" disabled={issues.some((x) => x.level === 'error') || saving || !movies.length} onClick={save}>{saving ? '⏳ Saving…' : '⬇ Save quiz file'}</Btn>}
+				</div>
+			</footer>
 		</div>
 	)
 }

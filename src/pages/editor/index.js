@@ -3,7 +3,7 @@ import QuizMaker from '@/components/Editor/SceneIt/QuizMaker'
 
 export default function EditorPage () {
 	return (
-		<div className="min-h-screen bg-th-surface text-white font-sans">
+		<div>
 			<Head>
 				<title>Quiz Maker</title>
 			</Head>
