@@ -73,14 +73,24 @@ function Stepper ({ step, setStep, canGo, counts, visited }) {
 	)
 }
 
+function StepGuide ({ n, title, steps, children }) {
+	return (
+		<div className="ed-guide">
+			<div className="g-badge"><small>STEP</small><b>{n}</b><small>OF 4</small></div>
+			<div className="g-text">
+				<h1 className="ed-title">{title}</h1>
+				{children && <p>{children}</p>}
+				<ol>{steps.map((t, i) => <li key={i}><span>{i + 1}</span>{t}</li>)}</ol>
+			</div>
+		</div>
+	)
+}
+
 // ---------- step 1: start ----------
 function StepStart ({ title, setTitle, theme, setTheme, draft, onResume, onOpen, onNew, busy }) {
 	return (
 		<div className="grid gap-5">
-			<div>
-				<h1 className="ed-hello ed-title">Let&apos;s make a quiz!</h1>
-				<p className="ed-sub">Mix movie clips, songs, trivia and True or False rounds. You choose the order, write the questions, and save one file to open in the show.</p>
-			</div>
+			<StepGuide n={1} title="Let's make a quiz!" steps={['Name your quiz', 'Add rounds', 'Write questions', 'Save the file']}>You can mix movie clips, songs, trivia and True or False rounds. Start a new quiz below, or open one you saved before.</StepGuide>
 			<div className={card}>
 				<label className={label} htmlFor="quiz-title">Quiz name</label>
 				<input id="quiz-title" className={input} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. The Big Christmas Quiz 2026" />
@@ -199,39 +209,36 @@ function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, addTf, pic
 	const tile = `${card} ed-tile text-left ${full ? 'opacity-50 pointer-events-none' : ''}`
 	return (
 		<div className="grid gap-4">
-			<div>
-				<h1 className="ed-hello ed-title">Add your rounds</h1>
-				<p className="ed-sub">Click a round type to add it, then drag ⋮⋮ (or use ↑ ↓) to put the rounds in running order. In the show you can play them in order or let the class pick presents from a board.</p>
-			</div>
+			<StepGuide n={2} title="Add your rounds" steps={['Click a round type to add it', 'Give it a name', 'Drag ⋮⋮ to put rounds in order']}>A round is one movie clip, one song, or one set of questions. You write the questions in the next step.</StepGuide>
 			<div className="grid sm:grid-cols-3 gap-4">
 				<div
 					onDragOver={(e) => { e.preventDefault(); setOver(true) }}
 					onDragLeave={() => setOver(false)}
 					onDrop={(e) => { e.preventDefault(); setOver(false); addFiles(e.dataTransfer.files) }}
 					onClick={() => !full && pick.current.click()}
-					className={`${tile} border-dashed ${over ? 'border-th-accent bg-th-accent/10' : ''}`}
+					style={{ '--k': '#d62839' }} className={`${tile} border-dashed ${over ? 'border-th-accent bg-th-accent/10' : ''}`}
 				>
 					<div className="ic">🎬</div>
 					<div className="font-bold text-lg">Movie clips</div>
 					<div className="text-sm text-white/60">{preparing ? 'Getting posters ready…' : 'Drop video clips here or click. One clip = one round.'}</div>
 					<input ref={pick} type="file" accept="video/*" multiple className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
 				</div>
-				<button type="button" onClick={pickSong} className={tile}>
+				<button type="button" onClick={pickSong} className={tile} style={{ '--k': '#1fa463' }}>
 					<div className="ic">🎵</div>
 					<div className="font-bold text-lg">A song</div>
 					<div className="text-sm text-white/60">Upload a video with subtitles, or use your song lists. Students fill in missing words.</div>
 				</button>
-				<button type="button" onClick={addTrivia} className={tile}>
+				<button type="button" onClick={addTrivia} className={tile} style={{ '--k': '#2b6fd6' }}>
 					<div className="ic">❓</div>
 					<div className="font-bold text-lg">Trivia round</div>
 					<div className="text-sm text-white/60">Quiz questions on a topic, with optional pictures.</div>
 				</button>
-				<button type="button" onClick={addTf} className={tile}>
+				<button type="button" onClick={addTf} className={tile} style={{ '--k': '#8a3fb0' }}>
 					<div className="ic">⭕</div>
 					<div className="font-bold text-lg">True or False</div>
 					<div className="text-sm text-white/60">Students decide if each sentence is true or false.</div>
 				</button>
-				<button type="button" onClick={pickStanding} className={tile}>
+				<button type="button" onClick={pickStanding} className={tile} style={{ '--k': '#0e8a8a' }}>
 					<div className="ic">🧍</div>
 					<div className="font-bold text-lg">Last one standing</div>
 					<div className="text-sm text-white/60">Teams sit down when their word is sung. Last team standing wins.</div>
@@ -334,10 +341,7 @@ function StepQuestions ({ movies, active, setActive, issues, addQuestion, patchQ
 	if (!m) return <div className={card}>Add a round first.</div>
 	return (
 		<div className="grid gap-4">
-			<div>
-				<h1 className="ed-hello ed-title">Write the questions</h1>
-				<p className="ed-sub">Choose a round, then fill in each question. ⚠️ means something still needs fixing.</p>
-			</div>
+			<StepGuide n={3} title="Write the questions" steps={['Pick a round below', 'Type the question and answers', 'Tick the correct answer']}>⚠️ next to a round means something is still missing.</StepGuide>
 			<div className="flex flex-wrap gap-2">
 				{movies.map((mv, i) => {
 					const bad = issues.some((x) => x.level === 'error' && x.movie === i && x.question !== null)
@@ -381,6 +385,7 @@ function StepSave ({ movies, issues, compress, setCompress, onSave, saving, prog
 	const where = (x) => (x.movie === null ? 'Quiz' : `Round ${x.movie + 1} ${KN[movies[x.movie]?.kind || 'movie']}${movies[x.movie] && movies[x.movie].title ? ` (${movies[x.movie].title})` : ''}${x.question !== null ? `, question ${x.question + 1}` : ''}`)
 	return (
 		<div className="grid gap-4">
+			<StepGuide n={4} title="Check & save" steps={['Fix anything marked ⚠', 'Save the quiz file', 'Open it in the show']}>Everything is saved as one file. Your quiz is also kept automatically in this browser as a draft.</StepGuide>
 			<div className={card}>
 				<h2 className="mb-1">{errors.length ? `${errors.length} thing${errors.length === 1 ? '' : 's'} to fix` : '✅ Your quiz is ready to save'}</h2>
 				<p className="text-white/70">{movies.length} round{movies.length === 1 ? '' : 's'} · {qCount} question{qCount === 1 ? '' : 's'}{bytes ? ` · clips total ${formatBytes(bytes)}` : ''}</p>

@@ -147,3 +147,56 @@ body.in-editor [aria-hidden="true"] > .th-particle, body.in-editor .th-corner { 
 .rr-thumb button { font-weight: 600; color: #0e6b3d; background: rgb(31 164 99 / .1); border-radius: 999px; padding: 4px 12px; font-size: 14px; border: 0; cursor: pointer; text-align: center; }
 .rr-thumb button:hover { background: rgb(31 164 99 / .2); }
 .rr-thumb .mt-2 { margin-top: 0; }
+
+/* =====================================================================
+   CONTRAST + CALMER LAYOUT (overrides the softer first pass above)
+   ===================================================================== */
+.ed-bg { background: linear-gradient(rgba(9, 62, 36, .90), rgba(6, 40, 24, .94)), var(--bg) center / cover; }
+.ed-main { padding-top: 26px; }
+/* what-to-do banner at the top of every step */
+.ed-guide { display: flex; gap: 18px; align-items: center; background: #fff; border-radius: 24px; padding: 16px 22px; box-shadow: 0 6px 0 rgba(0,0,0,.18), 0 18px 40px rgba(0,0,0,.28); margin-bottom: 4px; }
+.ed-guide .g-badge { flex: none; width: 74px; height: 74px; border-radius: 22px; background: #d62839; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 5px 0 #9c1029; line-height: 1; }
+.ed-guide .g-badge small { font-size: 11px; font-weight: 700; letter-spacing: .12em; opacity: .85; }
+.ed-guide .g-badge b { font-family: 'Luckiest Guy', sans-serif; font-weight: 400; font-size: 34px; margin: 2px 0; }
+.ed-guide h1 { margin: 0; font-size: 32px; line-height: 1.05; color: #9c1029; }
+.ed-guide p { margin: 4px 0 0; color: rgb(58 31 20 / .8); font-size: 16px; }
+.ed-guide ol { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.ed-guide li { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 15px; color: #0e6b3d; }
+.ed-guide li span { width: 22px; height: 22px; border-radius: 50%; background: #1fa463; color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+@media (max-width: 640px) { .ed-guide .g-badge { display: none; } }
+
+/* cards: plain white, lifted off the dark green; fields tinted so they stand out inside */
+.ed .ed-card, .ed .ed-round { background: #fff; border-color: transparent; box-shadow: 0 6px 0 rgba(0,0,0,.18), 0 18px 40px rgba(0,0,0,.28); }
+.ed .ed-round { border-left-width: 12px; border-left-color: var(--k); border-top-color: transparent; border-right-color: transparent; border-bottom-color: transparent; }
+.ed .ed-round:hover { box-shadow: 0 6px 0 rgba(0,0,0,.2), 0 22px 44px rgba(0,0,0,.34); }
+.ed .ed-input { background: #fff6e0; border: 2px solid rgb(120 70 30 / .35); }
+.ed .ed-input:focus { background: #fff; }
+.ed .ed-ans { background: #fff6e0; border-color: rgb(120 70 30 / .3); }
+.ed .ed-label { color: #9c1029; }
+.ed .ed-card h2 { font-size: 30px; }
+.ed .text-white\/60 { color: rgb(58 31 20 / .75); } .ed .text-white\/70 { color: rgb(58 31 20 / .85); }
+.ed h2.ed-title.text-th-primary, .ed .ed-list-title { color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.35); }
+
+/* round-type tiles: one clear coloured "add" button each */
+.ed .ed-tile[style*="--k"] { border-top: 10px solid var(--k); padding-top: 14px; }
+.ed .ed-tile[style*="--k"]::after { content: "＋ Add"; margin-top: 10px; align-self: flex-start; padding: 5px 16px; border-radius: 999px; background: var(--k); color: #fff; font-weight: 700; font-size: 15px; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+.ed .ed-tile[style*="--k"]:first-child::after { content: "＋ Choose video clips"; }
+.ed .ed-tile:hover { border-color: transparent; }
+.ed .ed-tile[style*="--k"]:hover { border-top-color: var(--k); }
+
+/* fewer buttons: round controls appear when you hover or focus a card; extra links are plain text */
+@media (hover: hover) {
+  .ed .ed-round .rr-side { opacity: 0; transition: opacity .15s; }
+  .ed .ed-round:hover .rr-side, .ed .ed-round:focus-within .rr-side { opacity: 1; }
+}
+.rr-link, .rr-thumb button { background: transparent; color: #0e6b3d; text-decoration: underline; text-underline-offset: 3px; padding: 2px 0; text-align: left; }
+.rr-link:hover, .rr-thumb button:hover { background: transparent; color: #d62839; }
+.rr-kind { font-size: 13px; }
+.rr-chip.info { background: #f1e6d0; }
+.rr-seg { background: #f1e6d0; } .rr-seg label:has(input:checked) { background: #d62839; color: #fff; box-shadow: 0 3px 0 #9c1029; }
+.ed .ed-pill { background: #fff; border-color: transparent; box-shadow: 0 3px 0 rgba(0,0,0,.2); color: #3a1f14; }
+.ed .ed-pill.on { background: #d62839; box-shadow: 0 4px 0 #6e0c1c; }
+.ed .ed-empty { color: #3a1f14; }
+.ed .btn-primary.soft-tone { color: #3a1f14; border-color: transparent; }
+.ed-foot { border-top-color: #d62839; }
+.ed-foot-mid { color: #3a1f14; }
