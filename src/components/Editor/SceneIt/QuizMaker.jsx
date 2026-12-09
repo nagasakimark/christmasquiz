@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { withBasePath as bp } from '@/helpers/basePath'
 import FramePicker from './FramePicker'
 import CoverShapeEditor from './CoverShapeEditor'
+import RoundShell from './RoundShell'
 import ThemePicker from '@/themes/ThemePicker'
 import { useTheme } from '@/themes/useTheme'
 import { isTheme } from '@/themes/themes'
@@ -116,89 +117,83 @@ function StepStart ({ title, setTitle, theme, setTheme, draft, onResume, onOpen,
 }
 
 // ---------- step 2: movies ----------
-function MovieCard ({ m, i, count, problems, patch, remove, move }) {
+function MovieCard ({ m, i, count, problems, patch, remove, move, drag }) {
 	const posterInput = useRef(null)
 	const coverInput = useRef(null)
 	const videoInput = useRef(null)
+	const q = m.questions.length
 	return (
-		<div className={`${card} ${problems.length ? 'border-th-bad/60' : 'border-th-ok/50'}`}>
-			<div className="flex gap-4 flex-col sm:flex-row">
-				<div className="sm:w-48 shrink-0">
-					<Thumb file={m.poster} className="w-full h-28 rounded-lg" />
-					<div className="flex flex-col gap-1 mt-2 items-start">
-						<button type="button" onClick={() => posterInput.current.click()} className="text-sm text-th-soft font-bold hover:underline">Change poster picture</button>
-						<FramePicker video={m.video} label="🎞 Poster from a video frame" onPick={(f) => patch({ poster: f })} />
-					</div>
-					<input ref={posterInput} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files[0] && patch({ poster: e.target.files[0] })} />
-				</div>
-
-				<div className="flex-1 min-w-0 grid gap-3">
-					<div className="flex items-center gap-2">
-						<span className="ed-num bg-th-primary text-th-onprimary font-black shrink-0 ed-num">{i + 1}</span>
-						<span className="px-2 py-0.5 rounded bg-th-primary text-white text-xs font-black shrink-0">🎬 MOVIE</span>
-						<input className={input} value={m.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Movie title, e.g. Frozen (アナと雪の女王)" aria-label="Movie title" />
-					</div>
-					<p className={hint}>Tip: put Japanese in (brackets) after a word to show it small above the English.</p>
-
-					<div className="flex flex-wrap items-center gap-3 text-sm">
-						<span className="font-bold">🎬 {m.video ? `${m.video.name} · ${formatBytes(m.video.size)}` : 'No video clip yet'}</span>
-						<button type="button" onClick={() => videoInput.current.click()} className="text-th-soft font-bold hover:underline">{m.video ? 'Replace clip' : 'Add clip'}</button>
-						<input ref={videoInput} type="file" accept="video/*" className="hidden" onChange={async (e) => {
-							const f = e.target.files[0]
-							if (!f) return
-							patch({ video: f })
-							if (!m.poster) patch({ poster: await grabFrame(f) })
-						}} />
-					</div>
-
-					<div className="flex flex-wrap items-center gap-3 text-sm">
-						<span className="font-bold">Cover shown before the reveal:</span>
-						<label className="flex items-center gap-1 cursor-pointer"><input type="radio" checked={m.coveredImageBlurred} onChange={() => patch({ coveredImageBlurred: true })} /> Blurred poster (easy)</label>
-						<label className="flex items-center gap-1 cursor-pointer"><input type="radio" checked={!m.coveredImageBlurred} onChange={() => patch({ coveredImageBlurred: false })} /> My own picture</label>
-						{!m.coveredImageBlurred && (
-							<>
-								<button type="button" onClick={() => coverInput.current.click()} className="text-th-soft font-bold hover:underline">{m.coveredImage ? m.coveredImage.name : 'Choose picture'}</button>
-								<input ref={coverInput} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files[0] && patch({ coveredImage: e.target.files[0] })} />
-							</>
-						)}
-					</div>
-
-					<div className="flex flex-wrap items-center gap-2">
-						{problems.length === 0
-							? <span className="px-3 py-1 rounded-full bg-th-ok text-th-onok text-xs font-black">✓ Ready · {m.questions.length} question{m.questions.length === 1 ? '' : 's'}</span>
-							: problems.map((p, k) => <span key={k} className="px-3 py-1 rounded-full bg-th-bad/25 border border-th-bad text-xs font-bold">{p.text}</span>)}
-						<span className="flex-1" />
-						<button type="button" disabled={i === 0} onClick={() => move(-1)} className="ed-iconbtn" aria-label="Move up">↑</button>
-						<button type="button" disabled={i === count - 1} onClick={() => move(1)} className="ed-iconbtn" aria-label="Move down">↓</button>
-						<button type="button" onClick={() => window.confirm(`Delete "${m.title || 'this movie'}" and its questions?`) && remove()} className="px-3 py-1 rounded bg-th-bad/30 hover:bg-th-bad/60 text-sm font-bold">Delete</button>
-					</div>
-				</div>
+		<RoundShell
+			kind="movie" i={i} count={count} move={move} drag={drag}
+			remove={() => window.confirm(`Delete "${m.title || 'this movie'}" and its questions?`) && remove()}
+			status={problems.map((p) => p.text)}
+			chips={<span className="rr-chip info">{q} question{q === 1 ? '' : 's'}</span>}
+			title={<input className={input} value={m.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Movie title, e.g. Frozen (アナと雪の女王)" aria-label="Movie title" />}
+		>
+			<div className="rr-thumb">
+				<div className="pic">{m.poster ? <Thumb file={m.poster} /> : 'No poster yet'}</div>
+				<button type="button" className="rr-link" onClick={() => posterInput.current.click()}>🖼 Change poster</button>
+				<FramePicker video={m.video} label="🎞 Poster from a video frame" onPick={(f) => patch({ poster: f })} />
+				<input ref={posterInput} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files[0] && patch({ poster: e.target.files[0] })} />
 			</div>
-		</div>
+			<div className="rr-fields">
+				<div className="rr-row">
+					<span className="font-semibold">🎬 {m.video ? `${m.video.name} · ${formatBytes(m.video.size)}` : 'No video clip yet'}</span>
+					<button type="button" className="rr-link" onClick={() => videoInput.current.click()}>{m.video ? 'Replace clip' : '＋ Add clip'}</button>
+					<input ref={videoInput} type="file" accept="video/*" className="hidden" onChange={async (e) => {
+						const f = e.target.files[0]
+						if (!f) return
+						patch({ video: f })
+						if (!m.poster) patch({ poster: await grabFrame(f) })
+					}} />
+				</div>
+				<div className="rr-row">
+					<span className="font-semibold">Before the reveal, show:</span>
+					<span className="rr-seg">
+						<label><input type="radio" checked={m.coveredImageBlurred} onChange={() => patch({ coveredImageBlurred: true })} />Blurred poster</label>
+						<label><input type="radio" checked={!m.coveredImageBlurred} onChange={() => patch({ coveredImageBlurred: false })} />My own picture</label>
+					</span>
+					{!m.coveredImageBlurred && (
+						<>
+							<button type="button" className="rr-link" onClick={() => coverInput.current.click()}>{m.coveredImage ? m.coveredImage.name : 'Choose picture'}</button>
+							<input ref={coverInput} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files[0] && patch({ coveredImage: e.target.files[0] })} />
+						</>
+					)}
+				</div>
+				<p className="rr-note">Tip: put Japanese in (brackets) after a word to show it small above the English.</p>
+			</div>
+		</RoundShell>
 	)
 }
 
-function TriviaCard ({ m, i, count, patch, move, remove }) {
+function TriviaCard ({ m, i, count, patch, move, remove, drag }) {
 	const tf = m.kind === 'tf'
 	const name = tf ? 'True or False' : 'trivia'
+	const q = m.questions.length
 	return (
-		<div className={`${card} border-th-info/60`}>
-			<div className="flex flex-wrap items-center gap-2">
-				<span className="ed-num bg-th-info text-white font-black shrink-0">{i + 1}</span>
-				<span className="px-2 py-0.5 rounded bg-th-info text-white text-xs font-black">{tf ? '⭕ TRUE OR FALSE' : '❓ TRIVIA'}</span>
-				<input className={`${input} flex-1 min-w-[12rem]`} value={m.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Topic, e.g. Christmas Around the World" aria-label="Round topic" />
-				<span className="px-3 py-1 rounded-full bg-black/30 text-xs font-black">{m.questions.length} question{m.questions.length === 1 ? '' : 's'}</span>
-				<button type="button" disabled={i === 0} onClick={() => move(-1)} className="ed-iconbtn" aria-label="Move up">↑</button>
-				<button type="button" disabled={i === count - 1} onClick={() => move(1)} className="ed-iconbtn" aria-label="Move down">↓</button>
-				<button type="button" onClick={() => window.confirm(`Delete the ${name} round "${m.title || 'untitled'}"?`) && remove()} className="px-3 py-1 rounded bg-th-bad/30 hover:bg-th-bad/60 text-sm font-bold">Delete</button>
-			</div>
-			<p className={hint}>{tf ? 'Write sentences that are true or false, with an optional picture, in the next step.' : 'Questions with 4 answers, and an optional picture. Write them in the next step.'}</p>
-		</div>
+		<RoundShell
+			kind={tf ? 'tf' : 'trivia'} i={i} count={count} move={move} drag={drag}
+			remove={() => window.confirm(`Delete the ${name} round "${m.title || 'untitled'}"?`) && remove()}
+			status={m.title ? [] : ['Give this round a topic']}
+			chips={<span className="rr-chip info">{q} question{q === 1 ? '' : 's'}</span>}
+			title={<input className={input} value={m.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Topic, e.g. Christmas Around the World" aria-label="Round topic" />}
+		>
+			<p className="rr-note">{tf ? 'Write sentences that are true or false, with an optional picture, in the next step.' : 'Questions with 4 answers and an optional picture. Write them in the next step.'}</p>
+		</RoundShell>
 	)
 }
 
-function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, addTf, pickStanding, pickSong, patchMovie, removeMovie, moveMovie, preparing }) {
+function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, addTf, pickStanding, pickSong, patchMovie, removeMovie, moveMovie, reorder, preparing }) {
 	const [over, setOver] = useState(false)
+	const [dnd, setDnd] = useState({ armed: null, from: null, over: null })
+	const drag = {
+		...dnd,
+		arm: (i) => setDnd((d) => ({ ...d, armed: i })),
+		start: (i) => setDnd({ armed: i, from: i, over: null }),
+		hover: (i) => setDnd((d) => (d.over === i ? d : { ...d, over: i })),
+		end: () => setDnd({ armed: null, from: null, over: null }),
+		drop: (i) => { if (dnd.from !== null && dnd.from !== i) reorder(dnd.from, i); setDnd({ armed: null, from: null, over: null }) }
+	}
 	const pick = useRef(null)
 	const full = movies.length >= MAX_MOVIES
 	const tile = `${card} ed-tile text-left ${full ? 'opacity-50 pointer-events-none' : ''}`
@@ -206,7 +201,7 @@ function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, addTf, pic
 		<div className="grid gap-4">
 			<div>
 				<h1 className="ed-hello ed-title">Add your rounds</h1>
-				<p className="ed-sub">Click a round type to add it, then use the ↑ ↓ buttons to put the rounds in running order. In the show you can play them in order or let the class pick presents from a board.</p>
+				<p className="ed-sub">Click a round type to add it, then drag ⋮⋮ (or use ↑ ↓) to put the rounds in running order. In the show you can play them in order or let the class pick presents from a board.</p>
 			</div>
 			<div className="grid sm:grid-cols-3 gap-4">
 				<div
@@ -248,7 +243,7 @@ function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, addTf, pic
 			{movies.length > 0 && <h2 className="ed-title text-2xl text-th-primary -mb-1">Your running order</h2>}
 			{movies.map((m, i) => {
 				const problems = issues.filter((x) => x.level === 'error' && x.movie === i && x.question === null && !x.text.startsWith('Needs at least one question'))
-				const common = { m, i, count: movies.length, remove: () => removeMovie(i), move: (d) => moveMovie(i, d) }
+				const common = { m, i, count: movies.length, drag, remove: () => removeMovie(i), move: (d) => moveMovie(i, d) }
 				if (m.kind === 'trivia' || m.kind === 'tf') return <TriviaCard key={m.id} {...common} patch={(p) => patchMovie(i, p)} />
 				if (m.kind === 'music' || m.kind === 'standing') return <MusicCard key={m.id} {...common} problems={issues.filter((x) => x.level === 'error' && x.movie === i)} onChangeSong={() => pickSong(i)} />
 				return <MovieCard key={m.id} {...common} problems={problems} patch={(p) => patchMovie(i, p)} />
@@ -562,6 +557,7 @@ export default function QuizMaker () {
 					pickStanding={() => setSongFor('standing')}
 					patchMovie={patchMovie}
 					removeMovie={(i) => touch(() => { setMovies((ms) => ms.filter((_, n) => n !== i)); setActive(0) })}
+					reorder={(from, to) => touch(() => setMovies((ms) => { const c = [...ms]; const [x] = c.splice(from, 1); c.splice(to, 0, x); return c }))}
 					moveMovie={(i, d) => touch(() => setMovies((ms) => { const c = [...ms]; [c[i], c[i + d]] = [c[i + d], c[i]]; return c }))}
 					preparing={preparing}
 				/>

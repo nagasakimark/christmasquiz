@@ -1,3 +1,4 @@
+import RoundShell from './RoundShell'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { SONG_SOURCES, newMusic, newFileMusic, newMusicQuestion, musicAnswer, musicTimes, titleFromFilename } from './model'
 import { embeddedSubtitles, readSubtitleFile } from '@/helpers/subtitles'
@@ -126,34 +127,30 @@ function useFileUrl (file) {
 }
 
 // ---------- the card in the Rounds list ----------
-export function MusicCard ({ m, i, count, problems, onChangeSong, move, remove }) {
+export function MusicCard ({ m, i, count, problems, onChangeSong, move, remove, drag }) {
 	const url = useFileUrl(m.video)
+	const n = m.kind === 'standing' ? m.words.length : m.questions.length
 	return (
-		<div className={`${card} ${problems.length ? 'border-th-bad/60' : 'border-th-ok/50'}`}>
-			<div className="flex gap-4 flex-col sm:flex-row items-start">
-				{/* eslint-disable-next-line @next/next/no-img-element */}
-				{m.video
-					? <video src={url ? `${url}#t=5` : undefined} muted preload="metadata" className="sm:w-48 w-full rounded-lg aspect-video object-cover bg-black" />
-					: <img src={ytThumb(m.yt, 'mqdefault')} alt="" className="sm:w-48 w-full rounded-lg aspect-video object-cover" />}
-				<div className="flex-1 min-w-0 grid gap-2">
-					<div className="flex items-center gap-2">
-						<span className="w-8 h-8 grid place-items-center rounded-full bg-th-ok text-white font-black shrink-0">{i + 1}</span>
-						<span className="px-2 py-0.5 rounded bg-th-ok text-white text-xs font-black">{m.kind === 'standing' ? '🧍 LAST ONE STANDING' : '🎵 MUSIC'}</span>
-						<span className="font-black text-lg truncate">{m.title}</span>
-						<span className="text-white/60 truncate">{m.artist}</span>
-					</div>
-					<p className="text-sm text-white/70">{m.kind === 'standing' ? 'Each team picks a word and sits down when they hear it. Check the words in the next step.' : 'The song plays and stops after each line with missing words. Each correct answer wins a present, opened at the end. Make the questions in the next step.'}</p>
-					<div className="flex flex-wrap items-center gap-2">
-						<span className={`px-3 py-1 rounded-full text-xs font-black ${problems.length ? 'bg-th-bad/25 border border-th-bad' : 'bg-th-ok text-th-onok'}`}>{m.kind === 'standing' ? `${m.words.length} words` : `${m.questions.length} question${m.questions.length === 1 ? '' : 's'}`}</span>
-						<button type="button" onClick={onChangeSong} className="text-sm text-th-soft font-bold hover:underline">Change song</button>
-						<span className="flex-1" />
-						<button type="button" disabled={i === 0} onClick={() => move(-1)} className="px-2 py-1 rounded bg-black/30 disabled:opacity-30" aria-label="Move up">↑</button>
-						<button type="button" disabled={i === count - 1} onClick={() => move(1)} className="px-2 py-1 rounded bg-black/30 disabled:opacity-30" aria-label="Move down">↓</button>
-						<button type="button" onClick={() => window.confirm(`Delete the song round "${m.title}"?`) && remove()} className="px-3 py-1 rounded bg-th-bad/30 hover:bg-th-bad/60 text-sm font-bold">Delete</button>
-					</div>
+		<RoundShell
+			kind={m.kind === 'standing' ? 'standing' : 'music'} i={i} count={count} move={move} drag={drag}
+			remove={() => window.confirm(`Delete the song round "${m.title}"?`) && remove()}
+			status={problems.map((p) => p.text)}
+			chips={<span className="rr-chip info">{m.kind === 'standing' ? `${n} word${n === 1 ? '' : 's'}` : `${n} question${n === 1 ? '' : 's'}`}</span>}
+			title={<span className="flex-1 min-w-0 truncate font-bold text-lg">{m.title}{m.artist ? <span className="font-normal text-white/60"> · {m.artist}</span> : null}</span>}
+		>
+			<div className="rr-thumb">
+				<div className="pic">
+					{m.video
+						? <video src={url ? `${url}#t=5` : undefined} muted preload="metadata" />
+						// eslint-disable-next-line @next/next/no-img-element
+						: <img src={ytThumb(m.yt, 'mqdefault')} alt="" />}
 				</div>
+				<button type="button" className="rr-link" onClick={onChangeSong}>🔄 Change song</button>
 			</div>
-		</div>
+			<div className="rr-fields">
+				<p className="rr-note">{m.kind === 'standing' ? 'Each team picks a word and sits down when they hear it. Check the words in the next step.' : 'The song plays and stops after each line with missing words. Each correct answer wins a present, opened at the end. Make the questions in the next step.'}</p>
+			</div>
+		</RoundShell>
 	)
 }
 
