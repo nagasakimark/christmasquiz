@@ -69,8 +69,8 @@ export default {
 					const p = m.c.position; const r = Math.hypot(p.x, p.z)
 					if (r > R + 0.25 && victimsNow.includes(m)) {
 						m.out = true; victimsNow = victimsNow.filter((x) => x !== m); S.out(m.team, `💦 ${m.team.name} is bumped off! ${live().length} left`); S.banner('SPLASH!', '#3a8bff'); S.shake = 0.3; m.b.userData.mode = 'scared'; sfx.whoosh()
-						const from = p.clone(); const to = v3(p.x + p.x / r * 2.5 + m.vx * 0.2, -4.4, p.z + p.z / r * 2.5 + m.vz * 0.2)
-						S.anim(0.85, (k) => { m.c.position.lerpVectors(from, to, k); m.c.position.y = from.y + (to.y - from.y) * k + Math.sin(k * Math.PI) * 2.4; m.c.rotation.z = k * pick([-1, 1]) * 2 }).then(() => { sfx.splash(); S.burst(v3(m.c.position.x, -3.6, m.c.position.z), '#bfe6ff', 30, 7, { size: 0.3 }); m.c.visible = false })
+						const spin = pick([-1, 1]); const from = p.clone(); const to = v3(p.x + p.x / r * 2.5 + m.vx * 0.2, -4.4, p.z + p.z / r * 2.5 + m.vz * 0.2)
+						S.anim(0.85, (k) => { m.c.position.lerpVectors(from, to, k); m.c.position.y = from.y + (to.y - from.y) * k + Math.sin(k * Math.PI) * 2.4; m.c.rotation.z = k * spin * 2 }).then(() => { sfx.splash(); S.burst(v3(m.c.position.x, -3.6, m.c.position.z), '#bfe6ff', 30, 7, { size: 0.3 }); m.c.visible = false })
 					}
 				}
 				const pts = []; for (const m of live()) pts.push(m.c.position.clone().add(v3(-1.4, 0, 1.4)), m.c.position.clone().add(v3(1.4, 2.2, -1))); S.fit(pts, { pitch: 0.74, pad: 1.0, min: 12, rate: 1.5 })
