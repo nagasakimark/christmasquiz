@@ -9,9 +9,10 @@ const ease = (k) => 1 - Math.pow(1 - k, 4)
 
 export default function Roulette ({ games, left, choose, onPick, bp }) {
 	const N = games.length; const step = 360 / N
-	const [rot, setRot] = useState(0)
+	const rot = useRef(0); const disc = useRef(null)
 	const [spinning, setSpinning] = useState(false)
 	const [won, setWon] = useState(null)
+	const [target, setTarget] = useState(null) // stays bright while the wheel lands on it
 	const raf = useRef(0)
 	useEffect(() => () => cancelAnimationFrame(raf.current), [])
 
@@ -19,12 +20,12 @@ export default function Roulette ({ games, left, choose, onPick, bp }) {
 		if (spinning || won) return
 		const g = choose(); const i = games.indexOf(g); if (i < 0) return
 		const jitter = (Math.random() - 0.5) * step * 0.6
-		const from = rot; const base = ((-i * step - from) % 360 + 360) % 360
+		const from = rot.current; const base = ((-i * step - from) % 360 + 360) % 360
 		const to = from + 360 * 5 + base + jitter; const dur = 5200; const t0 = performance.now()
 		let lastSlice = Math.floor(from / step)
-		setSpinning(true); sfx.whoosh()
+		setSpinning(true); setTarget(g); sfx.whoosh()
 		const frame = (now) => {
-			const k = Math.min(1, (now - t0) / dur); const r = from + (to - from) * ease(k); setRot(r)
+			const k = Math.min(1, (now - t0) / dur); const r = from + (to - from) * ease(k); rot.current = r; if (disc.current) disc.current.style.transform = `rotate(${r}deg)`
 			const s = Math.floor((r + step / 2) / step); if (s !== lastSlice) { lastSlice = s; sfx.tick() }
 			if (k < 1) raf.current = requestAnimationFrame(frame)
 			else { setSpinning(false); setWon(g); sfx.fanfare(); setTimeout(() => onPick(g), 2200) }
@@ -42,25 +43,30 @@ export default function Roulette ({ games, left, choose, onPick, bp }) {
 	return (
 		<div className="roulette">
 			<div className="wheel-wrap">
-				<svg viewBox="-106 -106 212 212" className="wheel">
-					<circle r="105" fill="#ffd23f" />
-					<g transform={`rotate(${rot})`}>
+				{/* the disc turns as one GPU layer (no re-rendering while it spins), so it stays smooth on Chromebooks */}
+				<div className="wheel-disc" ref={disc}>
+					<svg viewBox="-106 -106 212 212" className="wheel">
+						<circle r="105" fill="#ffd23f" />
 						{games.map((g, i) => {
 							const a0 = i * step - step / 2; const a1 = a0 + step
 							const [x0, y0] = pt(a0, R); const [x1, y1] = pt(a1, R)
-							const played = !left.includes(raceKey(g))
+							const d = `M0 0 L${x0} ${y0} A${R} ${R} 0 0 1 ${x1} ${y1} Z`
+							const played = !left.includes(raceKey(g)) && g !== target
 							return (
-								<g key={raceKey(g)} className={played ? 'played' : ''}>
-									<path d={`M0 0 L${x0} ${y0} A${R} ${R} 0 0 1 ${x1} ${y1} Z`} fill={COLS[i % COLS.length]} stroke="#fff" strokeWidth="0.8" />
-									<g transform={`rotate(${i * step})`}>
+								<g key={raceKey(g)}>
+									<path d={d} fill={COLS[i % COLS.length]} stroke="#fff" strokeWidth="0.8" />
+									<g transform={`rotate(${i * step})`} opacity={played ? 0.5 : 1}>
 										<text x="0" y="-84" className="w-emoji" textAnchor="middle" dominantBaseline="central">{g.emoji}</text>
 										<text x="0" y="-48" className="w-name" textAnchor="middle" dominantBaseline="central" transform="rotate(-90 0 -48)">{g.name}</text>
 									</g>
+									{played && <path d={d} fill="#1a1433" opacity="0.55" />}
 								</g>
 							)
 						})}
-					</g>
-					{Array.from({ length: N }, (_, i) => { const [x, y] = pt(i * step - step / 2 + rot, 102.5); return <circle key={i} cx={x} cy={y} r="1.8" fill="#fff" /> })}
+						{Array.from({ length: N }, (_, i) => { const [x, y] = pt(i * step - step / 2, 102.5); return <circle key={i} cx={x} cy={y} r="1.8" fill="#fff" /> })}
+					</svg>
+				</div>
+				<svg viewBox="-106 -106 212 212" className="wheel wheel-hub">
 					<circle r="15" fill="#fff" stroke="#ffd23f" strokeWidth="3" />
 					<text className="w-hub" textAnchor="middle" dominantBaseline="central">🎄</text>
 				</svg>

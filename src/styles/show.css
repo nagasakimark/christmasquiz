@@ -545,12 +545,12 @@ ruby.furi rt { font-size: .55em; font-weight: 700; letter-spacing: .02em; line-h
 /* mini game wheel */
 .roulette { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 5); padding: calc(var(--u) * .5) calc(var(--u) * 3) calc(var(--u) * 1.5); }
 .wheel-wrap { position: relative; height: 100%; aspect-ratio: 1; max-height: calc(var(--u) * 46); }
-.wheel { width: 100%; height: 100%; filter: drop-shadow(0 1.2vh 2vh rgba(0,0,0,.5)); }
+.wheel { width: 100%; height: 100%; display: block; }
+.wheel-disc { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 1.2vh 2vh rgba(0,0,0,.5); will-change: transform; transform: translateZ(0); }
+.wheel-hub { position: absolute; inset: 0; pointer-events: none; }
 .wheel .w-emoji { font-size: 11px; }
 .wheel .w-name { font: 700 6.2px 'Fredoka', sans-serif; fill: #fff; paint-order: stroke; stroke: rgba(0,0,0,.35); stroke-width: .8px; }
 .wheel .w-hub { font-size: 16px; }
-.wheel .played path { filter: saturate(.25) brightness(.55); }
-.wheel .played text { opacity: .45; }
 .wheel-pointer { position: absolute; left: 50%; top: -1.5%; width: 0; height: 0; transform: translateX(-50%); border-left: calc(var(--u) * 1.6) solid transparent; border-right: calc(var(--u) * 1.6) solid transparent; border-top: calc(var(--u) * 3.4) solid #fff; filter: drop-shadow(0 .3vh .4vh rgba(0,0,0,.6)); }
 .roulette-side { width: calc(var(--u) * 38); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 2); text-align: center; }
 .roulette-title { font-size: calc(var(--u) * 4.4); color: var(--gold); text-shadow: 0 .06em .1em rgba(0,0,0,.6); }
