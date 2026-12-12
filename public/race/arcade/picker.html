@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arcade race tester</title>
+<style>
+@font-face { font-family: 'Luckiest Guy'; src: url('../../fonts/luckiest.woff2') format('woff2'); }
+@font-face { font-family: 'Fredoka'; src: url('../../fonts/fredoka.woff2') format('woff2'); font-weight: 300 700; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; font-family: 'Fredoka', sans-serif; background: #2a2150; color: #fff; }
+body { display: grid; grid-template-columns: 300px 1fr; height: 100vh; }
+aside { display: flex; flex-direction: column; gap: 10px; padding: 12px; overflow: hidden; background: #1d1740; }
+h1 { margin: 0; font: 400 24px 'Luckiest Guy', sans-serif; color: #ffd23f; letter-spacing: .03em; }
+.row { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.row select, .row button { font: inherit; border: 0; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+.nums { display: flex; gap: 4px; flex-wrap: wrap; }
+.nums button { width: 30px; padding: 4px 0; background: #3b3170; color: #fff; }
+.nums button.on { background: #ffd23f; color: #2a2150; }
+.list { flex: 1; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; padding-right: 4px; }
+.list h2 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 13px; color: #b8acff; text-transform: uppercase; letter-spacing: .08em; }
+.g { position: relative; border: 0; padding: 0; border-radius: 8px; overflow: hidden; cursor: pointer; background: #000; box-shadow: 0 0 0 2px transparent; height: 84px; }
+.g img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.g span { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 4px; font: 700 12px 'Fredoka', sans-serif; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.85)); text-align: left; }
+.g.on { box-shadow: 0 0 0 3px #ffd23f; }
+.g.noted::after { content: '📝'; position: absolute; top: 2px; right: 4px; font-size: 14px; }
+main { display: grid; grid-template-rows: 1fr auto; min-width: 0; }
+iframe { width: 100%; height: 100%; border: 0; background: #9fdcff; }
+.bar { display: flex; gap: 10px; align-items: stretch; padding: 8px 12px; background: #1d1740; }
+.bar textarea { flex: 1; min-height: 54px; resize: vertical; border: 0; border-radius: 8px; padding: 6px 10px; font: 15px 'Fredoka', sans-serif; }
+.btns { display: flex; flex-direction: column; gap: 6px; }
+.btns button { font: 700 14px 'Fredoka', sans-serif; border: 0; border-radius: 8px; padding: 6px 12px; cursor: pointer; background: #ffd23f; color: #2a2150; white-space: nowrap; }
+.btns button.alt { background: #3ddc97; }
+.result { font-size: 13px; color: #b8acff; min-height: 1.2em; }
+.toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: #3ddc97; color: #10301f; padding: 8px 16px; border-radius: 99px; font-weight: 700; opacity: 0; transition: opacity .3s; pointer-events: none; }
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<aside>
+	<h1>🎮 Arcade tester</h1>
+	<div class="row">Teams: <div class="nums" id="nums"></div></div>
+	<div class="row">Screen:
+		<select id="size">
+			<option value="fill">Fill this window</option>
+			<option value="1366x598">Chromebook 1366×598</option>
+			<option value="1366x768">Chromebook full screen 1366×768</option>
+		</select>
+	</div>
+	<div class="list" id="list"></div>
+	<div class="result" id="result"></div>
+</aside>
+<main>
+	<div id="stage" style="position:relative;min-height:0;overflow:hidden"><iframe id="frame" allow="autoplay" style="position:absolute;left:0;top:0;transform-origin:0 0"></iframe></div>
+	<div class="bar">
+		<textarea id="note" placeholder="Notes for this game… (saved automatically)"></textarea>
+		<div class="btns">
+			<button id="replay">↺ Play again</button>
+			<button id="next">Next game ▶</button>
+			<button class="alt" id="copy">📋 Copy all notes</button>
+		</div>
+	</div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const GAMES = [
+	['Races', [['pig', '🐷 Pig Derby'], ['duck', '🦆 Duck River'], ['horse', '🏇 Horse Race'], ['frog', '🐸 Frog Dash'], ['beanrun', '🫘 Bean Run'], ['rocket', '🚀 Rocket Launch']]],
+	['Picks', [['egg', '🥚 Egg Hatch'], ['catapult', '🏹 Catapult'], ['pinata', '🪅 Piñata'], ['claw', '🕹️ Claw Machine']]],
+	['Knock-outs', [['cat', '🐈 Cat Pat Table'], ['colosseum', '⚔️ Colosseum'], ['lava', '🟪 Lava Tiles'], ['snowball', '☃️ Snowball Escape'], ['dodgeball', '🏐 Dodgeball'], ['bowling', '🎳 Bowling'], ['bear', '🐻 Sleepy Bear'], ['sumo', '🚗 Bumper Sumo']]]
+]
+const ALL = GAMES.flatMap(([, g]) => g)
+const $ = (id) => document.getElementById(id)
+const store = { get (k, d) { try { return JSON.parse(localStorage.getItem('arcadeTester') || '{}')[k] ?? d } catch (e) { return d } }, set (k, v) { try { const o = JSON.parse(localStorage.getItem('arcadeTester') || '{}'); o[k] = v; localStorage.setItem('arcadeTester', JSON.stringify(o)) } catch (e) {} } }
+let teams = store.get('teams', 6); let game = store.get('game', 'pig'); const notes = store.get('notes', {})
+
+function drawNums () { $('nums').innerHTML = ''; for (let n = 2; n <= 10; n++) { const b = document.createElement('button'); b.textContent = n; b.className = n === teams ? 'on' : ''; b.onclick = () => { teams = n; store.set('teams', n); drawNums(); load() }; $('nums').appendChild(b) } }
+function drawList () {
+	const l = $('list'); l.innerHTML = ''
+	GAMES.forEach(([title, gs]) => {
+		const h = document.createElement('h2'); h.textContent = title; l.appendChild(h)
+		gs.forEach(([key, name]) => { const b = document.createElement('button'); b.className = `g ${key === game ? 'on' : ''} ${notes[key] ? 'noted' : ''}`; b.innerHTML = `<img src="thumbs/${key}.webp" alt=""><span>${name}</span>`; b.onclick = () => { game = key; store.set('game', key); drawList(); load() }; l.appendChild(b) })
+	})
+}
+function size () {
+	const v = $('size').value; const f = $('frame')
+	if (v === 'fill') { f.style.width = '100%'; f.style.height = '100%'; f.style.left = f.style.top = '0'; f.style.transform = ''; return }
+	const [w, h] = v.split('x').map(Number); const box = $('stage').getBoundingClientRect(); const k = Math.min(1, box.width / w, box.height / h)
+	f.style.width = w + 'px'; f.style.height = h + 'px'; f.style.transform = `scale(${k})`
+	f.style.left = (box.width - w * k) / 2 + 'px'; f.style.top = (box.height - h * k) / 2 + 'px'
+}
+function load () {
+	$('result').textContent = ''
+	$('frame').src = `index.html?game=${game}&n=${teams}&r=${Date.now()}`
+	$('note').value = notes[game] || ''
+	size()
+}
+window.raceFinished = (ids) => { const names = ['Red', 'Blue', 'Green', 'Orange', 'Purple', 'Yellow', 'Pink', 'Light Blue', 'Brown', 'Gray']; $('result').textContent = 'Result: ' + ids.map((id, i) => `${i + 1}. ${names[(Number(id) + 9) % 10]}`).join('  ') }
+$('note').oninput = () => { const v = $('note').value.trim(); if (v) notes[game] = $('note').value; else delete notes[game]; store.set('notes', notes); document.querySelector('.g.on')?.classList.toggle('noted', !!v) }
+$('replay').onclick = load
+$('next').onclick = () => { const i = ALL.findIndex(([k]) => k === game); game = ALL[(i + 1) % ALL.length][0]; store.set('game', game); drawList(); load() }
+$('copy').onclick = async () => {
+	const txt = ALL.filter(([k]) => notes[k]).map(([k, n]) => `${n}:\n${notes[k].trim()}`).join('\n\n') || 'No notes yet.'
+	try { await navigator.clipboard.writeText(txt); toast('Notes copied – paste them to Claude') } catch (e) { $('note').value = txt; toast('Select the text and copy it') }
+}
+function toast (t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); setTimeout(() => e.classList.remove('show'), 2200) }
+$('size').value = store.get('size', 'fill'); $('size').onchange = () => { store.set('size', $('size').value); size() }
+addEventListener('resize', size)
+drawNums(); drawList(); load()
+</script>
+</body>
+</html>
