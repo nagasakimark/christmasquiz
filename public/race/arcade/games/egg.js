@@ -1,57 +1,52 @@
-import { THREE, rand, pick, shuffle, clamp, v3, ball, box, cyl, ground, tree, cloud, flowers, bean, idleBean, sfx, burst, mat, easeOut } from '../engine.js'
+// Egg Hatch: who hatches first?
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, grp, plane, tree, cloud, balloon, flowers, sfx, ordinal, PAL } from '../engine.js'
 import { egg } from '../mounts.js'
 
-const halfGeo = (top) => new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, top ? 0 : Math.PI / 2, Math.PI / 2)
 export default {
 	title: 'Egg Hatch', emoji: '🥚',
 	async run (S, teams, order) {
-		const n = teams.length; const cols = n <= 4 ? n : Math.ceil(n / 2); const rows = Math.ceil(n / cols)
-		S.add(ground(300, 300, '#8fdc6a'))
-		for (let i = 0; i < 26; i++) { const t = tree(rand(1, 1.6)); let x, z; do { x = rand(-40, 40); z = rand(-40, 6) } while (x * x + z * z < 196); t.position.set(x, 0, z); S.deco(t) }
-		for (let i = 0; i < 6; i++) { const c = cloud(rand(1.5, 2.5)); c.position.set(rand(-30, 30), rand(12, 18), rand(-40, -10)); S.deco(c) }
-		flowers(S.scene, 300, [-30, 30], [-30, 15])
-		const shellMat = mat('#fff8ec')
-		const eggs = teams.map((team, i) => {
-			const r = Math.floor(i / cols); const c = i % cols; const inRow = Math.min(cols, n - r * cols)
-			const o = egg(team); o.position.set((c - (inRow - 1) / 2) * 2.6, 0, (r - (rows - 1) / 2) * 2.8 + (r % 2) * 0.2); S.add(o); S.tag(o, team, 2.1)
-			return { team, o, cracks: [] }
+		const n = teams.length; const cols = Math.max(3, Math.ceil(Math.sqrt(n * 2.2))); const rows = Math.ceil(n / cols); const W = cols * 2.6; const D = rows * 3
+		S.sky('#7fd4ff', '#fff2c4')
+		S.add(plane(400, 400, '#8fdc6a'))
+		S.add(plane(W + 6, D + 6, '#a6e57f', 0, 0.01, 0))
+		for (let i = 0; i < 30; i++) { let x, z; do { x = rand(-40, 40); z = rand(-40, 8) } while (Math.abs(x) < W / 2 + 4 && z > -D / 2 - 6); const t = tree(rand(1.1, 1.7)); t.position.set(x, 0, z); S.deco(t) }
+		for (let i = 0; i < 8; i++) { const c = cloud(rand(2, 3)); c.position.set(rand(-40, 40), rand(14, 22), rand(-50, -20)); S.deco(c) }
+		for (let i = 0; i < 6; i++) { const b = balloon(); b.position.set(pick([-1, 1]) * rand(W / 2 + 3, W / 2 + 9), rand(2, 5), rand(-D / 2 - 6, 2)); b.scale.setScalar(1.3); S.add(b); const y0 = b.position.y; const ph = rand(6); S.tick((dt, t) => { b.position.y = y0 + Math.sin(t * 1.4 + ph) * 0.5 }) }
+		flowers(S.scene, 260, [-30, 30], [-30, 12], 0, (x, z) => Math.abs(x) < W / 2 + 2 && Math.abs(z) < D / 2 + 2)
+		// nests in rows; the bean waits inside the egg
+		const spots = shuffle(teams.map((_, i) => { const r = Math.floor(i / cols); const inRow = Math.min(cols, n - r * cols); return v3((i % cols - (inRow - 1) / 2) * 2.4, 0, (r - (rows - 1) / 2) * 3) }))
+		const F = Math.min(14, 4 + n * 0.45)
+		const E = order.map((team, k) => {
+			const pos = spots[teams.indexOf(team)]; const { root, shell } = egg(team); root.position.copy(pos); S.add(root)
+			const c = S.char(team, { tag: false }); c.position.copy(pos).setY(0.25); c.visible = false
+			const tg = S.tag(root, team, 2.7)
+			return { team, root, shell, c, tg, at: 2.5 + (n > 1 ? k / (n - 1) : 0) * F + rand(0.12), done: false, cracks: 0, ph: rand(6) }
 		})
-		S.snapCam(v3(0, 9, 16), v3(0, 0.5, 0)); S.cam(v3(0, 3.6 + rows * 1.3, 4.5 + rows * 1.6 + cols * 1.0), v3(0, 0.9, 0), 1.2)
-		S.status('Which egg hatches first?')
-		// hatch times: the winner first, then the rest
-		const at = {}; let t = rand(6, 8.5); order.forEach((tm) => { at[tm.id] = t; t += rand(0.8, 1.8) })
-		const t0 = S.time; let hatched = 0
-		const tease = shuffle(eggs).slice(0, 3).map((e, k) => ({ e, at: 1.5 + k * 1.6 }))
-		await new Promise((done) => {
-			const off = S.tick((dt, now) => {
-				const tt = now - t0
-				eggs.forEach((e) => {
-					if (e.out) return
-					const left = at[e.team.id] - tt; const near = clamp(1 - left / 6, 0, 1)
-					const teaser = tease.find((x) => x.e === e && Math.abs(tt - x.at) < 0.6)
-					const amp = 0.03 + near * near * 0.22 + (teaser ? 0.2 : 0)
-					e.o.userData.body.rotation.z = Math.sin(tt * (8 + near * 10) + e.team.id * 1.3) * amp
-					e.o.userData.body.rotation.x = Math.cos(tt * (6 + near * 7) + e.team.id) * amp * 0.5
-					if (near > 0.55 && e.cracks.length < 1 + Math.floor((near - 0.55) * 8)) { // cracks appear
-						const k = e.cracks.length; const cr = box(0.04, 0.22, 0.04, '#7a5a3a', rand(-0.2, 0.2), 1.0 + k * 0.08, 0.6); cr.rotation.z = rand(-1, 1); e.o.userData.body.add(cr); e.cracks.push(cr); sfx.crack()
-					}
+		S.fit([v3(-W / 2, 0, -D / 2), v3(W / 2, 2.4, D / 2)], { pitch: 0.55, pad: 1.05, min: 7, snap: true })
+		S.status('🥚 Which egg hatches first?'); sfx.rooster()
+		let t = 0; let hatched = 0
+		await new Promise((resolve) => {
+			const off = S.tick((dt) => {
+				t += dt
+				for (const e of E) {
+					if (e.done) continue
+					const left = e.at - t; const c = Math.max(0, 1 - left / 1.6)
+					e.ph += dt * (6.8 + c * 7.6); e.shell.rotation.z = Math.sin(e.ph) * (0.03 + c * 0.17); e.shell.rotation.x = Math.cos(e.ph * 0.7) * c * 0.06
+					if (left < 1.4 - e.cracks * 0.6 && e.cracks < 2) { e.cracks++; for (let q = 0; q < 4; q++) { const cr = box(0.07, 0.32, 0.05, '#6a4a2a', (q - 1.5) * 0.16 + (e.cracks - 1) * 0.3 - 0.15, 1.25 + (q % 2) * 0.16, 0.86, e.shell, 0.01); cr.rotation.z = q % 2 ? 0.8 : -0.8 } sfx.crack() }
 					if (left <= 0) {
-						e.out = true; hatched++
-						const body = e.o.userData.body; body.visible = false
-						const bot = new THREE.Mesh(halfGeo(false), shellMat); bot.scale.set(0.62, 0.82, 0.62); bot.position.y = 0.85; e.o.add(bot)
-						const top = new THREE.Mesh(halfGeo(true), shellMat); top.scale.set(0.62, 0.82, 0.62); top.position.y = 0.85; e.o.add(top)
-						const chick = bean(e.team, { scale: 0.85 }); chick.children[1].visible = false; chick.position.y = 0.3; e.o.add(chick)
-						const tv = v3(rand(-2, 2), 6, rand(-1, 1)); const spin = rand(-8, 8)
-						S.anim(1.2, (k) => { top.position.set(tv.x * k, 0.85 + tv.y * k - 9 * k * k, tv.z * k); top.rotation.z = spin * k; if (k >= 1) top.visible = false })
-						S.anim(0.6, (k) => { chick.position.y = 0.3 + Math.sin(k * Math.PI) * 1.6 + k * 0.5 }, easeOut)
-						S.tick((d, n2) => { if (chick.position.y > 0.75) idleBean(chick, n2) })
-						S.place(e.team); sfx.pop(); if (hatched === 1) sfx.cheer()
-						burst(S, e.o.position.clone().setY(1.5), { n: 30, up: 6, speed: 3 })
-						S.status(hatched === 1 ? `🐣 ${e.team.name} hatched first!` : `${e.team.name} hatched!`)
-						if (hatched === 1) S.banner('HATCHED!', e.team.color)
-						if (hatched === n) { off(); S.wait(1.2).then(done) }
+						e.done = true; hatched++; S.place(e.team)
+						// the top flies off, the bean pops out
+						e.shell.visible = false; const top = sph(1, '#fff7e6', e.root.position.x, 1.6, e.root.position.z); top.scale.set(0.8, 0.5, 0.8); S.add(top)
+						const tv = v3(rand(-2, 2), 7, rand(-1, 1)); const sp = rand(-8, 8); S.anim(1.2, (k) => { top.position.set(e.root.position.x + tv.x * k, 1.6 + tv.y * k - 10 * k * k, e.root.position.z + tv.z * k); top.rotation.z = sp * k }).then(() => S.scene.remove(top))
+						e.c.visible = true; e.c.userData.mode = 'cheer'; e.c.scale.setScalar(0.3); S.anim(0.35, (k) => e.c.scale.setScalar(0.3 + k * (0.7 + Math.sin(k * Math.PI) * 0.35)))
+						e.tg.obj = e.c; e.tg.y = 2.4; e.tg.d.textContent = `#${hatched} ${e.team.name}`; if (hatched === 1) e.tg.d.classList.add('gold')
+						S.burst(e.root.position.clone().setY(1.2), '#fff7e6', 18, 6, { size: 0.26 }); sfx.pop()
+						S.status(`🐣 #${hatched}: ${e.team.name}`)
+						if (hatched === 1) { S.banner(`${e.team.name}!`, '#ffd23f'); S.confetti(e.root.position.clone().setY(2)); sfx.cheer() }
+						S.board(S.places.map((tm) => ({ team: tm })))
+						if (hatched === n) { off(); S.wait(2).then(resolve) }
 					}
-				})
+				}
 			})
 		})
 	}

@@ -1,74 +1,73 @@
-import { THREE, rand, pick, shuffle, clamp, v3, ball, box, cyl, cone, torus, ground, tree, flowers, cloud, bean, animBean, idleBean, sfx, puff, burst, mat, smooth } from '../engine.js'
-import { victims, rounds, fling, MULTI } from '../knock.js'
+// Sleepy Bear: sneak to the honey. Freeze when he wakes!
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, tree, pine, cloud, flowers, eye, hat, sfx, victims, rounds, MULTI, disc, PAL } from '../engine.js'
 
-function makeBear () {
-	const g = new THREE.Group(); const fur = '#9a6235'; const light = '#d9a86c'
-	const body = ball(1.6, fur, 0, 1.4, 0); body.scale.set(1.5, 1.4, 1.3); g.add(body)
-	const belly = ball(1, light, 0, 1.3, 0.75); belly.scale.set(1, 1, 0.5); g.add(belly)
-	const head = new THREE.Group(); head.position.set(0, 3, 0.4); g.add(head)
-	head.add(ball(1.05, fur)); const m = ball(0.5, light, 0, -0.25, 0.85); m.scale.set(0.55, 0.4, 0.4); head.add(m, ball(0.16, '#2a1a10', 0, -0.05, 1.05))
-	;[-1, 1].forEach((s) => head.add(ball(0.35, fur, s * 0.8, 0.8, 0), ball(0.2, light, s * 0.8, 0.8, 0.15)))
-	const lids = []; const eyes = []
-	;[-1, 1].forEach((s) => { const e = ball(0.16, '#fff', s * 0.38, 0.22, 0.92); e.scale.z = 0.08; head.add(e); eyes.push(e); const p = ball(0.08, '#111', s * 0.38, 0.22, 1.0); head.add(p); eyes.push(p); const l = box(0.34, 0.05, 0.05, '#2a1a10', s * 0.38, 0.22, 1.0); head.add(l); lids.push(l) })
-	;[-1, 1].forEach((s) => { const a = ball(0.5, fur, s * 1.45, 1.6, 0.4); a.scale.set(0.45, 0.8, 0.45); g.add(a); const f = ball(0.5, fur, s * 0.9, 0.35, 1.2); f.scale.set(0.5, 0.4, 0.7); g.add(f) })
-	g.userData = { head, lids, eyes, setAwake: (on) => { lids.forEach((l) => { l.visible = !on }); eyes.forEach((e) => { e.visible = on }) } }
-	g.userData.setAwake(false)
-	return g
-}
 export default {
 	title: 'Sleepy Bear', emoji: '🐻',
 	async run (S, teams, order) {
-		const n = teams.length
-		S.add(ground(300, 300, '#8fdc6a'))
-		for (let i = 0; i < 30; i++) { const t = tree(rand(1.1, 1.8)); const a = rand(Math.PI * 2); const r = rand(18, 40); t.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); S.deco(t) }
-		flowers(S.scene, 350, [-25, 25], [-25, 25])
-		const bigTree = tree(2.4, '#3fbf5f'); bigTree.position.set(-3.5, 0, -9.5); S.add(bigTree)
-		const bear = makeBear(); bear.position.set(0, 0, -8); S.add(bear)
-		const pot = new THREE.Group(); pot.add(cyl(0.5, 0.4, 0.8, '#e0a43a', 0, 0.4, 0, 14), cyl(0.55, 0.55, 0.12, '#c8822a', 0, 0.82, 0, 14), box(0.5, 0.3, 0.02, '#fff3c4', 0, 0.45, 0.47)); pot.position.set(2.6, 0, -6.5); S.add(pot)
-		const z0 = 9; const zH = -5.6
-		const beans = teams.map((team, i) => { const b = bean(team, { scale: 0.95 }); b.position.set((i - (n - 1) / 2) * 1.3, 0, z0); b.rotation.y = Math.PI; S.add(b); S.tag(b, team, 1.8); return { team, b, z: z0, moving: false, out: false } })
-		// sneaking: everyone creeps towards the bear; the winner is never far behind
-		let zzz = 0
-		S.tick((dt, t) => {
-			beans.forEach((x) => { if (x.out) return; if (x.moving) { x.b.position.z = Math.max(zH + 1.2, x.b.position.z - x.sp * dt); animBean(x.b, t * 0.7, 0.7, 0.6); x.b.rotation.y = Math.PI } else idleBean(x.b, t) })
-			if (!awake && t > zzz) { zzz = t + 1.1; const z = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.06, 6, 4), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true })); z.position.set(0.6, 4.4, -7.4); S.add(z); S.anim(2, (k) => { z.position.y = 4.4 + k * 2; z.position.x = 0.6 + Math.sin(k * 6) * 0.4; z.material.opacity = 1 - k }).then(() => S.scene.remove(z)) }
-		})
+		const n = teams.length; const W = Math.max(13, Math.sqrt(n) * 2.9); const L = 40; const bz = -L / 2
+		S.sky('#ffb36b', '#ffe7b8', false)
+		S.add(plane(400, 400, '#7fd06a'))
+		S.add(plane(W, L + 6, '#e8c98a', 0, 0.01, 1))
+		for (let k = 0; k < 44; k++) { const s = k % 2 ? 1 : -1; const t = k % 3 ? pine(rand(1, 2), false) : tree(rand(1.2, 2)); t.position.set(s * rand(W / 2 + 3, W / 2 + 16), 0, rand(bz - 6, L / 2 - 4)); S.deco(t) }
+		for (let k = 0; k < 16; k++) { const t = k % 3 ? pine(rand(1.2, 2.2), false) : tree(rand(1.4, 2.2)); t.position.set(rand(-30, 30), 0, bz - rand(7, 16)); S.deco(t) }
+		flowers(S.scene, 300, [-30, 30], [bz - 8, L / 2 + 8], 0, (x) => Math.abs(x) < W / 2 + 0.5)
+		// the bear
+		const FUR = '#9a6b44'; const LIGHT = '#f3d1a8'
+		const bear = grp(0, 0, bz, S.scene)
+		sph(1, FUR, 0, 2.2, -0.3, bear).scale.set(2.76, 2.4, 2.4); sph(1, LIGHT, 0, 1.9, 1.2, bear).scale.set(1.6, 1.6, 1.12)
+		;[-1, 1].forEach((s) => { sph(1, FUR, s * 2, 0.7, 1.2, bear).scale.set(0.85, 0.68, 1.1); sph(1, LIGHT, s * 2, 0.75, 2.25, bear).scale.set(0.45, 0.45, 0.18); const a = capsule(0.55, 1.2, FUR, s * 2.2, 2.4, 0.7, bear); a.rotation.z = s * 0.7 })
+		const head = grp(0, 5, 0.3, bear)
+		sph(1, FUR, 0, 0, 0, head).scale.set(2.1, 1.9, 1.8); sph(1, LIGHT, 0, -0.5, 1.5, head).scale.set(1.1, 0.81, 0.76); sph(1, '#3a2316', 0, -0.15, 2.3, head).scale.set(0.42, 0.3, 0.28)
+		;[-1, 1].forEach((s) => { sph(0.7, FUR, s * 1.55, 1.55, 0, head); sph(0.4, '#ffb0a0', s * 1.55, 1.55, 0.45, head) })
+		const closed = [-1, 1].map((s) => { const c = torus(0.35, 0.09, '#3a2316', s * 0.75, 0.4, 1.75, head, Math.PI); c.rotation.z = Math.PI; return c })
+		const open = [-1, 1].map((s) => eye(head, s * 0.75, 0.4, 1.7, 2.8))
+		const mouth = sph(0.4, '#6e2a1f', 0, -0.95, 2.05, head); mouth.scale.set(0.4, 0.3, 0.2)
+		const sh = hat('santa', { color: FUR, id: '0' }); sh.scale.setScalar(4); sh.position.set(0.3, 1.5, -0.2); sh.rotation.z = -0.3; head.add(sh)
 		let awake = false
-		S.snapCam(v3(0, 6, 17), v3(0, 1, 0)); S.cam(v3(0, 6.2, 12), v3(0, 1.4, -2), 1.2)
-		S.status('Sneak to the honey… shhh!'); sfx.snore()
-		await S.wait(1.5)
-		const sneak = (on) => beans.forEach((x) => { if (!x.out) { x.moving = on; x.sp = rand(0.6, 1.25) } })
-		const wake = async (vs) => {
-			sfx.alarm(); S.banner('!', '#ff4d6d'); awake = true; bear.userData.setAwake(true)
-			await S.anim(0.35, (k) => { bear.userData.head.rotation.x = -0.25 * k; bear.position.y = k * 0.3 })
-			// the careful ones freeze straight away, the victims a moment too late
-			beans.forEach((x) => { if (!vs.includes(x)) x.moving = false })
-			S.status('FREEZE!')
-			await S.wait(0.45)
-			vs.forEach((x) => { x.moving = false })
-			await S.wait(0.4)
-			if (vs.length) {
-				sfx.roar(); S.shake = 0.6; S.banner(vs.length > 1 ? `${MULTI[vs.length]} GROWL!` : 'GRRR!', '#9a6235')
-				vs.forEach((x) => { x.out = true; S.out(x.team); fling(S, x.b, v3(rand(-0.5, 0.5), 0, 1), { up: 9, speed: 9 }) })
-			} else { S.status('Phew… nobody moved!') }
+		const setAwake = (on) => { awake = on; closed.forEach((c) => { c.visible = !on }); open.forEach((e) => { e.visible = on }); mouth.visible = on }
+		setAwake(false)
+		let zz = 0
+		S.tick((dt, t) => {
+			head.rotation.x = awake ? 0 : 0.22 + Math.sin(t * 1.6) * 0.04; head.rotation.y = awake ? Math.sin(t * 5) * 0.1 : 0; head.position.y = 5 + (awake ? 0.4 : Math.sin(t * 1.6) * 0.12)
+			bear.scale.setScalar(1.25 * (awake ? 1.07 : 1 + Math.sin(t * 1.6) * 0.015))
+			if (!awake && (zz -= dt) < 0) { zz = 0.45; S.puff(v3(1, 7.5, bz + 1), '#ffffff', v3(-rand(0.6, 1.6), 1.6, 0), { size: 0.28, life: 1.8, grow: 0.25 }) }
+		})
+		const pot = grp(4.8, 0, bz + 3.2, S.scene); sph(1, '#ffb703', 0, 0.9, 0, pot).scale.y = 0.95; cyl(0.7, 0.7, 0.35, '#d97706', 0, 1.8, 0, pot); sph(0.5, '#ffd23f', 0, 2.05, 0, pot).scale.y = 0.4; box(1.3, 0.55, 0.1, '#fff3d0', 0, 0.9, 0.98, pot, 0.1)
+		// sneakers
+		const start = L / 2 - 5; const stop = bz + 7
+		const pos = disc(n, 1).map((p) => v3(p.x * (W / 2 - 1), 0, start + p.z * 3))
+		const B = teams.map((team, i) => { const c = S.char(team); c.position.copy(pos[i]); c.rotation.y = Math.PI; return { team, c, out: false, frozen: true, limit: start, pace: 1 } })
+		const live = () => B.filter((b) => !b.out)
+		let sneaking = false
+		S.tick((dt) => { if (!sneaking) return; for (const b of live()) { const u = b.c.userData; if (b.frozen) continue; u.mode = 'run'; u.pace = 0.6; b.c.rotation.y = Math.PI; if (b.c.position.z > b.limit) b.c.position.z = Math.max(b.limit, b.c.position.z - b.pace * dt); b.c.position.x = clamp(b.c.position.x + Math.sin(b.c.position.z * 1.3 + u.seed * 7) * dt * 0.9, -W / 2 + 0.6, W / 2 - 0.6) } S.jostle(live().map((b) => b.c)) })
+		const frame = () => { const pts = [v3(-2.6, 0.5, bz + 2), v3(2.6, 0.5, bz + 2), v3(-3, 8.2, bz), v3(3, 8.2, bz)]; for (const b of live()) pts.push(b.c.position.clone().add(v3(-0.8, 0, 0.8)), b.c.position.clone().add(v3(0.8, 2.6, 0))); S.fit(pts, { pitch: 0.2, pad: 1.0, min: 10, rate: 1.5 }) }
+		frame(); S.snapCam(S.camPos.clone(), S.camLook.clone()); S.tick(frame)
+		const acts = [[5, 'was still walking', (b) => { b.frozen = false }], [2, 'was waving', (b) => { b.c.userData.mode = 'wave'; b.c.rotation.y = 0 }], [2, 'fell over', (b) => { b.c.userData.mode = 'idle'; b.c.userData.pose = true; sfx.thud(); S.anim(0.4, (k) => { b.c.userData.body.rotation.x = k * k * 1.45 }) }], [1, 'was dancing', (b) => { b.c.userData.mode = 'cheer'; S.anim(0.9, (k) => { b.c.rotation.y = Math.PI + k * Math.PI * 4 }) }], [1, 'jumped', (b) => { b.c.userData.mode = 'cheer'; S.hop(b.c, b.c.position.clone(), 2.2, 0.6) }], [1, 'sneezed', (b) => { b.c.userData.mode = 'scared'; S.burst(b.c.position.clone().setY(1.4), '#bfe9ff', 18, 4); sfx.zap() }]]
+		const act = () => { let r = Math.random() * acts.reduce((a, x) => a + x[0], 0); return acts.find((x) => (r -= x[0]) < 0) || acts[0] }
+		const plan = rounds(victims(order), { multi: 0.25, max: 3 })
+		S.status('🤫 Shhh… sneak to the honey…'); sfx.snore(); await S.wait(1.2)
+		for (let r = 0; r < plan.length; r++) {
+			const vs = plan[r].map((tm) => B.find((b) => b.team === tm))
+			const h = rand(1.2, 2.2); const left = plan.length - r; const front = Math.min(...live().map((b) => b.c.position.z)); const J = Math.max(0, front - stop - 1) / (left + 0.6)
+			live().forEach((b) => { b.frozen = false; const step = J * rand(0.65, 1.25) + (b.c.position.z - front) * 0.3; b.limit = Math.max(stop + 0.6, b.c.position.z - step); b.pace = step / (h + 0.4) })
+			setAwake(false); S.status('🤫 Shhh… sneak to the honey…'); sneaking = true
+			await S.wait(h)
+			setAwake(true); sfx.roar(); S.banner('FREEZE!', '#ff4d6d'); S.status('🐻 The bear woke up!')
+			live().forEach((b) => { if (!vs.includes(b)) { b.frozen = true; b.c.userData.mode = 'idle' } })
+			const lines = vs.map((b) => { b.frozen = true; const a = act(); a[2](b); return `${b.team.name} ${a[1]}` })
+			await S.wait(0.8)
+			S.status(`👀 ${lines.length > 3 ? lines.slice(0, 3).join(', ') + ' and more' : lines.join(', ')}!`)
 			await S.wait(1.2)
-			await S.anim(0.5, (k) => { bear.userData.head.rotation.x = -0.25 * (1 - k); bear.position.y = 0.3 * (1 - k) })
-			bear.userData.setAwake(false); awake = false; sfx.snore(); S.status('He’s asleep again… sneak!')
+			sneaking = false; S.banner(vs.length > 1 ? `${vs.length} CAUGHT!` : 'CAUGHT!', '#ffd23f'); sfx.roar(); S.shake = 0.7
+			for (let k = 0; k < 40; k++) S.puff(v3(0, 4, bz + 3), '#ffffff', v3(rand(-5, 5), rand(-3, 3), rand(10, 26)), { size: 0.16, life: 0.8, grow: 0.5 })
+			await Promise.all(vs.map((b) => { b.out = true; S.out(b.team); b.c.userData.pose = false; return new Promise((res) => S.ragdoll(b.c, v3(rand(-5, 5), rand(8, 13), rand(8, 14)), { life: 1.4, then: res })) }))
+			setAwake(false); sneaking = true
 		}
-		const plan = rounds(victims(order), { multi: 0.25, max: 2 })
-		if (plan.length > 1) plan.splice(1 + Math.floor(rand(plan.length - 1)), 0, []) // a false alarm
-		for (const group of plan) {
-			sneak(true); await S.wait(rand(1.6, 2.6))
-			const vs = group.map((tm) => beans.find((x) => x.team === tm))
-			await wake(vs)
-		}
-		const win = beans.find((x) => !x.out)
-		S.status(`${win.team.name} goes for the honey!`)
-		const from = win.b.position.clone(); const to = v3(pot.position.x, 0, pot.position.z + 0.9)
-		await S.anim(Math.max(0.8, from.distanceTo(to) / 4), (k) => { win.b.position.lerpVectors(from, to, k); win.b.rotation.y = Math.atan2(to.x - from.x, to.z - from.z); animBean(win.b, S.time, 1.3, 1) })
-		pot.parent.remove(pot); win.b.userData.inner.add(pot); pot.position.set(0, 1.6, 0.3); pot.scale.setScalar(0.6)
-		sfx.ding(); burst(S, win.b.position.clone().setY(2), { n: 40, colors: ['#ffd23f', '#ffb703', '#fff3b0', '#ff9f1c'] })
-		S.cam(v3(win.b.position.x + 2, 3.5, win.b.position.z + 5), win.b.position.clone().setY(1), 1.5)
-		await S.anim(1.2, (k) => { win.b.position.y = Math.abs(Math.sin(k * Math.PI * 3)) * 0.6; win.b.rotation.y = k * Math.PI * 2 })
+		sneaking = false
+		const w = live()[0]; const u = w.c.userData; const from = w.c.position.clone(); const to = v3(pot.position.x - 1.6, 0, pot.position.z + 0.6)
+		u.mode = 'run'; u.pose = false; u.body.rotation.x = 0; w.c.rotation.y = Math.atan2(to.x - from.x, to.z - from.z); S.status(`🍯 ${w.team.name} sneaks up to the honey…`)
+		await S.anim(Math.min(2.6, 0.6 + from.distanceTo(to) / 12), (k) => w.c.position.lerpVectors(from, to, k))
+		w.c.rotation.y = 0; u.mode = 'cheer'; S.banner('HONEY!', '#ffd23f'); sfx.coin(); S.confetti(w.c.position.clone().setY(2))
+		await S.wait(2.2)
 	}
 }

@@ -36,3 +36,11 @@ canvas { display: block; position: fixed; inset: 0; }
 @keyframes fadeIn { from { opacity: 0; } }
 #hud .tag.out { opacity: .5; filter: grayscale(.7); }
 #hud .tag.score { font: 400 calc(var(--u) * 3.6) 'Luckiest Guy', sans-serif; padding: .1em .5em; }
+#hud .board { position: absolute; left: calc(var(--u) * 1.4); top: calc(var(--u) * 5.2); display: flex; flex-direction: column; gap: calc(var(--u) * .4); }
+#hud .board div { display: flex; align-items: center; gap: .45em; padding: .12em .7em .12em .2em; border-radius: .55em; background: rgba(42,33,80,.82); color: #fff; font: 700 calc(var(--u) * 1.6) 'Fredoka', sans-serif; border-left: .35em solid var(--c); }
+#hud .board b { display: grid; place-items: center; width: 1.4em; height: 1.4em; border-radius: 50%; background: var(--c); font-size: .8em; }
+#hud .board small { opacity: .8; font-weight: 600; }
+#hud .tag { font-size: calc(var(--u) * 1.35); }
+#hud .tag.gold { box-shadow: 0 0 0 .14em #ffd23f, 0 .15em .3em rgba(0,0,0,.35); }
+#hud .tag .hp { display: block; height: .38em; margin: .15em -.2em .05em; border-radius: 1em; background: #1b1040; overflow: hidden; }
+#hud .tag .hp b { display: block; height: 100%; width: 100%; border-radius: 1em; background: #4cd964; transition: width .25s; }

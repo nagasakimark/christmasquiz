@@ -1,51 +1,52 @@
-import { THREE, rand, pick, shuffle, v3, ball, box, cyl, bean, sfx, puff, mat, ground, stripeTexture } from '../engine.js'
-import { victims, rounds, walker, fling, MULTI } from '../knock.js'
+// Dodgeball: two ball-throwing monsters. Get hit and you're out.
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, torus, capsule, grp, plane, eye, sfx, victims, rounds, disc, MULTI, PAL } from '../engine.js'
+import { crowd } from '../lanerace.js'
 
 export default {
 	title: 'Dodgeball', emoji: '🏐',
-	stage: { sky: '#cfe8ff' },
 	async run (S, teams, order) {
-		const n = teams.length
-		S.add(ground(200, 200, '#d6a46b'))
-		const court = ground(16, 18, '#4d9dff', 0, 0); court.position.y = 0.01; S.add(court)
-		S.add(box(16, 0.02, 0.2, '#fff', 0, 0.03, 0), box(0.2, 0.02, 18, '#fff', -8, 0.03, 0), box(0.2, 0.02, 18, '#fff', 8, 0.03, 0))
-		const circle = new THREE.Mesh(new THREE.RingGeometry(1.8, 2, 40), mat('#ffffff')); circle.rotation.x = -Math.PI / 2; circle.position.y = 0.03; S.add(circle)
-		S.add(box(40, 8, 0.5, '#ffe0b3', 0, 4, -12), box(20, 1.2, 0.2, '#ff4d6d', 0, 6, -11.7))
-		// ball machines on the far side
-		const cannons = [-5, 0, 5].map((x) => { const g = new THREE.Group(); g.add(box(1.6, 1.2, 1.6, '#3b2f6b', 0, 0.6, 0, 0.2)); const barrel = cyl(0.45, 0.55, 1.4, '#ff4d6d', 0, 1.5, 0.3, 14); barrel.rotation.x = 0.9; g.add(barrel); g.position.set(x, 0, -7.5); S.add(g); return g })
-		const spot = () => v3(rand(-7, 7), 0, rand(1, 8))
-		const beans = teams.map((team, i) => { const b = bean(team); const p = spot(); b.position.copy(p); b.rotation.y = Math.PI; S.add(b); S.tag(b, team, 1.8); return { team, b, w: walker(S, b, { speed: 3.5 }) } })
-		S.snapCam(v3(0, 6, 18), v3(0, 0, 0)); S.cam(v3(0, 9, 15), v3(0, 0, 2), 1.2)
-		S.status('Watch out for incoming balls!')
-		let alive = [...beans]
-		const balls = []
-		for (const group of rounds(victims(order), { multi: 0.3, max: 3 })) {
-			await Promise.all(alive.map((x) => { const p = spot(); return x.w.to(p.x, p.z, rand(3, 4.5)) }))
-			alive.forEach((x) => { x.b.rotation.y = Math.PI })
-			await S.wait(0.4)
-			const vs = group.map((tm) => beans.find((x) => x.team === tm))
-			const extra = shuffle(alive.filter((x) => !vs.includes(x))).slice(0, Math.min(2, alive.length - vs.length))
-			const targets = shuffle([...vs, ...extra])
-			S.status('Incoming!'); sfx.alarm()
-			await Promise.all(targets.map(async (x, k) => {
-				await S.wait(k * 0.35)
-				const cn = pick(cannons); const from = cn.position.clone().add(v3(0, 2, 0.8)); const to = x.b.position.clone().add(v3(0, 0.8, 0))
-				const b = ball(0.35, pick(['#ff4d6d', '#ffd23f', '#3ddc97', '#b06cff'])); b.position.copy(from); S.add(b); balls.push(b); sfx.whoosh()
-				const hitMe = vs.includes(x)
-				let dodged = false
-				const end = hitMe ? to : to.clone().add(to.clone().sub(from).setY(0).normalize().multiplyScalar(10)).setY(0.3)
-				const T = hitMe ? 0.8 : 1.6
-				await S.anim(T, (u) => {
-					const p = from.clone().lerp(end, u); p.y += Math.sin(u * Math.PI) * (hitMe ? 1.2 : 1.8); b.position.copy(p)
-					if (!hitMe && !dodged && u > 0.38) { dodged = true; const side = rand() < 0.5 ? -1 : 1; const s0 = x.b.position.clone(); S.anim(0.35, (k2) => { x.b.position.x = s0.x + side * 1.3 * k2; x.b.position.y = Math.sin(k2 * Math.PI) * 0.9 }) }
-				})
-				if (hitMe) { x.w.lock = true; sfx.bonk(); S.shake = 0.3; puff(S, to, '#fff', 6, 0.3); fling(S, x.b, v3(rand(-0.5, 0.5), 0, 1), { up: 7, speed: 7 }); S.out(x.team); S.anim(0.8, (u) => { b.position.y = Math.max(0.35, to.y - u * 2); b.position.z += 0.05 }) } else { S.wait(0.5).then(() => { b.visible = false }) }
+		const n = teams.length; const R = Math.max(8, Math.sqrt(n) * 2.4)
+		S.sky('#ffe2b0', '#fff4dd', false)
+		S.add(plane(200, 200, '#d99a55'))
+		for (let x = -60; x < 60; x += 3) S.deco(box(0.08, 0.02, 120, '#c4843f', x, 0.01, 0, null, 0.01))
+		S.add(plane(2 * R + 2, 2 * R + 2, '#3a8bff', 0, 0.02, 0)); const ring = torus(R, 0.12, '#ffffff', 0, 0.04, 0, S.scene); ring.rotation.x = Math.PI / 2; ring.scale.z = 0.3
+		box(2 * R, 0.05, 0.25, '#ff4d6d', 0, 0.04, 0, S.scene, 0.02)
+		S.deco(box(90, 22, 1, '#6fb7f0', 0, 11, -R - 7))
+		for (let x = -36; x <= 36; x += 12) { S.deco(box(6, 5, 0.3, '#ffffff', x, 13, -R - 6.4)); torus(1.1, 0.14, '#ff6f00', x, 11, -R - 5.4, S.scene).rotation.x = Math.PI / 2 }
+		for (let k = 0; k < 3; k++) S.deco(box(2 * R + 16, 0.8 + k * 0.9, 1.6, '#c98b55', 0, 0.4 + k * 0.45, -R - 2 - k * 1.6))
+		const fans = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.28, 0.25, 4, 10), new THREE.MeshStandardMaterial({ roughness: 0.5 }), 90); const fb = []
+		for (let i = 0; i < 90; i++) { const k = i % 3; fb.push([rand(-R - 7, R + 7), 1.3 + k * 0.9, -R - 2 - k * 1.6, rand(6)]); fans.setColorAt(i, new THREE.Color(pick(PAL))) }
+		S.add(fans); const m4 = new THREE.Matrix4(); S.tick((dt, t) => { fb.forEach(([x, y, z, ph], i) => { m4.makeTranslation(x, y + Math.max(0, Math.sin(t * 6 + ph)) * 0.3, z); fans.setMatrixAt(i, m4) }); fans.instanceMatrix.needsUpdate = true })
+		// the throwers
+		const throwers = [-1, 1].map((s) => { const g = grp(s * (R + 1.8), 0, 0, S.scene); const b = capsule(0.9, 1.4, '#565677', 0, 1.6, 0, g); eye(g, -s * 0.8, 2.4, 0.35, 2); eye(g, -s * 0.8, 2.4, -0.35, 2); [-1, 1].forEach((k) => { const a = capsule(0.25, 0.8, '#565677', -s * 0.4, 1.8, k * 0.95, g); a.rotation.x = k * 0.5 }); void b; return g })
+		const pos = shuffle(disc(n, R - 1))
+		const B = teams.map((team, i) => { const c = S.char(team); c.position.copy(pos[i]); return { team, c, out: false, busy: false } })
+		const live = () => B.filter((b) => !b.out)
+		// players wander around the court
+		let wt = 0; S.tick((dt) => { if ((wt -= dt) > 0) return; wt = rand(0.2, 0.5); const a = live().filter((b) => !b.busy); if (!a.length) return; const b = pick(a); const p = pick(disc(30, R - 1.2)); b.busy = true; b.c.userData.mode = 'run'; b.c.rotation.y = Math.atan2(p.x - b.c.position.x, p.z - b.c.position.z); const from = b.c.position.clone(); const d = from.distanceTo(p); S.anim(d / 4, (k) => b.c.position.lerpVectors(from, p, k)).then(() => { b.busy = false; b.c.userData.mode = 'idle'; b.c.rotation.y = 0 }) })
+		S.tick(() => S.jostle(live().map((b) => b.c)))
+		S.fit([v3(-R - 2, 0, -R), v3(R + 2, 0, R), v3(0, 3, 0)], { pitch: 0.62, pad: 1.0, min: 10, snap: true })
+		S.status('🏐 Watch out for incoming balls!'); await S.wait(1.5)
+		for (const group of rounds(victims(order), { multi: 0.35, max: 5 })) {
+			await S.wait(rand(1, 1.8))
+			const vs = group.map((tm) => B.find((b) => b.team === tm))
+			S.status(vs.length > 1 ? `🏐 ${vs.length} balls incoming!` : '🏐 Incoming!')
+			throwers.forEach((th) => S.anim(0.4, (k) => { th.position.y = Math.sin(k * Math.PI) * 1.2 }))
+			await S.wait(0.5)
+			let hits = 0
+			await Promise.all(vs.map(async (v, k) => {
+				v.busy = true; v.c.userData.mode = 'scared'
+				await S.wait(k * 0.18)
+				const th = throwers[k % 2]; const b = grp(th.position.x, 3, (k - 1) * 0.8, S.scene); sph(0.7, ['#ff4d6d', '#3a8bff', '#ffb703', '#7ad0ff', '#fff27a'][k % 5], 0, 0, 0, b); torus(0.7, 0.07, '#ffffff', 0, 0, 0, b)
+				sfx.whoosh(); const from = b.position.clone()
+				await S.anim(0.6, (q) => { const to = v.c.position.clone().add(v3(0, 1, 0)); b.position.lerpVectors(from, to, q); b.position.y += Math.sin(q * Math.PI) * 4; b.rotation.z += 0.5 })
+				hits++; S.banner(['BONK!', 'DOUBLE!', 'TRIPLE!', 'QUAD!', 'MEGA!'][hits - 1] || 'BONK!', '#ff4d6d'); sfx.splat(); sfx.boing(); S.shake = 0.4
+				v.out = true; S.out(v.team)
+				const dir = v.c.position.clone().sub(from).setY(0).normalize()
+				await new Promise((res) => { S.ragdoll(v.c, dir.clone().multiplyScalar(11).setY(9), { life: 1.8, then: res }); const bv = v3(-dir.x * 4, 8, rand(-5, 5)); let life = 1.8; S.tick((dt) => { if ((life -= dt) < 0) { b.visible = false; return } bv.y -= 22 * dt; b.position.addScaledVector(bv, dt); if (b.position.y < 0.7 && bv.y < 0) { bv.y *= -0.7; sfx.thud() } }) })
 			}))
-			if (vs.length > 1) S.banner(`${MULTI[vs.length]} HIT!`, '#ff4d6d'); else S.banner(pick(['DODGE!', 'OUCH!', 'POW!']), vs[0].team.color)
-			alive = alive.filter((x) => !vs.includes(x))
-			await S.wait(1)
 		}
-		const win = alive[0]; S.cam(v3(win.b.position.x, 3.5, win.b.position.z + 5), win.b.position.clone().setY(1), 1.5)
-		await S.anim(1, (k) => { win.b.position.y = Math.abs(Math.sin(k * Math.PI * 2)) * 0.8 })
+		const w = live()[0]; w.c.userData.mode = 'cheer'; S.confetti(w.c.position.clone().setY(2)); S.status(`🏆 ${w.team.name} dodged them all!`)
+		await S.wait(2.2)
 	}
 }

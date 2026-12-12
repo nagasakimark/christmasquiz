@@ -1,80 +1,98 @@
-// Animals and vehicles, each with the team colour where it shows most.
-import { THREE, ball, box, cyl, cone, torus, capsule, group, bean, shade, blobShadow, mat, pick, fuse } from './engine.js'
+// Animals and vehicles for the races. Each is a character for the animator (body, legs, arms, eyes), with the team colour where it shows most.
+import { THREE, sph, box, cyl, cone, torus, capsule, grp, shade, rand, fuse, eye, limb, hat, bean } from './engine.js'
 
-// every mount: root > body (bobs) ; userData.legs for gait ; faces +z
-function rider (team, body, y, z = 0, s = 0.62) {
-	const r = bean(team, { scale: s }); r.children[1].visible = false // no shadow on a rider
-	r.position.set(0, y, z); body.add(r); return r
+function base (team, kind) { const root = new THREE.Group(); const body = grp(0, 0, 0, root); root.userData = { team, name: team.name, color: team.color, body, legs: [], arms: [], eyes: [], mode: 'idle', seed: rand(9), kind, wobX: 0, wobZ: 0 }; return root }
+const HATS = ['santa', 'party', 'crown', 'beanie', 'top', 'cap', 'antlers', 'propeller']
+const teamHat = (team, k = 0) => hat(HATS[(Number(team.id) + k) % HATS.length], team, k)
+// a little team-coloured rider: body capsule, eyes, arms and a hat
+function rider (team, body, y, z, s = 1) {
+	const r = grp(0, y, z, body); r.scale.setScalar(s)
+	capsule(0.34, 0.28, team.color, 0, 0.3, 0, r)
+	const e = [eye(r, -0.14, 0.52, 0.28, 0.85), eye(r, 0.14, 0.52, 0.28, 0.85)]
+	const arms = [-1, 1].map((k) => { const a = limb(r, k * 0.3, 0.42, 0.05, 0.22, team.color, 0.08); a.rotation.z = k * 0.6; a.rotation.x = -0.9; return a })
+	const h = teamHat(team); h.position.y = 0.86; h.scale.setScalar(0.85); r.add(h)
+	fuse(r, [...e, ...arms, h])
+	return { r, e, arms }
 }
-export function pig (team) {
-	const root = new THREE.Group(); const body = new THREE.Group(); root.add(body)
-	const pink = '#ffadc6'; const dark = '#f48fb1'
-	const torso = ball(0.62, pink, 0, 0.75, 0); torso.scale.set(0.62, 0.55, 0.8); body.add(torso)
-	const head = ball(0.42, pink, 0, 0.95, 0.68); body.add(head)
-	const snout = cyl(0.18, 0.18, 0.12, dark, 0, 0.9, 1.06); snout.rotation.x = Math.PI / 2; body.add(snout, ball(0.035, '#a0476a', -0.06, 0.9, 1.13), ball(0.035, '#a0476a', 0.06, 0.9, 1.13))
-	;[-1, 1].forEach((s) => { body.add(ball(0.07, '#fff', s * 0.17, 1.08, 1.0), ball(0.04, '#222', s * 0.17, 1.08, 1.06)); const e = cone(0.12, 0.22, dark, s * 0.26, 1.33, 0.6, 6); e.rotation.z = -s * 0.5; body.add(e) })
-	const tail = torus(0.08, 0.025, dark); tail.position.set(0, 0.85, -0.82); body.add(tail)
-	const blanket = box(0.9, 0.1, 0.7, team.color, 0, 1.13, -0.05, 0.04); body.add(blanket); body.add(box(0.92, 0.05, 0.72, '#fff', 0, 1.08, -0.05))
-	const legs = [[-0.3, 0.4], [0.3, 0.4], [-0.3, -0.4], [0.3, -0.4]].map(([x, z]) => { const l = cyl(0.11, 0.09, 0.45, dark, x, 0.22, z, 8); body.add(l); return l })
-	const rd = rider(team, body, 1.12, -0.05); fuse(body, [...legs, rd])
-	root.add(blobShadow(0.8)); root.userData = { body, legs, kind: 'pig' }; return root
+export function pig (team, i = 0) {
+	const root = base(team, 'pig'); const u = root.userData; const b = u.body
+	const pink = ['#ffadc4', '#ff9ab5', '#ffc1d3'][i % 3]; const dark = '#ff7fa3'
+	sph(1, pink, 0, 0.78, -0.1, b).scale.set(0.7, 0.64, 0.91)
+	sph(0.5, pink, 0, 1.05, 0.8, b)
+	const sn = sph(1, dark, 0, 0.95, 1.25, b); sn.scale.set(0.29, 0.2, 0.14); sph(0.05, '#7a2b45', -0.09, 0.96, 1.39, b); sph(0.05, '#7a2b45', 0.09, 0.96, 1.39, b)
+	u.eyes.push(eye(b, -0.2, 1.22, 1.2, 0.8), eye(b, 0.2, 1.22, 1.2, 0.8))
+	;[-1, 1].forEach((s) => { const e = cone(0.18, 0.34, dark, s * 0.32, 1.52, 0.72, b); e.rotation.z = -s * 0.32 })
+	torus(0.16, 0.05, dark, 0, 1, -1.02, b, 5)
+	box(0.95, 0.12, 0.85, team.color, 0, 1.38, -0.15, b, 0.05); box(0.97, 0.05, 0.87, '#ffffff', 0, 1.31, -0.15, b, 0.02)
+	;[[-0.35, 0.4], [0.35, 0.4], [-0.35, -0.55], [0.35, -0.55]].forEach(([x, z]) => u.legs.push(limb(b, x, 0.55, z, 0.22, pink, 0.17)))
+	const rd = rider(team, b, 1.42, -0.15, 0.95); u.rider = rd
+	fuse(b, [...u.eyes, ...u.legs, rd.r])
+	return root
 }
-export function horse (team) {
-	const root = new THREE.Group(); const body = new THREE.Group(); root.add(body)
-	const coat = pick(['#a86b3c', '#f3e6d0', '#6b4a32', '#c9c9cf', '#d9a066']); const mane = shade(coat, -0.45)
-	const torso = capsule(0.42, 0.9, coat); torso.rotation.x = Math.PI / 2; torso.position.y = 1.15; body.add(torso)
-	const neck = cyl(0.22, 0.3, 0.8, coat, 0, 1.6, 0.68); neck.rotation.x = 0.6; body.add(neck)
-	const head = box(0.36, 0.38, 0.7, coat, 0, 1.95, 1.05, 0.15); head.rotation.x = 0.35; body.add(head)
-	const nose = box(0.34, 0.3, 0.25, shade(coat, 0.3), 0, 1.82, 1.38, 0.1); body.add(nose)
-	;[-1, 1].forEach((s) => { body.add(ball(0.07, '#fff', s * 0.19, 2.03, 1.12), ball(0.04, '#222', s * 0.2, 2.03, 1.17)); const e = cone(0.07, 0.2, coat, s * 0.13, 2.25, 0.86, 5); body.add(e) })
-	const m = box(0.1, 0.5, 0.7, mane, 0, 1.85, 0.55, 0.05); m.rotation.x = 0.6; body.add(m)
-	const tail = cyl(0.08, 0.16, 0.7, mane, 0, 1.05, -0.95); tail.rotation.x = -0.7; body.add(tail)
-	const cloth = box(0.95, 0.06, 0.8, team.color, 0, 1.55, -0.05, 0.03); body.add(cloth, box(0.97, 0.03, 0.82, '#fff', 0, 1.52, -0.05))
-	body.add(box(0.5, 0.12, 0.5, '#5b3a22', 0, 1.6, -0.05, 0.05))
-	const legs = [[-0.24, 0.55], [0.24, 0.55], [-0.24, -0.55], [0.24, -0.55]].map(([x, z]) => { const l = new THREE.Group(); l.position.set(x, 0.95, z); const c = cyl(0.1, 0.08, 0.85, coat, 0, -0.45, 0, 8); l.add(c, cyl(0.11, 0.11, 0.12, '#333', 0, -0.88, 0, 8)); body.add(l); return l })
-	const rd = rider(team, body, 1.6, -0.1, 0.6); legs.forEach((l) => fuse(l)); fuse(body, [...legs, rd])
-	root.add(blobShadow(0.9)); root.userData = { body, legs, kind: 'horse' }; return root
+export function horse (team, i = 0) {
+	const root = base(team, 'horse'); const u = root.userData; const b = u.body
+	const [coat, mane, nose] = [['#d18b4e', '#6b3a1e', '#f3c9a0'], ['#a46136', '#33261a', '#e6b38a'], ['#f4c46e', '#fff1d6', '#ffe5c0'], ['#f0eee8', '#ffb0c4', '#ffd8e2'], ['#a7a7bd', '#55556e', '#d6d6e6']][i % 5]
+	sph(1, coat, 0, 1, -0.12, b).scale.set(0.55, 0.52, 0.8)
+	const neck = capsule(0.27, 0.4, coat, 0, 1.4, 0.55, b); neck.rotation.x = 0.5
+	sph(0.43, coat, 0, 1.85, 0.82, b); const mz = sph(1, nose, 0, 1.7, 1.17, b); mz.scale.set(0.31, 0.26, 0.29)
+	sph(0.045, '#5a2d1b', -0.1, 1.73, 1.45, b); sph(0.045, '#5a2d1b', 0.1, 1.73, 1.45, b)
+	;[-1, 1].forEach((s) => { const e = cone(0.13, 0.34, coat, s * 0.24, 2.27, 0.72, b); e.rotation.z = -s * 0.25; u.eyes.push(eye(b, s * 0.22, 1.96, 1.17, 1.05)) })
+	for (let k = 0; k < 4; k++) sph(0.17 - k * 0.012, mane, 0, 2.22 - k * 0.27, 0.62 - k * 0.14, b)
+	for (let k = 0; k < 4; k++) sph(0.2 - k * 0.025, mane, 0, 1.12 - k * 0.2, -0.92 - k * 0.14, b)
+	box(0.9, 0.12, 0.68, team.color, 0, 1.46, -0.15, b, 0.05); box(0.92, 0.05, 0.7, '#ffffff', 0, 1.4, -0.15, b, 0.02)
+	;[[-0.27, 0.4], [0.27, 0.4], [-0.27, -0.55], [0.27, -0.55]].forEach(([x, z]) => { const l = limb(b, x, 0.72, z, 0.4, coat, 0.15); cyl(0.17, 0.19, 0.17, '#5a3a22', 0, -0.62, 0, l); u.legs.push(l) })
+	const rd = rider(team, b, 1.5, -0.2, 0.9); u.rider = rd
+	fuse(b, [...u.eyes, ...u.legs, rd.r])
+	return root
 }
 export function duck (team) {
-	const root = new THREE.Group(); const body = new THREE.Group(); root.add(body)
-	const torso = ball(0.55, team.color, 0, 0.35, 0); torso.scale.set(0.55, 0.42, 0.7); body.add(torso)
-	const head = ball(0.36, team.color, 0, 0.95, 0.32); body.add(head)
-	const beak = ball(0.2, '#ff9f1c', 0, 0.88, 0.64); beak.scale.set(0.2, 0.08, 0.2); body.add(beak)
-	;[-1, 1].forEach((s) => { body.add(ball(0.08, '#fff', s * 0.15, 1.04, 0.6), ball(0.045, '#222', s * 0.15, 1.04, 0.66)); const w = ball(0.3, shade(team.color, -0.2), s * 0.48, 0.45, -0.05); w.scale.set(0.12, 0.22, 0.4); body.add(w) })
-	const tail = cone(0.18, 0.3, team.color, 0, 0.55, -0.65, 8); tail.rotation.x = -1.1; body.add(tail)
-	const ring = torus(0.62, 0.05, '#ffffff'); ring.rotation.x = Math.PI / 2; ring.position.y = 0.06; ring.scale.set(1, 1.25, 1); body.add(ring)
-	const h = bean(team).userData.hat; h.position.set(0, 1.25, 0.32); h.scale.setScalar(0.85); body.add(h); fuse(body, [h])
-	root.userData = { body, legs: [], kind: 'duck', tagScale: 0.75 }; return root
+	const root = base(team, 'duck'); const u = root.userData; const b = u.body
+	sph(1, team.color, 0, 0.5, -0.05, b).scale.set(0.62, 0.5, 0.8)
+	sph(0.45, team.color, 0, 1.22, 0.38, b)
+	const beak = sph(1, '#ff9f1c', 0, 1.12, 0.86, b); beak.scale.set(0.26, 0.11, 0.26)
+	u.eyes.push(eye(b, -0.17, 1.38, 0.72, 0.8), eye(b, 0.17, 1.38, 0.72, 0.8))
+	const tail = cone(0.28, 0.55, team.color, 0, 0.72, -0.9, b); tail.rotation.x = -1.1
+	;[-1, 1].forEach((s) => { const w = grp(s * 0.58, 0.7, 0, b); const f = sph(1, shade(team.color, -0.15), 0, -0.1, -0.1, w); f.scale.set(0.11, 0.21, 0.36); u.arms.push(w) })
+	const h = teamHat(team); h.position.y = 1.66; b.add(h)
+	const ring = torus(0.72, 0.08, '#ffffff', 0, 0.12, 0, b); ring.rotation.x = Math.PI / 2; ring.scale.set(1, 1.25, 1)
+	fuse(b, [...u.eyes, ...u.arms, h])
+	return root
 }
 export function frog (team) {
-	const root = new THREE.Group(); const body = new THREE.Group(); root.add(body)
-	const torso = ball(0.55, team.color, 0, 0.45, 0); torso.scale.set(0.6, 0.45, 0.55); body.add(torso)
-	const belly = ball(0.4, shade(team.color, 0.5), 0, 0.38, 0.2); belly.scale.set(0.42, 0.3, 0.38); body.add(belly)
-	;[-1, 1].forEach((s) => {
-		body.add(ball(0.2, team.color, s * 0.25, 0.85, 0.18), ball(0.15, '#fff', s * 0.25, 0.9, 0.26), ball(0.08, '#222', s * 0.25, 0.91, 0.38))
-		const leg = ball(0.25, shade(team.color, -0.15), s * 0.5, 0.2, -0.2); leg.scale.set(0.22, 0.18, 0.4); body.add(leg)
-		const foot = ball(0.15, shade(team.color, -0.15), s * 0.3, 0.06, 0.38); foot.scale.set(0.16, 0.05, 0.12); body.add(foot)
-	})
-	const mouth = torus(0.22, 0.025, '#5a1d2b', Math.PI); mouth.rotation.z = Math.PI; mouth.position.set(0, 0.55, 0.5); body.add(mouth)
-	const h = bean(team).userData.hat; h.position.set(0, 1.0, 0.05); h.scale.setScalar(0.8); body.add(h); fuse(body, [h])
-	root.add(blobShadow(0.65)); root.userData = { body, legs: [], kind: 'frog' }; return root
+	const root = base(team, 'frog'); const u = root.userData; const b = u.body; const g = team.color; const gd = shade(team.color, -0.25)
+	sph(1, g, 0, 0.66, 0, b).scale.set(0.76, 0.65, 0.68)
+	sph(1, '#f2fbc4', 0, 0.5, 0.33, b).scale.set(0.48, 0.41, 0.38)
+	;[-0.45, 0.45].forEach((x) => { const c = sph(1, '#ff9fb0', x, 0.82, 0.57, b); c.scale.set(0.13, 0.09, 0.05) })
+	;[-0.34, 0.34].forEach((x) => { sph(0.33, g, x, 1.2, 0.18, b); u.eyes.push(eye(b, x, 1.24, 0.41, 1.55)) })
+	torus(0.2, 0.035, '#3a1626', 0, 0.86, 0.61, b, Math.PI).rotation.z = Math.PI
+	;[-1, 1].forEach((s) => { u.legs.push(limb(b, s * 0.6, 0.5, -0.1, 0.38, gd, 0.17)); u.arms.push(limb(b, s * 0.4, 0.55, 0.45, 0.3, gd, 0.11)) })
+	const belt = cyl(0.5, 0.56, 0.16, '#ffd23f', 0, 0.8, -0.05, b); belt.scale.set(1.05, 1, 0.95)
+	const h = teamHat(team); h.position.y = 1.42; b.add(h)
+	fuse(b, [...u.eyes, ...u.legs, ...u.arms, h])
+	return root
 }
 export function rocket (team) {
-	const root = new THREE.Group(); const body = new THREE.Group(); root.add(body)
-	body.add(cyl(0.5, 0.55, 1.6, '#f4f4f8', 0, 1.3, 0, 20), cone(0.5, 0.8, team.color, 0, 2.5, 0, 20), cyl(0.56, 0.56, 0.18, team.color, 0, 0.6, 0, 20))
-	;[0, 1, 2].forEach((i) => { const a = (i / 3) * Math.PI * 2 + Math.PI / 6; const f = box(0.08, 0.7, 0.55, team.color, Math.sin(a) * 0.55, 0.65, Math.cos(a) * 0.55); f.rotation.y = a; body.add(f) })
-	const win = cyl(0.3, 0.3, 0.1, '#bfe6ff', 0, 1.55, 0.48, 20); win.rotation.x = Math.PI / 2; const rim = torus(0.3, 0.05, '#c0c4cc'); rim.position.set(0, 1.55, 0.53); body.add(win, rim)
-	const face = bean(team, { scale: 0.55 }); face.children[1].visible = false; face.position.set(0, 1.08, 0.15); body.add(face)
-	const flame = new THREE.Group(); flame.position.y = 0.45; const f1 = cone(0.35, 0.9, '#ffb703', 0, -0.45, 0, 12); f1.rotation.x = Math.PI; const f2 = cone(0.2, 0.6, '#fff3b0', 0, -0.3, 0, 12); f2.rotation.x = Math.PI; f1.material = new THREE.MeshBasicMaterial({ color: '#ff8c1a' }); f2.material = new THREE.MeshBasicMaterial({ color: '#fff3b0' }); flame.add(f1, f2); body.add(flame); flame.visible = false
-	fuse(body, [face, flame, win])
-	root.userData = { body, legs: [], flame, kind: 'rocket' }; return root
+	const root = base(team, 'rocket'); const u = root.userData; const b = u.body
+	sph(1, '#fffbfb', 0, 0.7, 0, b).scale.set(0.72, 1.05, 0.68)
+	sph(1, team.color, 0, 1.55, 0, b).scale.set(0.5, 0.55, 0.48); sph(0.14, '#ffd23f', 0, 2.14, 0, b)
+	torus(0.7, 0.09, team.color, 0, 0.12, 0, b).rotation.x = Math.PI / 2
+	torus(0.47, 0.1, team.color, 0, 0.85, 0.62, b)
+	const win = sph(1, '#bfe6ff', 0, 0.85, 0.45, b); win.scale.set(0.43, 0.43, 0.24)
+	sph(1, team.color, 0, 0.8, 0.62, b).scale.set(0.3, 0.3, 0.15)
+	u.eyes.push(eye(b, -0.12, 0.88, 0.76, 0.75), eye(b, 0.12, 0.88, 0.76, 0.75))
+	;[-1, 1].forEach((s) => { const f = capsule(0.19, 0.5, team.color, s * 0.7, 0.05, 0, b); f.rotation.z = s * 0.55; f.scale.z = 0.7 })
+	cyl(0.3, 0.4, 0.3, '#888ea8', 0, -0.4, 0, b)
+	const flame = grp(0, -0.7, 0, root); const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.3, 12), new THREE.MeshBasicMaterial({ color: '#ff8c1a' })); f1.position.y = -0.5; f1.rotation.x = Math.PI; const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.7, 10), new THREE.MeshBasicMaterial({ color: '#fff3b0' })); f2.position.set(0, -0.25, 0.12); f2.rotation.x = Math.PI; flame.add(f1, f2)
+	u.flame = flame
+	fuse(b, [...u.eyes])
+	return root
 }
 export function egg (team) {
-	const root = new THREE.Group(); const body = new THREE.Group(); root.add(body)
-	const shell = ball(0.62, '#fff8ec', 0, 0.85, 0); shell.scale.set(0.62, 0.82, 0.62); body.add(shell)
-	for (let i = 0; i < 9; i++) { const a = i * 2.4; const y = 0.45 + (i % 3) * 0.33; const r = 0.6 * Math.sqrt(1 - ((y - 0.85) / 0.82) ** 2); const s = ball(0.1, team.color, Math.sin(a) * r, y, Math.cos(a) * r); s.scale.set(0.11, 0.11, 0.05); s.lookAt(0, y, 0); body.add(s) }
-	const nest = torus(0.65, 0.22, '#c8914f'); nest.rotation.x = Math.PI / 2; nest.position.y = 0.18; nest.scale.z = 0.6; root.add(nest)
-	fuse(body)
-	root.add(blobShadow(0.9)); root.userData = { body, shell, legs: [], kind: 'egg' }; return root
+	const root = new THREE.Group(); const shell = grp(0, 0.2, 0, root)
+	const e = sph(1, '#fff7e6', 0, 1, 0, shell); e.scale.set(0.85, 1.09, 0.85)
+	for (let k = 0; k < 7; k++) { const a = k * 1.9; const y = 0.55 + (k % 4) * 0.28; const r = 0.85 * Math.sqrt(Math.max(0, 1 - ((y - 1) / 1.09) ** 2)); const s = sph(0.16, team.color, Math.sin(a) * r * 0.97, y, Math.cos(a) * r * 0.97, shell); s.scale.set(0.17, 0.17, 0.06); s.lookAt(0, y, 0) }
+	const nest = torus(0.9, 0.28, '#c9a35a', 0, 0.18, 0, root); nest.rotation.x = Math.PI / 2
+	for (let k = 0; k < 10; k++) { const st = cyl(0.03, 0.03, 0.7, '#a77b3a', Math.cos(k * 0.63) * 0.9, 0.3, Math.sin(k * 0.63) * 0.9, root, 4); st.rotation.set(rand(-1, 1), k * 0.63, Math.PI / 2 + rand(-0.4, 0.4)) }
+	fuse(shell); return { root, shell }
 }
-export { mat }
+export { bean }

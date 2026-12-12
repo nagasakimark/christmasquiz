@@ -1,75 +1,74 @@
-import { THREE, rand, pick, shuffle, v3, ball, box, cyl, cone, torus, bean, sfx, burst, mat, smooth, ground } from '../engine.js'
+// Claw Machine: the claw picks beans out one by one (sometimes it slips). The last bean left wins.
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, eye, glow, sfx, victims, rounds, disc, MULTI, PAL } from '../engine.js'
 
 export default {
 	title: 'Claw Machine', emoji: '🕹️',
-	stage: { sky: '#ffe3f1' },
 	async run (S, teams, order) {
-		const n = teams.length; const W = 9; const D = 6; const H = 7
-		S.add(ground(200, 200, '#f6d6ff'))
-		const glass = new THREE.MeshLambertMaterial({ color: '#cfefff', transparent: true, opacity: 0.18, depthWrite: false })
-		S.add(box(W + 1, 1.6, D + 1, '#ff6fa8', 0, 0.8, 0, 0.2)) // base
-		const floorY = 1.6
-		;[[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => S.add(cyl(0.18, 0.18, H, '#ffd23f', a * W / 2, floorY + H / 2, b * D / 2, 10)))
-		const back = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.1), glass); back.position.set(0, floorY + H / 2, -D / 2); S.add(back)
-		;[-1, 1].forEach((s) => { const side = new THREE.Mesh(new THREE.BoxGeometry(0.1, H, D), glass); side.position.set(s * W / 2, floorY + H / 2, 0); S.add(side) })
-		S.add(box(W + 1, 1, D + 1, '#ff6fa8', 0, floorY + H + 0.5, 0, 0.2))
-		S.add(box(W + 1.4, 0.5, D + 1.4, '#ffd23f', 0, floorY + H + 1.2, 0, 0.2))
-		// prize chute at front right
-		const chute = v3(W / 2 - 1.3, floorY, D / 2 - 1.3)
-		const hole = cyl(0.95, 0.95, 0.05, '#222', chute.x, floorY + 0.03, chute.z, 24); S.add(hole); const rim = torus(0.95, 0.12, '#ffd23f'); rim.rotation.x = Math.PI / 2; rim.position.set(chute.x, floorY + 0.1, chute.z); S.add(rim)
+		const n = teams.length; const HW = Math.max(6.5, Math.sqrt(n) * 1.9); const HD = HW * 0.8; const H = 11
+		S.sky('#ffd1ec', '#c9e8ff', false)
+		// the arcade room
+		S.add(plane(200, 200, '#fff6fb', 0, -7, 0))
+		for (let x = -40; x < 40; x += 5) for (let z = -30; z < 30; z += 5) if (((x + z) / 5) & 1) S.deco(box(5, 0.05, 5, '#d9e0ff', x, -6.96, z, null, 0))
+		;[-1, 1].forEach((s) => { for (let k = 0; k < 3; k++) { const x = s * (HW + 7 + k * 5); const z = -HD - 3 + k * 2; S.deco(box(4, 12, 3, pick(PAL), x, -1, z, null, 0.5)); const scr = new THREE.Mesh(new THREE.PlaneGeometry(3, 2.6), glow(pick(['#7af6ff', '#ff9ee2', '#fff27a']))); scr.position.set(x, 1.6, z + 1.52); S.add(scr); S.deco(sph(0.4, '#ff3355', x, -1, z + 1.7)) } })
+		for (let i = 0; i < 24; i++) { const h = grp(rand(-34, 34), rand(-2, 20), -rand(16, 26), S.scene); const c = pick(PAL); sph(0.7, c, -0.45, 0.25, 0, h); sph(0.7, c, 0.45, 0.25, 0, h); const cn = cone(1.05, 1.5, c, 0, -0.6, 0, h); cn.rotation.z = Math.PI; const y0 = h.position.y; const ph = rand(6); S.tick((dt, t) => { h.position.y = y0 + Math.sin(t + ph) * 0.6 }) }
+		// the machine
+		const PINK = '#ff7fc4'
+		box(2 * HW + 3, 6, 2 * HD + 3, PINK, 0, -3.6, 0, S.scene, 0.6); box(2 * HW + 1, 0.5, 2 * HD + 1, '#ffd8ec', 0, -0.28, 0, S.scene)
+		;[-1, 1].forEach((a) => [-1, 1].forEach((b) => cyl(0.3, 0.3, H + 1, '#ffd23f', a * (HW + 0.9), H / 2, b * (HD + 0.9), S.scene)))
+		box(2 * HW + 3, 2, 2 * HD + 3, PINK, 0, H + 2, 0, S.scene, 0.6)
+		const glass = new THREE.MeshStandardMaterial({ color: '#aee4ff', transparent: true, opacity: 0.14, roughness: 0.05, depthWrite: false })
+		const back = new THREE.Mesh(new THREE.PlaneGeometry(2 * HW + 1.5, H), glass); back.position.set(0, H / 2, -HD - 0.9); S.add(back)
+		const bulbs = []; for (let x = -HW; x <= HW; x += 1.4) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), glow('#ffffff')); b.position.set(x, H + 1.2, HD + 1.6); S.add(b); bulbs.push(b) }
+		S.tick((dt, t) => bulbs.forEach((b, i) => { b.material = glow((i + Math.floor(t * 5)) % 3 ? '#fff27a' : '#ff6fd0') }))
+		// prize chute in the front corner
+		const chute = v3(HW - 1.5, 0, HD - 1.5)
+		box(3.4, 0.1, 3.4, '#2a2150', chute.x, 0.02, chute.z, S.scene, 0.02); torus(1.9, 0.2, '#ffd23f', chute.x, 0.1, chute.z, S.scene).rotation.x = Math.PI / 2
+		// stuffed bears piled in
+		for (let i = 0; i < 26; i++) { const x = rand(-HW, HW); const z = -HD + rand(1.2); const g = grp(x, 0.45, z, S.scene); const c = pick(PAL); sph(0.7, c, 0, 0, 0, g); sph(0.6, c, 0, 0.95, 0, g); [-1, 1].forEach((s) => { sph(0.24, c, s * 0.45, 1.45, 0, g); sph(0.13, '#ffe5d6', s * 0.45, 1.45, 0.17, g); eye(g, s * 0.2, 1.05, 0.52, 0.85); sph(0.26, c, s * 0.65, 0.05, 0.35, g) }); sph(0.27, '#fff3e0', 0, 0.8, 0.52, g).scale.set(0.32, 0.23, 0.19); sph(0.08, '#5a2d3a', 0, 0.88, 0.72, g); g.rotation.y = rand(-0.6, 0.6); g.rotation.z = rand(-0.4, 0.4); S.deco(g) }
+		const spots = (k) => disc(k, HW - 1).map((p) => v3(p.x * 0.95, 0, p.z * (HD - 0.8) / (HW - 1))).filter((p) => !(p.x > HW - 3.8 && p.z > HD - 3.8))
+		const B = teams.map((team, i) => ({ team, c: S.char(team), out: false }))
+		const sp0 = shuffle(spots(Math.ceil(n * 1.3) + 3)); B.forEach((b, i) => b.c.position.copy(sp0[i]))
 		// the claw
-		const claw = new THREE.Group(); S.add(claw)
-		const rod = cyl(0.06, 0.06, 1, '#c0c4cc', 0, 0.5, 0, 8); claw.add(rod)
-		const head = ball(0.45, '#c0c4cc'); claw.add(head); head.add(ball(0.2, '#ff4d6d', 0, -0.15, 0.4))
-		const fingers = [0, 1, 2].map((k) => { const p = new THREE.Group(); p.rotation.y = (k / 3) * Math.PI * 2; const f = new THREE.Group(); f.position.set(0, -0.3, 0.3); p.add(f); const seg = cyl(0.06, 0.06, 0.9, '#c0c4cc', 0, -0.4, 0.15, 6); seg.rotation.x = -0.3; f.add(seg); claw.add(p); return f })
-		const setOpen = (o) => fingers.forEach((f) => { f.rotation.x = -0.2 - o * 0.6 })
-		const topY = floorY + H - 0.8
-		const setClaw = (x, y, z) => { claw.position.set(x, y, z); rod.scale.y = Math.max(0.1, floorY + H - y); rod.position.y = rod.scale.y / 2 }
-		setClaw(0, topY, 0); setOpen(1)
-		// prizes piled in the machine
-		const spots = []; for (let i = 0; i < n; i++) { let p; let tries = 0; do { p = v3(rand(-W / 2 + 0.9, W / 2 - 2.4), floorY, rand(-D / 2 + 0.9, D / 2 - 0.9)); tries++ } while (tries < 60 && (spots.some((q) => q.distanceTo(p) < 1.35) || p.distanceTo(chute) < 2)); spots.push(p) }
-		const prizes = teams.map((team, i) => { const b = bean(team, { scale: 0.95 }); b.position.copy(spots[i]); b.rotation.y = rand(-0.6, 0.6); S.add(b); S.tag(b, team, 1.8); return { team, b } })
-		S.tick((dt, t) => prizes.forEach((p) => { if (!p.held && !p.done) p.b.userData.inner.rotation.z = Math.sin(t * 2 + Number(p.team.id)) * 0.05 }))
-		S.snapCam(v3(0, 9, 16), v3(0, 4, 0)); S.cam(v3(0, 8.2, 15), v3(0, 4.6, 0), 1.2)
-		S.status('The claw is hunting…'); await S.wait(1)
-		let fast = 1; let slips = 0
-		for (let k = 0; k < n - 1; k++) {
-			const target = prizes.find((p) => p.team === order[k])
-			if (k >= 3) fast = 1.7
-			const tz = target.b.position.clone()
-			// wander a bit first
-			const from = claw.position.clone(); const decoy = v3(rand(-W / 2 + 1, W / 2 - 1), topY, rand(-D / 2 + 1, D / 2 - 1))
-			sfx.claw(); await S.anim(1.0 / fast, (u) => setClaw(from.x + (decoy.x - from.x) * u, topY, from.z + (decoy.z - from.z) * u), smooth)
-			sfx.claw(); await S.anim(0.9 / fast, (u) => setClaw(decoy.x + (tz.x - decoy.x) * u, topY, decoy.z + (tz.z - decoy.z) * u), smooth)
-			await S.wait(0.25 / fast)
-			const grabY = floorY + 1.55
-			await S.anim(0.8 / fast, (u) => setClaw(tz.x, topY + (grabY - topY) * u, tz.z), smooth)
-			await S.anim(0.3, (u) => setOpen(1 - u)); sfx.bonk()
-			target.held = true; target.b.parent.remove(target.b); claw.add(target.b); target.b.position.set(0, -1.75, 0); target.b.rotation.set(0, 0, 0)
-			// sometimes it slips!
-			const slip = k < 3 && slips < 1 && Math.random() < 0.35
-			if (slip) {
-				await S.anim(0.6, (u) => setClaw(tz.x, grabY + (topY - grabY) * u * 0.6, tz.z), smooth)
-				slips++; S.banner('SLIPPED!', '#ff4d6d'); sfx.fall(); await S.anim(0.15, (u) => setOpen(u))
-				claw.remove(target.b); S.add(target.b); target.b.position.set(tz.x, claw.position.y - 1.75, tz.z)
-				const y0 = target.b.position.y; await S.anim(0.4, (u) => { target.b.position.y = y0 + (floorY - y0) * u * u })
-				sfx.thud(); target.held = false
-				await S.anim(0.4, (u) => setClaw(tz.x, claw.position.y + (grabY - claw.position.y) * u, tz.z)); await S.anim(0.3, (u) => setOpen(1 - u))
-				target.held = true; S.scene.remove(target.b); claw.add(target.b); target.b.position.set(0, -1.75, 0); S.status('Second try…')
+		const claw = grp(0, 8.5, 0, S.scene); cyl(0.12, 0.12, 14, '#9aa3b5', 0, 7.8, 0, claw, 8); sph(0.75, '#e0e6ff', 0, 0.6, 0, claw); sph(0.25, '#ff3355', 0, 0.75, 0.65, claw)
+		const fingers = [0, 1, 2].map((k) => { const p = grp(0, 0.3, 0, claw); p.rotation.y = k * 2.094; const f = grp(0, 0, 0.5, p); const a = capsule(0.13, 1, '#e0e6ff', 0, -0.55, 0.3, f); a.rotation.x = -0.45; const b = capsule(0.12, 0.7, '#e0e6ff', 0, -1.4, 0.3, f); b.rotation.x = 0.55; return f })
+		const open = (o) => fingers.forEach((f) => { f.rotation.x = o ? -0.55 : 0.05 })
+		open(true)
+		const moveClaw = (to, dur) => { const from = claw.position.clone(); return S.anim(dur, (k) => claw.position.lerpVectors(from, to, k), (k) => k * k * (3 - 2 * k)) }
+		const alive = () => B.filter((b) => !b.out)
+		// between picks, beans hop around
+		let hopT = 1
+		S.tick((dt) => { const a = alive().filter((b) => !b.busy && !b.locked); if (a.length < 2 || (hopT -= dt) > 0) return; hopT = Math.max(0.15, 1.6 / a.length); const free = spots(Math.ceil(n * 1.3) + 3).filter((p) => alive().every((o) => Math.hypot(o.c.position.x - p.x, o.c.position.z - p.z) > 1.2)); if (!free.length) return; const b = pick(a); const to = pick(free); b.busy = true; b.c.userData.mode = 'cheer'; b.c.rotation.y = Math.atan2(to.x - b.c.position.x, to.z - b.c.position.z); S.hop(b.c, to, 2.4, 0.55).then(() => { b.busy = false; b.c.userData.mode = 'idle'; b.c.rotation.y = 0 }) })
+		S.fit([v3(-HW, 0, -HD), v3(HW, 0, HD + 1), v3(0, H * 0.8, 0)], { pitch: 0.36, pad: 1.0, min: 12, snap: true })
+		S.status('🕹️ The claw is hunting…'); await S.wait(1)
+		let slipped = false
+		for (const group of rounds(victims(order), { multi: 0.25, max: 3 })) {
+			const vs = group.map((tm) => B.find((b) => b.team === tm))
+			// the chosen ones gather in a little row, the claw comes over
+			const cx = clamp(vs[0].c.position.x, -HW + 2.5, HW - 5); const cz = clamp(vs[0].c.position.z, -HD + 1.5, HD - 4); const off = (k) => (k - (vs.length - 1) / 2) * 1.25
+			vs.forEach((v, k) => { v.locked = true; v.c.userData.mode = 'cheer'; S.hop(v.c, v3(cx + off(k), 0, cz), 1.8, 0.5).then(() => { v.c.userData.mode = 'idle'; v.c.rotation.y = 0 }) })
+			S.status('🕹️ The claw is hunting…'); open(true); sfx.claw()
+			await S.anim(0.3, (k) => claw.scale.setScalar(1 + (vs.length - 1) * 0.45 * k))
+			const decoy = v3(rand(-HW + 2, HW - 2), 8.5, rand(-HD + 1, HD - 1)); await moveClaw(decoy, 0.9)
+			sfx.claw(); await moveClaw(v3(cx, 8.5, cz), 0.9)
+			vs.forEach((v) => { v.c.userData.mode = 'scared' })
+			await moveClaw(v3(cx, 2.5 * claw.scale.y, cz), 0.8)
+			sfx.whoosh(); open(false); sfx.tick(0)
+			let held = true; vs.forEach((v) => { v.c.userData.mode = 'fly' })
+			const follow = S.tick(() => { if (held) vs.forEach((v, k) => v.c.position.set(claw.position.x + off(k), claw.position.y - 2.4 * claw.scale.y, claw.position.z)) })
+			if (vs.length > 1) S.banner(['', '', 'TWO AT ONCE!', 'THREE AT ONCE!', 'FOUR AT ONCE!'][vs.length], '#ffd23f')
+			// sometimes it slips, and has to try again
+			if (vs.length === 1 && !slipped && Math.random() < 0.35) {
+				await moveClaw(v3(cx, 6, cz), 0.7); slipped = true; held = false; open(true); S.banner('SLIPPED!', '#7af6ff'); sfx.boing()
+				const v = vs[0]; v.c.userData.mode = 'cheer'; await S.hop(v.c, v3(cx, 0, cz), 0.5, 0.6); v.c.userData.mode = 'idle'
+				S.status('Second try…'); await moveClaw(v3(cx, 2.5, cz), 0.7); open(false); held = true; v.c.userData.mode = 'fly'
 			}
-			const y1 = claw.position.y
-			await S.anim(0.8 / fast, (u) => setClaw(tz.x, y1 + (topY - y1) * u, tz.z), smooth)
-			sfx.claw(); await S.anim(1 / fast, (u) => setClaw(tz.x + (chute.x - tz.x) * u, topY, tz.z + (chute.z - tz.z) * u), smooth)
-			await S.anim(0.2, (u) => setOpen(u))
-			claw.remove(target.b); S.add(target.b); target.b.position.set(chute.x, topY - 1.75, chute.z)
-			const y2 = target.b.position.y
-			await S.anim(0.55, (u) => { target.b.position.y = y2 + (floorY - 2 - y2) * u * u }); target.b.visible = false; target.done = true
-			S.place(target.team); sfx.pop(); burst(S, v3(chute.x, floorY + 1, chute.z + 1), { n: 25, up: 5, speed: 2.5 })
-			S.status(k === 0 ? `🏆 The claw picked ${target.team.name}!` : `${target.team.name} is picked ${['', '2nd', '3rd'][k] || (k + 1) + 'th'}`)
-			if (k === 0) S.banner('WINNER!', target.team.color)
+			await moveClaw(v3(cx, 8.5, cz), 0.8)
+			await moveClaw(v3(chute.x, 8.5, chute.z), 1)
+			held = false; follow(); open(true)
+			vs.forEach((v, k) => { v.out = true; S.out(v.team, `🎁 The claw picked ${v.team.name}!`); const from = v.c.position.clone(); S.anim(0.7, (q) => { v.c.position.set(chute.x + off(k) * 0.3, from.y + (-4 - from.y) * q * q, chute.z) }).then(() => { v.c.visible = false; sfx.pop() }) })
+			await S.wait(0.8); await S.anim(0.3, (k) => claw.scale.setScalar(claw.scale.x + (1 - claw.scale.x) * k))
 		}
-		const last = prizes.find((p) => !p.done); S.status(`${last.team.name} is left in the machine…`)
-		S.cam(v3(last.b.position.x, 5, last.b.position.z + 6), last.b.position.clone().setY(floorY + 0.8), 1.5)
-		await S.wait(1.2)
+		const w = alive()[0]; w.c.userData.mode = 'cheer'; S.confetti(w.c.position.clone().setY(2)); S.status(`🏆 ${w.team.name} is the last one in the machine!`)
+		await S.wait(2.2)
 	}
 }

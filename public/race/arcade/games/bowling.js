@@ -1,54 +1,49 @@
-import { THREE, rand, pick, shuffle, v3, ball, box, cyl, bean, sfx, puff, mat, ground, stripeTexture, easeIn } from '../engine.js'
-import { victims, rounds, walker, fling, MULTI } from '../knock.js'
+// Bowling: everyone lines up like pins. Don't get in the ball's way.
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, grp, plane, glow, sfx, victims, rounds, MULTI, PAL } from '../engine.js'
 
 export default {
 	title: 'Bowling', emoji: '🎳',
-	stage: { sky: '#2b2350' },
 	async run (S, teams, order) {
-		const W = 8; const tex = stripeTexture('#e9b97a', '#dca86a', 12, true); tex.repeat.set(1, 1)
-		const lane = new THREE.Mesh(new THREE.PlaneGeometry(W, 50), new THREE.MeshLambertMaterial({ map: tex })); lane.rotation.x = -Math.PI / 2; lane.position.z = 8; S.add(lane)
-		S.add(ground(200, 200, '#3b2f6b'))
-		;[-1, 1].forEach((s) => { S.add(box(0.8, 0.3, 50, '#1f1840', s * (W / 2 + 0.4), -0.1, 8)); for (let z = -15; z < 30; z += 5) S.add(box(0.2, 0.2, 0.2, '#ffd23f', s * (W / 2 + 1.2), 0.2, z)) })
-		S.add(box(W + 4, 5, 0.5, '#4a3b8f', 0, 2.5, -10))
-		for (let i = 0; i < 12; i++) S.add(ball(0.25, pick(['#ff4d6d', '#ffd23f', '#3ddc97', '#4d9dff']), -6 + i * 1.1, 4.4, -9.7))
-		for (let i = 0; i < 4; i++) S.add(box(0.15, 0.02, 0.6, '#5b3a22', -1.5 + i, 0.02, 6))
-		const spot = () => v3(rand(-W / 2 + 0.8, W / 2 - 0.8), 0, rand(-7, -1))
-		const beans = teams.map((team, i) => { const b = bean(team); const p = v3((i % 5 - 2) * 1.3, 0, -1 - Math.floor(i / 5) * 2 - (i % 2) * 0.6); b.position.copy(p); S.add(b); S.tag(b, team, 1.8); return { team, b, w: walker(S, b, { speed: 3 }) } })
-		const bb = ball(0.9, '#ff3355', 0, 0.9, 22); S.add(bb); bb.add(ball(0.12, '#222', 0.3, 0.45, 0.75), ball(0.12, '#222', -0.15, 0.55, 0.75), ball(0.12, '#222', 0.08, 0.15, 0.85))
-		S.snapCam(v3(0, 4, 26), v3(0, 1, 0)); S.cam(v3(0, 6, 9), v3(0, 0.5, -3), 1.2)
-		S.status("Don't get in the ball's way!")
-		let alive = [...beans]
-		for (const group of rounds(victims(order), { multi: 0.3, max: 3 })) {
-			await S.wait(1)
-			// choose where the ball will go; victims end up in its path, the rest out of it
-			const px = rand(-W / 2 + 1.2, W / 2 - 1.2)
-			const vs = group.map((tm) => beans.find((x) => x.team === tm))
-			const zs = shuffle([-1.5, -3, -4.5, -6]).slice(0, vs.length)
-			S.status('Everybody move!')
-			await Promise.all(alive.map((x) => {
-				if (vs.includes(x)) { const k = vs.indexOf(x); return x.w.to(px + rand(-0.3, 0.3), zs[k], rand(2.5, 4)) }
-				let p; do { p = spot() } while (Math.abs(p.x - px) < 1.6)
-				return x.w.to(p.x, p.z, rand(2.5, 4))
-			}))
-			alive.forEach((x) => { x.b.rotation.y = 0 })
-			await S.wait(0.5)
-			S.status('Here comes the ball!'); sfx.rocket()
-			bb.position.set(px, 0.9, 22); bb.visible = true
-			S.cam(v3(px * 0.5, 4, 8), v3(px, 0.5, -3), 1.5)
+		const n = teams.length; const cols = Math.max(3, Math.ceil(Math.sqrt(n * 1.6))); const W = cols * 2 + 4
+		S.sky('#1b0f4d', '#5b2f9e', false)
+		S.add(plane(300, 300, '#2c1b63', 0, -0.6, 0))
+		box(W, 0.5, 60, '#e8b877', 0, -0.25, 8, S.scene, 0.05); for (let x = -W / 2 + 1; x < W / 2; x += 1) S.deco(box(0.04, 0.02, 60, '#cf9d5a', x, 0.01, 8, null, 0.01))
+		for (let k = 0; k < 6; k++) S.deco(box(0.14, 0.02, 0.6, '#5b3a22', -2.5 + k, 0.02, 9))
+		;[-1, 1].forEach((s) => { S.deco(box(1.6, 0.2, 60, '#3a2c7a', s * (W / 2 + 0.8), -0.4, 8), box(0.5, 1.2, 60, '#ff3b81', s * (W / 2 + 1.8), 0.2, 8)); for (let z = -18; z < 30; z += 4) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8), glow(pick(['#7af6ff', '#ff9ee2', '#fff27a']))); l.position.set(s * (W / 2 + 1.8), 1.2, z); S.add(l) } })
+		S.deco(box(W + 6, 9, 1, '#4b2ea8', 0, 4, -16))
+		const sgn = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.2), new THREE.MeshBasicMaterial({ map: (() => { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 112; const x = cv.getContext('2d'); x.fillStyle = '#ff3b81'; x.font = '84px Luckiest Guy'; x.textAlign = 'center'; x.fillText('STRIKE ZONE', 256, 90); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t })(), transparent: true })); sgn.position.set(0, 6.5, -15.4); S.add(sgn)
+		// pin spots: rows going back
+		const spot = (i, k) => { const r = Math.floor(i / cols); const inRow = Math.min(cols, k - r * cols); return v3((i % cols - (inRow - 1) / 2) * 2, 0, -2 - r * 2.2) }
+		const B = teams.map((team, i) => { const c = S.char(team); c.position.copy(spot(i, n)); return { team, c, out: false } })
+		const live = () => B.filter((b) => !b.out)
+		S.fit([v3(-W / 2, 0, -2 - Math.ceil(n / cols) * 2.2), v3(W / 2, 0, 2), v3(0, 2.6, -2)], { pitch: 0.42, pad: 1.05, min: 10, snap: true, lift: 0 })
+		await S.wait(1)
+		for (const group of rounds(victims(order), { multi: 0.35, max: 3 })) {
+			const vs = group.map((tm) => B.find((b) => b.team === tm))
+			// everyone shuffles into the pin rows; the unlucky ones end up in one column
+			const a = live(); const k = a.length; const spots = Array.from({ length: k }, (_, i) => spot(i, k))
+			const colX = shuffle([...new Set(spots.map((p) => p.x))])[0]; const inCol = spots.filter((p) => p.x === colX).sort((p, q) => q.z - p.z)
+			const taken = new Set(); const assign = new Map()
+			vs.forEach((v, i) => { const p = inCol[i] || spots.find((q) => !taken.has(q)); taken.add(p); assign.set(v, p) })
+			const rest = shuffle(spots.filter((p) => !taken.has(p) && !inCol.includes(p))); const spare = inCol.filter((p) => !taken.has(p))
+			a.filter((b) => !vs.includes(b)).forEach((b) => { const p = rest.shift() || spare.shift(); assign.set(b, p) })
+			// anyone left in the doomed column (not a victim) would be hit too: keep them off it
+			S.status('🎳 Everybody find a spot…')
+			await Promise.all(a.map((b) => { const p = assign.get(b); b.c.userData.mode = 'run'; b.c.rotation.y = Math.atan2(p.x - b.c.position.x, p.z - b.c.position.z); return S.hop(b.c, p, 1, 0.5).then(() => { b.c.userData.mode = 'idle'; b.c.rotation.y = 0 }) }))
+			S.status('🎳 Here comes the ball…'); sfx.rocket()
+			const ball = grp(colX + rand(-0.3, 0.3), 1.2, 11, S.scene); sph(1.2, '#3a8bff', 0, 0, 0, ball); [[-0.3, 0.4], [0.3, 0.4], [0, 0]].forEach(([x, y]) => sph(0.17, '#1b1b2a', x, y, 1.12, ball))
+			a.forEach((b) => { b.c.userData.mode = 'scared' })
+			ball.scale.setScalar(0.1); await S.anim(0.55, (k) => { ball.scale.setScalar(0.1 + 0.9 * k); ball.rotation.x -= 0.12 })
 			const hit = new Set()
-			await S.anim(2.2, (k) => {
-				bb.position.z = 22 - k * 34; bb.rotation.x -= 0.25
-				vs.forEach((v) => { if (!hit.has(v) && bb.position.z < v.b.position.z + 1) { hit.add(v); v.w.lock = true; sfx.thud(); S.shake = 0.4; fling(S, v.b, v3(rand(-1, 1), 0, -1.5), { up: 9, speed: 8 }); S.out(v.team) } })
-				alive.forEach((x) => { if (!vs.includes(x) && !x.dodged && Math.abs(bb.position.z - x.b.position.z) < 2) { x.dodged = true; S.anim(0.4, (u) => { x.b.position.y = Math.sin(u * Math.PI) * 0.8 }) } })
-			}, easeIn)
-			alive.forEach((x) => { x.dodged = false })
-			bb.visible = false
-			S.banner(vs.length > 1 ? `${MULTI[vs.length]} STRIKE!` : pick(['STRIKE!', 'BOWLED!', 'SPLAT!']), '#ff3355')
-			alive = alive.filter((x) => !vs.includes(x))
-			S.cam(v3(0, 6, 9), v3(0, 0.5, -3), 1.2)
-			await S.wait(1)
+			await S.anim(2, (k) => {
+				ball.position.z = 11 - k * 34; ball.position.x += (colX - ball.position.x) * 0.1; ball.rotation.x -= 0.22
+				for (const v of vs) if (!hit.has(v) && Math.hypot(v.c.position.x - ball.position.x, v.c.position.z - ball.position.z) < 1.7) { hit.add(v); if (hit.size === 1) S.banner(vs.length > 1 ? `${MULTI[vs.length]} STRIKE!` : 'STRIKE!', '#ffd23f'); sfx.splat(); S.shake = 0.4; v.out = true; S.out(v.team); S.ragdoll(v.c, v3((v.c.position.x - ball.position.x) * 6 + rand(-3, 3), rand(9, 13), -rand(5, 10)), { life: 1.7 }) }
+			})
+			for (const v of vs) if (!hit.has(v)) { v.out = true; S.out(v.team); S.ragdoll(v.c, v3(rand(-3, 3), 10, -8), { life: 1.7 }) }
+			S.scene.remove(ball); live().forEach((b) => { b.c.userData.mode = 'idle' })
+			await S.wait(0.8)
 		}
-		const win = alive[0]; S.cam(v3(win.b.position.x, 3.5, win.b.position.z + 5), win.b.position.clone().setY(1), 1.5)
-		await S.anim(1, (k) => { win.b.position.y = Math.abs(Math.sin(k * Math.PI * 2)) * 0.8 })
+		const w = live()[0]; w.c.userData.mode = 'cheer'; S.confetti(w.c.position.clone().setY(2)); S.status(`🏆 ${w.team.name} is the last pin standing!`)
+		await S.wait(2.2)
 	}
 }

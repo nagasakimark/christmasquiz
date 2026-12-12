@@ -1,66 +1,82 @@
-import { THREE, rand, pick, shuffle, v3, ball, box, cyl, cone, ground, tree, cloud, flowers, bean, animBean, idleBean, sfx, burst, puff, mat, smooth, easeOut, fence } from '../engine.js'
+// Catapult: one by one, everyone gets flung down the field. Farthest wins.
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, grp, plane, tree, cloud, balloon, flowers, sign, sfx, ordinal, PAL } from '../engine.js'
 
-const FIELD = 70
-function makeCatapult () {
-	const g = new THREE.Group()
-	g.add(box(2.6, 0.4, 1.8, '#8a5a3b', 0, 0.5, 0, 0.08))
-	;[[-1, -0.8], [1, -0.8], [-1, 0.8], [1, 0.8]].forEach(([x, z]) => { const w = cyl(0.45, 0.45, 0.2, '#5b3a22', x, 0.45, z, 14); w.rotation.x = Math.PI / 2; g.add(w) })
-	;[-0.7, 0.7].forEach((z) => g.add(box(0.25, 1.8, 0.25, '#a8743f', 0.2, 1.5, z)))
-	const arm = new THREE.Group(); arm.position.set(0.2, 2.2, 0); g.add(arm)
-	const beam = box(3.2, 0.2, 0.25, '#c98b55', -1.1, 0, 0); arm.add(beam)
-	const cup = cyl(0.55, 0.35, 0.35, '#c98b55', -2.6, 0.2, 0, 14); arm.add(cup)
-	g.userData.arm = arm; return g
-}
 export default {
 	title: 'Catapult', emoji: '🏹',
 	async run (S, teams, order) {
-		S.add(ground(600, 300, '#8fdc6a', FIELD / 2, 0))
-		const strip = ground(FIELD + 20, 6, '#a6e57f', FIELD / 2 + 5, 0); strip.position.y = 0.01; S.add(strip)
-		for (let x = 10; x <= FIELD; x += 10) { const l = box(0.15, 0.02, 6, '#ffffff', x, 0.03, 0); S.add(l); const sign = box(1.2, 0.7, 0.1, '#fff', x, 1.2, -3.6); S.add(sign, cyl(0.05, 0.05, 1, '#fff', x, 0.5, -3.6, 5)); const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64; const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, 128, 64); c.fillStyle = '#2a2150'; c.font = 'bold 44px Fredoka, sans-serif'; c.textAlign = 'center'; c.fillText(`${x}m`, 64, 48); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; sign.material = [mat('#fff'), mat('#fff'), mat('#fff'), mat('#fff'), new THREE.MeshLambertMaterial({ map: t }), mat('#fff')] }
-		for (let i = 0; i < 40; i++) { const tr = tree(rand(1.1, 1.8)); tr.position.set(rand(-20, FIELD + 30), 0, -rand(9, 30)); S.deco(tr) }
-		for (let i = 0; i < 10; i++) { const c = cloud(rand(1.5, 2.6)); c.position.set(rand(-10, FIELD + 20), rand(12, 18), rand(-30, -12)); S.deco(c) }
-		const fz = fence(FIELD + 30); fz.rotation.y = Math.PI / 2; fz.position.set(FIELD / 2 + 5, 0, -4.5); S.add(fz)
-		flowers(S.scene, 400, [-15, FIELD + 25], [-25, 15], 0, (x, z) => Math.abs(z) < 3.2)
-		const cat = makeCatapult(); cat.position.set(0, 0, 0); cat.rotation.y = Math.PI; S.add(cat)
-		const arm = cat.userData.arm
-		const turns = shuffle(teams)
-		const waiting = turns.map((team, i) => { const b = bean(team, { scale: 0.9 }); b.position.set(-3 - (i % 5) * 1.1, 0, 2.2 + Math.floor(i / 5) * 1.1); S.add(b); S.tag(b, team, 1.75); return { team, b } })
-		S.tick((dt, t) => waiting.forEach((w) => { if (!w.busy) idleBean(w.b, t) }))
-		// distances: the winner flies the farthest
-		const dist = {}; let d = rand(FIELD - 8, FIELD - 2); order.forEach((tm) => { dist[tm.id] = Math.round(d * 10) / 10; d -= rand(2, 6) })
-		S.snapCam(v3(2, 5, 13), v3(0, 1.5, 0)); S.status('Who can fly the farthest?'); await S.wait(1.2)
-		let best = 0; const markers = []
-		for (let k = 0; k < turns.length; k++) {
-			const w = waiting[k]; w.busy = true
-			S.status(`${w.team.name} is loading…`)
-			S.cam(v3(2, 4.5, 11), v3(0, 1.8, 0), 2)
-			const cupPos = new THREE.Vector3(); arm.children[1].getWorldPosition(cupPos)
-			const from = w.b.position.clone()
-			await S.anim(0.7, (u) => { w.b.position.lerpVectors(from, v3(cupPos.x, 0, cupPos.z + 1.2), u); animBean(w.b, S.time, 1.2, 1) })
-			await S.anim(0.4, (u) => { w.b.position.set(cupPos.x, Math.sin(u * Math.PI) * 1.5 + u * (cupPos.y + 0.1), cupPos.z + 1.2 * (1 - u)) })
-			// wind up, then fling!
-			await S.anim(0.5, (u) => { arm.rotation.z = -0.25 * u; w.b.position.y = cupPos.y + 0.1 - u * 0.2 })
-			sfx.whoosh(); sfx.boing()
-			const D = dist[w.team.id]
-			await S.anim(0.18, (u) => { arm.rotation.z = -0.25 + u * 1.6 })
-			const start = v3(-0.5, 4, 0); const T = 1.5 + D / 50; const peak = 7 + D * 0.12
-			S.anim(0.6, (u) => { arm.rotation.z = 1.35 * (1 - u) })
-			await S.anim(T, (u) => {
-				const x = start.x + (D - start.x) * u; const y = start.y * (1 - u) + 4 * peak * u * (1 - u)
-				w.b.position.set(x, Math.max(0, y), 0); w.b.rotation.z = -u * Math.PI * 4; w.b.rotation.y = 0
-				S.cam(v3(x - 3, Math.max(3.5, y * 0.75 + 2), 10), v3(x + 1.5, Math.max(1, y * 0.85), 0), 4)
-			})
-			w.b.rotation.set(0, 0, 0); sfx.thud(); puff(S, w.b.position.clone(), '#c9a46a', 10, 0.4); S.shake = 0.3
-			const flag = new THREE.Group(); flag.add(cyl(0.04, 0.04, 1.6, '#fff', 0, 0.8, 0, 5), box(0.6, 0.4, 0.04, w.team.color, 0.3, 1.35, 0)); flag.position.set(D, 0, 1.2 + (k % 3) * 0.5); S.add(flag); markers.push(flag)
-			if (D > best) { best = D; S.banner(k ? 'NEW BEST!' : `${D}m!`, w.team.color); S.status(`${w.team.name}: ${D}m — in the lead!`) } else S.status(`${w.team.name}: ${D}m`)
-			S.tagOf(w.team).d.textContent = `${w.team.name} ${D}m`
-			await S.anim(0.6, (u) => { w.b.position.y = Math.sin(u * Math.PI) * 0.6 })
-			w.b.position.z = -1.4 - (k % 2) * 0.6
-			await S.wait(0.6)
+		const n = teams.length
+		S.sky('#4fb4ff', '#e3f7ff')
+		S.add(plane(500, 300, '#86de62', 40, 0, 0))
+		S.add(plane(110, 18, '#9ae874', 45, 0.01, 0))
+		// distance lines, signs and flags
+		for (let d = 10; d <= 80; d += 10) {
+			S.deco(box(0.5, 0.06, 18, '#ffffff', d, 0.03, 0, null, 0.02))
+			const s = sign(`${d} m`, { w: 2, h: 0.8, bg: '#ffd23f' }); s.position.set(d, 1, 9.4); s.rotation.x = -0.4; S.add(s)
+			S.deco(cyl(0.12, 0.12, 3, '#ffffff', d, 1.5, -9.5)); const fl = box(1.6, 1, 0.1, pick(PAL), d + 0.8, 2.6, -9.5); S.add(fl); const ph = rand(6); S.tick((dt, t) => { fl.rotation.y = Math.sin(t * 3 + ph) * 0.35 })
 		}
-		const win = waiting.find((w) => w.team === order[0])
-		S.cam(v3(win.b.position.x - 1, 3.5, 7), win.b.position.clone().setY(1), 1.5)
-		burst(S, win.b.position.clone().setY(2), { n: 40 })
-		await S.anim(1.2, (u) => { win.b.position.y = Math.abs(Math.sin(u * Math.PI * 3)) * 0.7 })
+		// castle at the end of the field
+		const castle = grp(98, 0, -2); S.deco(castle); box(8, 9, 16, '#d9c7f0', 0, 4.5, 0, castle, 0.3); [-9, 9].forEach((z) => { cyl(3, 3, 13, '#e8dcff', 0, 6.5, z, castle); cone(3.8, 5, '#ff6fa2', 0, 15.5, z, castle); cyl(0.1, 0.1, 3, '#555', 0, 19, z, castle); box(1.8, 1, 0.1, '#ffd23f', 0.9, 20, z, castle) }); for (let z = -7; z < 8; z += 2.5) box(1.4, 1.4, 1.4, '#d9c7f0', -3.4, 9.6, z, castle); box(0.2, 5, 4, '#a0663f', -4.1, 2.5, 0, castle)
+		// windmill
+		const mill = grp(30, 0, -18); S.deco(mill); cyl(1.6, 2.4, 9, '#fff3d0', 0, 4.5, 0, mill); cone(2.2, 2.6, '#ff6f5f', 0, 10.2, 0, mill)
+		const sails = grp(30, 8.4, -15.8); S.add(sails); for (let k = 0; k < 4; k++) { const a = grp(0, 0, 0, sails); a.rotation.z = k * Math.PI / 2; box(0.9, 4.6, 0.1, '#ffffff', 0, 2.5, 0, a) } sph(0.4, '#a0663f', 0, 0, 0.1, sails); S.tick((dt) => { sails.rotation.z += dt * 1.1 })
+		// hot air balloons
+		;[[18, 15], [60, 17]].forEach(([x, y]) => { const b = grp(x, y, -24); sph(3, pick(PAL), 0, 0, 0, b).scale.y = 1.15; [-1, 1].forEach((v) => torus(2.9, 0.25, '#ffffff', 0, v, 0, b).rotation.x = Math.PI / 2); box(1.3, 1, 1.3, '#a0663f', 0, -4.6, 0, b); S.add(b); S.tick((dt, t) => { b.position.y = y + Math.sin(t + x) }) })
+		for (let x = -20; x < 100; x += 5) { const tr = tree(rand(1, 1.8)); tr.position.set(x + rand(-2, 2), 0, -rand(13, 22)); S.deco(tr) }
+		for (let x = -10; x < 100; x += 22) { const c = cloud(rand(1.8, 3)); c.position.set(x, rand(14, 20), -rand(25, 40)); S.deco(c) }
+		for (let x = 0; x < 95; x += 2.4) { S.deco(box(0.25, 1.2, 0.25, '#ffffff', x, 0.6, -11, null, 0.05), box(2.4, 0.18, 0.12, '#ffffff', x, 0.9, -11, null, 0.03)) }
+		// hay stacks (just for show, off the flight line)
+		for (let k = 0; k < 6; k++) { const x = 16 + k * 12 + rand(-3, 3); const z = (k % 2 ? 1 : -1) * rand(5, 7); const hs = grp(); [[-0.8, 0.7], [0.8, 0.7], [0, 1.8]].forEach(([dx, y]) => { const h = cyl(0.8, 0.8, 1.5, '#f2c94c', x + dx, y, z, hs); h.rotation.x = Math.PI / 2; torus(0.5, 0.07, '#d9a521', x + dx, y, z + 0.76, hs) }); S.deco(hs) }
+		flowers(S.scene, 400, [-15, 100], [-25, 25], 0, (x, z) => Math.abs(z) < 9.5 && x > -2)
+		// the catapult cart
+		const cart = grp(0, 0, 0, S.scene)
+		;[-1.8, 1.8].forEach((z) => { box(5, 0.7, 0.6, '#ff6f5f', 0, 0.9, z, cart); [-1.8, 1.8].forEach((x) => { const w = cyl(0.9, 0.9, 0.5, '#9b5cff', x, 0.9, z * 1.35, cart, 16); w.rotation.x = Math.PI / 2; sph(0.28, '#ffd23f', x, 0.9, z * 1.55, cart) }); box(0.6, 2.6, 0.6, '#ffd23f', 0.6, 2, z * 0.8, cart) })
+		const arm = grp(0.6, 3, 0, S.scene); box(5.6, 0.45, 0.7, '#c98b55', -1.6, 0, 0, arm); const cup = cyl(1, 0.7, 0.5, '#3a8bff', -4.2, 0.25, 0, arm); box(1.5, 1.5, 1.5, '#6a4cd8', 1.4, -0.5, 0, arm)
+		// everyone waits in line
+		const line = shuffle(teams)
+		const C = line.map((team, i) => { const c = S.char(team); c.position.set(-8 - Math.floor(i / 5) * 2, 0, (i % 5 - 2) * 2); c.rotation.y = Math.PI / 2; return c })
+		// planned distances: the winner flies farthest; everyone bounces the same amount after landing
+		const dist = {}; let d = rand(60, 66); order.forEach((tm) => { dist[tm.id] = d; d -= rand(2.8, 6.5) })
+		const results = []
+		const board = () => S.board([...results].sort((a, b) => b.d - a.d).map((r) => ({ team: r.team, note: `${r.d.toFixed(1)} m` })))
+		const camAt = (x, y, snap, rate = 3) => S.cam(v3(x - 5, y * 0.6 + 6.5, 15), v3(x + 3, y * 0.6 + 1.8, 0), snap ? 50 : rate)
+		camAt(-3, 0, true); S.snapCam(S.camPos.clone(), S.camLook.clone())
+		S.status('🏹 Who can fly the farthest?'); await S.wait(1.2)
+		const q = n > 6 ? 0.7 : 1
+		for (let k = 0; k < n; k++) {
+			const c = C[k]; const u = c.userData; const team = line[k]
+			S.status(`🏹 ${team.name} is loading…`); camAt(-3, 0)
+			const cp = v3(); cup.getWorldPosition(cp)
+			u.mode = 'run'; await S.hop(c, v3(cp.x, cp.y + 0.15, cp.z), 3, 0.7 * q)
+			u.mode = 'scared'; c.rotation.y = Math.PI / 2
+			const follow = S.tick(() => { cup.getWorldPosition(cp); c.position.copy(cp).add(v3(0, 0.15, 0)) })
+			await S.wait(0.5 * q)
+			sfx.boing(); sfx.whoosh()
+			await S.anim(0.18, (q) => { arm.rotation.z = -q * 1.5 })
+			follow()
+			S.anim(0.3, (q) => { arm.rotation.z = -1.5 * (1 - q) })
+			// the flight
+			const from = c.position.clone(); const D = dist[team.id]; const z = rand(-3, 3); const K = rand(12, 17); const spin = pick([-1, 1]) * rand(7, 11)
+			u.mode = 'rag'; u.pose = true; S.status('🚀 WHEEEE!')
+			let fx = 0
+			await S.anim(0.9 + D * 0.016, (q) => {
+				c.position.set(from.x + (D - from.x) * q, from.y * (1 - q) + Math.sin(q * Math.PI) * K, from.z + (z - from.z) * q)
+				u.body.rotation.x = q * spin; u.body.rotation.z = Math.sin(q * 9) * 0.8
+				camAt(c.position.x, c.position.y, false, 7)
+				if ((fx += 1) % 4 === 0) S.puff(c.position.clone().add(v3(0, 1, 0)), '#ffffff', v3(0, 0, 0), { size: 0.15, life: 0.5 })
+			})
+			S.banner(D > 52 ? 'WOW!' : D < 20 ? 'PLOP!' : 'THUD!', D > 52 ? '#ffd23f' : '#ff6f5f'); sfx.splat(); sfx.thud(); S.shake = 0.35
+			S.burst(c.position.clone(), '#c9a46a', 18, 5)
+			await new Promise((res) => S.ragdoll(c, v3(5, 6, 0), { floor: 0, life: 1.4, hide: false, then: res }))
+			S.standUp(c); c.rotation.set(0, 0, 0); u.mode = 'cheer'
+			const res = { team, d: c.position.x }; results.push(res); board()
+			S.status(`📏 ${team.name}: ${res.d.toFixed(1)} m`)
+			const flag = grp(c.position.x, 0, c.position.z - 1.2, S.scene); cyl(0.04, 0.04, 1.6, '#ffffff', 0, 0.8, 0, flag); box(0.6, 0.4, 0.04, team.color, 0.3, 1.35, 0, flag)
+			await S.wait(0.6 * q); u.mode = 'run'; const side = k % 2 ? 1 : -1; await S.hop(c, v3(c.position.x, 0, side * rand(5, 7.5)), 1, 0.5); c.rotation.y = 0; u.mode = 'idle'
+		}
+		const best = [...results].sort((a, b) => b.d - a.d)[0]; const w = C[line.indexOf(best.team)]
+		w.userData.mode = 'cheer'; S.status(`🏆 ${best.team.name} flew the farthest!`); S.confetti(w.position.clone().setY(2))
+		camAt(w.position.x, 0)
+		;[...results].sort((a, b) => b.d - a.d).forEach((r) => S.place(r.team))
+		await S.wait(2.2)
 	}
 }
