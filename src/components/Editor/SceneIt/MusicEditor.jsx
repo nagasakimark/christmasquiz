@@ -5,6 +5,8 @@ import { embeddedSubtitles, readSubtitleFile } from '@/helpers/subtitles'
 import { createFilePlayer } from '@/show/filePlayer'
 import { autoWords, firstTimes, normWord } from '@/show/lyrics'
 import { createPlayer, ytThumb } from '@/show/yt'
+import Karaoke from '@/show/Karaoke'
+import { timeWords } from '@/helpers/wordSync'
 
 const card = 'ed-card'
 const label = 'block text-xs font-black uppercase tracking-wide text-th-soft mb-1'
@@ -143,6 +145,124 @@ function StandingWords ({ m, issues, patch }) {
 	)
 }
 
+// subtitle time -> video time, for the karaoke preview
+const toVideo = (lyrics, off) => lyrics.map((l) => ({ ...l, t: l.t + off, e: l.e + off, ...(l.k ? { k: l.k.map(([a, b]) => [a + off, b + off]) } : {}) }))
+
+const COLOURS = [['blue', '#2b62ff', 'Blue'], ['pink', '#ff3f8e', 'Pink'], ['red', '#e8203a', 'Red'], ['green', '#12a150', 'Green']]
+
+// ---------- automatic word timing ----------
+function WordTiming ({ m, patch, onTap }) {
+	const [busy, setBusy] = useState(null) // { text, p }
+	const [err, setErr] = useState('')
+	const timed = m.lyrics.filter((l) => l.k).length
+	const weak = m.lyrics.filter((l) => l.weak).length
+	const go = async () => {
+		if (timed && !window.confirm('Time all the words again? Any timing you tapped in by hand will be replaced.')) return
+		setErr(''); setBusy({ text: 'Starting…', p: 0 })
+		try {
+			const { lyrics } = await timeWords(m.video, m.lyrics, m.offset || 0, (text, p) => setBusy({ text, p }))
+			patch({ lyrics })
+		} catch (e) {
+			setErr(e.message || 'Something went wrong.')
+		}
+		setBusy(null)
+	}
+	return (
+		<div className="rounded-lg bg-black/20 p-3 mb-3 text-sm grid gap-2">
+			<div className="flex flex-wrap items-center gap-2">
+				<span className="font-black">🎤 Karaoke word timing</span>
+				<span className="flex-1" />
+				{m.video && <button type="button" disabled={!!busy} onClick={go} className="px-3 py-1 rounded bg-th-ok text-white font-black disabled:opacity-40">✨ {timed ? 'Time again' : 'Time the words automatically'}</button>}
+				<button type="button" disabled={!!busy} onClick={() => onTap(0)} className="px-3 py-1 rounded bg-black/30 font-bold disabled:opacity-40">✋ Tap it in</button>
+			</div>
+			{busy && (
+				<div>
+					<div className="h-2 rounded bg-black/40 overflow-hidden"><div className="h-full bg-th-ok transition-all" style={{ width: `${Math.round(busy.p * 100)}%` }} /></div>
+					<div className="text-white/70 mt-1">{busy.text}</div>
+				</div>
+			)}
+			{!busy && (
+				<div className="text-white/70">
+					{timed === 0 && 'The words are only roughly timed. Time them automatically so each word lights up exactly as it is sung.'}
+					{timed > 0 && weak === 0 && <span className="text-th-okl font-bold">✓ Every word is timed. Press ▶ on a line to check it.</span>}
+					{timed > 0 && weak > 0 && <span><b className="text-th-okl">✓ Timed.</b> <b className="text-yellow-300">⚠ {weak} line{weak > 1 ? 's' : ''}</b> could not be heard clearly. Check {weak > 1 ? 'them' : 'it'} with ▶, and fix with ✋ if needed.</span>}
+				</div>
+			)}
+			{err && <div className="text-th-badl font-bold">{err}</div>}
+			<div className="flex flex-wrap items-center gap-2">
+				<span className="font-bold">Lyric colour</span>
+				{COLOURS.map(([id, c, name]) => (
+					<button key={id} type="button" title={name} onClick={() => patch({ colour: id })} className={`w-7 h-7 rounded-full border-2 ${(m.colour || 'blue') === id ? 'border-white scale-110' : 'border-transparent opacity-70'}`} style={{ background: c }} />
+				))}
+			</div>
+		</div>
+	)
+}
+
+// ---------- tap the timing in by hand: hold SPACE while each word is sung ----------
+function TapTimer ({ m, patch, player, start, onClose }) {
+	const off = m.offset || 0
+	const work = useRef(m.lyrics.map((l) => ({ ...l })))
+	const [line, setLine] = useState(start)
+	const [word, setWord] = useState(0)
+	const [down, setDown] = useState(false)
+	const marks = useRef([])
+	const at = () => (player.current ? player.current.time() - off : 0)
+
+	useEffect(() => {
+		const l = work.current[start]
+		if (!player.current || !l) return
+		const before = start ? work.current[start - 1].e : 0
+		player.current.playSegment(Math.max(0, Math.min(l.t - 1.5, Math.max(before, l.t - 3)) + off), Infinity)
+		return () => { player.current?.stopSegment(); player.current?.pause() }
+	}, [])
+
+	const press = () => {
+		if (down || line >= work.current.length) return
+		setDown(true)
+		marks.current[word] = [at(), null]
+		// the previous word can't run on past this one
+		if (word && marks.current[word - 1][1] > marks.current[word][0]) marks.current[word - 1][1] = marks.current[word][0]
+	}
+	const release = () => {
+		if (!down) return
+		setDown(false)
+		const l = work.current[line]
+		marks.current[word][1] = Math.max(at(), marks.current[word][0] + 0.08)
+		if (word + 1 < l.words.length) { setWord(word + 1); return }
+		const k = marks.current.map(([a, b]) => [+a.toFixed(2), +b.toFixed(2)])
+		const done = { ...l, k, t: k[0][0], e: k[k.length - 1][1] }
+		delete done.weak
+		work.current[line] = done
+		patch({ lyrics: [...work.current] })
+		marks.current = []
+		setWord(0)
+		setLine(line + 1)
+	}
+	useEffect(() => {
+		const kd = (e) => { if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) press() } if (e.key === 'Escape') onClose() }
+		const ku = (e) => { if (e.code === 'Space') { e.preventDefault(); release() } }
+		window.addEventListener('keydown', kd)
+		window.addEventListener('keyup', ku)
+		return () => { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku) }
+	})
+
+	const l = work.current[line]
+	return (
+		<div className="rounded-lg bg-th-panel2 border-2 border-th-accent p-3 mb-3 text-sm grid gap-2">
+			<div className="flex items-center gap-2">
+				<span className="font-black flex-1">✋ Tap it in — line {Math.min(line, work.current.length - 1) + 1} of {work.current.length}</span>
+				<button type="button" onClick={onClose} className="px-3 py-1 rounded bg-th-ok text-white font-black">✓ Done</button>
+			</div>
+			<p className="text-white/70">Hold <kbd className="px-1 rounded bg-black/40">SPACE</kbd> (or the big button) down while each word is sung, and let go when it ends. Each finished line is saved. Press Esc or Done to stop.</p>
+			{l
+				? <div className="text-xl font-black flex flex-wrap gap-x-2">{l.words.map((w, k) => <span key={k} className={k < word ? 'text-th-okl' : k === word ? (down ? 'text-th-accent underline' : 'underline') : 'opacity-40'}>{w[0]}{w[1]}{w[2]}</span>)}</div>
+				: <div className="font-black text-th-okl">All lines done!</div>}
+			{l && <button type="button" onPointerDown={(e) => { e.preventDefault(); press() }} onPointerUp={release} onPointerLeave={release} className={`py-3 rounded-lg font-black text-lg select-none ${down ? 'bg-th-accent text-th-onaccent' : 'bg-black/20'}`}>{down ? 'singing…' : 'hold while sung'}</button>}
+		</div>
+	)
+}
+
 // ---------- making the questions for one song ----------
 export function MusicQuestions ({ m, issues, patch }) {
 	const url = useFileUrl(m.video)
@@ -152,6 +272,8 @@ export function MusicQuestions ({ m, issues, patch }) {
 	const [ready, setReady] = useState(false)
 	const [playing, setPlaying] = useState(null) // question id being previewed
 	const [now, setNow] = useState(0)
+	const [tapFrom, setTapFrom] = useState(null) // line number the hand-timing starts at
+	const showLines = useMemo(() => toVideo(m.lyrics, m.offset || 0), [m.lyrics, m.offset])
 	const used = useMemo(() => new Set(m.questions.map((q) => q.line)), [m.questions])
 
 	useEffect(() => {
@@ -184,11 +306,16 @@ export function MusicQuestions ({ m, issues, patch }) {
 	return (
 		<div className="grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 items-start">
 			<div className={`${card} lg:sticky lg:top-4`}>
-				<div className="rounded-lg overflow-hidden bg-black aspect-video relative mb-3"><div ref={mount} className="absolute inset-0 [&>iframe]:w-full [&>iframe]:h-full [&>video]:w-full [&>video]:h-full" />{!ready && <div className="absolute inset-0 grid place-items-center text-sm text-white/60">Loading the video…</div>}</div>
+				<div className="rounded-lg overflow-hidden bg-black aspect-video relative mb-3 [container-type:inline-size]"><div ref={mount} className="absolute inset-0 [&>iframe]:w-full [&>iframe]:h-full [&>video]:w-full [&>video]:h-full" />{ready && <Karaoke lines={showLines} time={() => (player.current ? player.current.time() : 0)} title={m.title} artist={m.artist} colour={m.colour} />}{!ready && <div className="absolute inset-0 grid place-items-center text-sm text-white/60">Loading the video…</div>}</div>
 				<div className="flex flex-wrap items-center gap-2 mb-3 text-sm">
 					<label className="font-bold" htmlFor={`title-${m.id}`}>Song name</label>
 					<input id={`title-${m.id}`} className="flex-1 min-w-0 bg-th-panel2 border-2 border-white/10 rounded px-2 py-1" value={m.title} onChange={(e) => patch({ title: e.target.value })} />
+					<label className="font-bold" htmlFor={`artist-${m.id}`}>Singer</label>
+					<input id={`artist-${m.id}`} className="w-36 min-w-0 bg-th-panel2 border-2 border-white/10 rounded px-2 py-1" value={m.artist || ''} placeholder="optional" onChange={(e) => patch({ artist: e.target.value })} />
 				</div>
+				{tapFrom === null
+					? <WordTiming m={m} patch={patch} onTap={(i) => setTapFrom(i)} />
+					: <TapTimer m={m} patch={patch} player={player} start={tapFrom} onClose={() => setTapFrom(null)} />}
 				{m.video && (
 					<div className="flex flex-wrap items-center gap-2 mb-3 text-sm">
 						<span className="font-bold">Subtitle timing: {off > 0 ? '+' : ''}{off.toFixed(1)}s</span>
@@ -211,7 +338,8 @@ export function MusicQuestions ({ m, issues, patch }) {
 						return (
 							<li key={i} className={`flex items-center gap-2 rounded px-2 py-1 text-sm ${used.has(i) ? 'bg-th-ok/25' : isNow ? 'bg-white/15' : 'bg-black/20'}`}>
 								<span className="text-white/40 text-xs w-9 shrink-0">{fmt(l.t)}</span>
-								<span className="flex-1">{l.words.map((w) => `${w[0]}${w[1]}${w[2]}`).join(' ')}</span>
+								<span className="flex-1">{l.weak && <span title="The timing for this line may be wrong. Check it with ▶." className="mr-1">⚠</span>}{l.words.map((w) => `${w[0]}${w[1]}${w[2]}`).join(' ')}</span>
+								{ready && tapFrom === null && <button type="button" title="Tap the timing in by hand from this line" onClick={() => setTapFrom(i)} className="px-1.5 rounded bg-black/30 text-xs">✋</button>}
 								<button type="button" title="Play this line" onClick={() => player.current && player.current.playSegment(l.t + off - 0.3, l.e + off + 0.2)} className="px-1.5 rounded bg-black/30 text-xs">▶</button>
 								{m.kind !== 'standing' && !used.has(i) && <button type="button" onClick={() => addLine(i)} className="px-2 rounded bg-th-ok text-white font-black">＋</button>}
 							</li>

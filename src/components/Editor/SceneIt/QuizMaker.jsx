@@ -227,7 +227,7 @@ function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, addTf, pic
 				<button type="button" onClick={pickSong} className={tile} style={{ '--k': '#1fa463' }}>
 					<div className="ic">🎵</div>
 					<div className="font-bold text-lg">A song</div>
-					<div className="text-sm text-white/60">Upload a video with subtitles, or use your song lists. Students fill in missing words.</div>
+					<div className="text-sm text-white/60">Upload a video with subtitles. Karaoke lyrics, students fill in missing words.</div>
 				</button>
 				<button type="button" onClick={addTrivia} className={tile} style={{ '--k': '#2b6fd6' }}>
 					<div className="ic">❓</div>

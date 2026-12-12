@@ -16,7 +16,7 @@ export const newTrivia = (over = {}) => ({ id: uid(), kind: 'trivia', title: '',
 // song = a Listen Up song file ({ id, yt, title, artist, offset, lines:[{ t, e, w:[[pre, word, post, ...]] }] })
 export const newMusic = (song, songUrl) => ({ id: uid(), kind: 'music', title: song.title || '', artist: song.artist || '', yt: song.yt || song.id, offset: song.offset || 0, songUrl, lyrics: song.lines.map((l) => ({ t: l.t, e: l.e, words: l.w.map((w) => [w[0] || '', w[1], w[2] || '']) })), questions: [] })
 // An uploaded video with lyrics read from its subtitles
-export const newFileMusic = (video, lyrics, title) => ({ id: uid(), kind: 'music', title, artist: '', video, offset: 0, lyrics, questions: [] })
+export const newFileMusic = (video, lyrics, title) => ({ id: uid(), kind: 'music', title, artist: '', video, offset: 0, colour: 'blue', lyrics, questions: [] })
 // Same song, played as "Last one standing"
 export const toStanding = (song) => ({ ...song, kind: 'standing', questions: [], words: autoWords(song.lyrics) })
 export const newMusicQuestion = (line) => ({ id: uid(), line, ctx: 1, blanks: [], answers: ['', '', '', ''], correct: Math.floor(Math.random() * 4) })
@@ -148,7 +148,7 @@ function reopenQuestions (m, lyrics, off, source) {
 		const answers = [...q.answers, '', '', '', ''].slice(0, 4)
 		return { id: q.id || uid(), line, ctx: q.target, blanks: q.blanks, answers, correct: Math.max(0, answers.findIndex((a) => a.trim() === (q.correctAnswer || '').trim())) }
 	})
-	return { id: m.id || uid(), kind: 'music', title: m.title || '', artist: m.artist || '', ...source, offset: off, lyrics, questions }
+	return { id: m.id || uid(), kind: 'music', title: m.title || '', artist: m.artist || '', colour: m.colour || 'blue', ...source, offset: off, lyrics, questions }
 }
 
 // ---------- checks ----------
@@ -252,6 +252,7 @@ export async function buildQuizZip ({ title, theme, movies, compress, onProgress
 				id: m.id,
 				title: m.title,
 				artist: m.artist,
+				colour: m.colour || 'blue',
 				...source,
 				offset: off,
 				questions: m.questions.map((q) => {

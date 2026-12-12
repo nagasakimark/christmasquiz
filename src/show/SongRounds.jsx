@@ -35,18 +35,16 @@ function useSongPlayer (item, videoUrl) {
 	return { mount, player, ready, error, time }
 }
 
-// Lyrics sit over an uploaded video, and underneath a YouTube one.
-function Screen ({ song, videoUrl, lines, hidden, hold }) {
-	const words = <Karaoke lines={lines} time={song.time} hidden={hidden} hold={hold} />
+// The lyrics always sit over the video, karaoke-machine style.
+function Screen ({ song, item, lines, hidden, hold }) {
 	return (
 		<div className="screen">
 			<div className="stage a-zoom">
 				<div ref={song.mount} style={{ width: '100%', height: '100%' }} />
-				{videoUrl && words}
+				<Karaoke lines={lines} time={song.time} hidden={hidden} hold={hold} title={item.title} artist={item.artist} colour={item.colour} />
 				{!song.ready && !song.error && <div className="tv-msg">🎵 Getting the song ready…</div>}
 				{song.error && <div className="tv-msg">⚠️ {song.error}</div>}
 			</div>
-			{!videoUrl && <div className="under">{words}</div>}
 		</div>
 	)
 }
@@ -124,7 +122,7 @@ export function SongRound ({ item, videoUrl, teams, onEnd, startAt, onProgress }
 	return (
 		<>
 			<div className={`song ${asking ? 'asking' : ''}`}>
-				<Screen song={song} videoUrl={videoUrl} lines={lines} hidden={hidden} hold={stage === 'asking' ? target.t : undefined} />
+				<Screen song={song} item={item} lines={lines} hidden={hidden} hold={stage === 'asking' ? target.t : undefined} />
 				{asking && <Answers key={n} answers={q.answers} correctAnswer={q.correctAnswer} revealed={stage === 'revealed'} delay={0.1} oneCol />}
 			</div>
 			<div className="songbar">
@@ -259,7 +257,7 @@ export function LastOneStanding ({ item, videoUrl, teams, onFinish }) {
 	return (
 		<>
 			<div className="song standing">
-				<Screen song={song} videoUrl={videoUrl} lines={lines} />
+				<Screen song={song} item={item} lines={lines} />
 				<div className={`words ${shake ? 'shake' : ''}`}>
 					{banner && !finale && <div className="sitbanner" key={banner.key} style={{ '--c': teams[banner.teams[0]].color }}>{banner.teams.map((i) => teams[i].name.replace(/^Team /, '')).join(' & ')} sit{banner.teams.length > 1 ? '' : 's'} down!<small>+{out[banner.teams[0]]} points</small></div>}
 					{board.map((w) => {

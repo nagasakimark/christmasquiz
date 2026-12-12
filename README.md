@@ -6,10 +6,11 @@ A Christmas version of Scene It for the classroom TV: movie-clip rounds, sing-al
 - **/editor** – make a quiz: add movie clips, songs and trivia rounds, put them in order, write the questions, save one `.zip`.
 - Keys in the show: `Space` = next / reveal · `1`–`9`, `0` = mark a team · `` ` `` = all teams.
 
-Songs for music rounds come from `https://nagasakimark.github.io/christmasmusic/songs/` and `https://nagasakimark.github.io/listenup/songs/` (add songs to those sites' `songs.txt`).
+Songs for music rounds are your own videos, with the lyrics from subtitles inside the video or from a separate subtitle file (.srt .vtt .ass .lrc). The lyrics are shown over the video like a Japanese karaoke machine. In the editor, **✨ Time the words automatically** listens to the song and times every word; **✋ Tap it in** lets you fix a line by hand.
 
 ## Credits
 - Illustrations: いらすとや (https://www.irasutoya.com/) – used in the painted scenes (snowy town, fireplace, Christmas tree, wreath, stocking, Santa, elves, conveyor belt, toys, snowmen, children) and as icons (clapperboard, music notes, question mark, trophy, kusudama, present, holly, buzzer, sleigh). Non-commercial classroom use.
-- Fonts: Luckiest Guy (Apache License 2.0), Fredoka (SIL Open Font License 1.1).
+- Fonts: Luckiest Guy (Apache License 2.0), Fredoka (SIL Open Font License 1.1), M PLUS Rounded 1c (SIL Open Font License 1.1) for the karaoke lyrics.
+- Automatic word timing (editor only): wav2vec2-base-960h speech model by Facebook AI (Apache License 2.0), ONNX version by Xenova on Hugging Face, run with ONNX Runtime Web (MIT License). Downloaded once by the editor; never used on the show screen.
 - Sound effects are generated in the browser (Web Audio), no sound files.
 - Built from nagasakimark/sceneit (race mini-games, editor, student picker).
