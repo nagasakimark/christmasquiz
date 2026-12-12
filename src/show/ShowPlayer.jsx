@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { loadQuizZip } from '@/helpers/loadQuizZip'
 import { withBasePath as bp } from '@/helpers/basePath'
-import { RACES, raceUrl, raceThumb, prepareRace, teamIndex } from './races'
+import { RACES, ARCADE, raceKey, raceUrl, raceThumb, prepareRace, teamIndex } from './races'
 import { SongRound, LastOneStanding } from './SongRounds'
 import { KINDS, shuffle, normalizeQuiz } from './model'
 import { Studio, Confetti } from './Studio'
@@ -51,6 +51,7 @@ export default function ShowPlayer () {
 	const [revealed, setRevealed] = useState(false)
 	const [marks, setMarks] = useState({})
 	const [race, setRace] = useState(null)
+	const [raceTab, setRaceTab] = useState('arcade')
 	const [raceOrder, setRaceOrder] = useState([])
 	const [countdown, setCountdown] = useState(null)
 	const [raceRun, setRaceRun] = useState(0)
@@ -298,7 +299,7 @@ export default function ShowPlayer () {
 	const kind = item ? KINDS[item.kind] : null
 	// quiet Christmas music for the transitions and while students think; never over songs, clips or races
 	const songItem = item && ['music', 'standing'].includes(item.kind)
-	const musicPhase = ['setup', 'opening', 'board', 'intro', 'rules', 'poster', 'mark', 'standings', 'final'].includes(phase) || (['question', 'results', 'gifts'].includes(phase) && !songItem) || (phase === 'racing' && race?.dir === 'beyblade')
+	const musicPhase = ['setup', 'opening', 'board', 'intro', 'rules', 'poster', 'mark', 'standings', 'final'].includes(phase) || (['question', 'results', 'gifts'].includes(phase) && !songItem) || (phase === 'racing' && (race?.dir === 'beyblade' || race?.arcade))
 	useEffect(() => { bgm(musicPhase, sound, bp('/bgm')) }, [musicPhase, sound])
 	useEffect(() => () => bgm(false, false, bp('/bgm')), [])
 	const RoundPill = () => item && (
@@ -543,9 +544,14 @@ export default function ShowPlayer () {
 				<div className="layer">
 					<div className="topbar"><span className="t-title a-drop" style={{ fontSize: 'calc(var(--u) * 4.4)', color: 'var(--gold)', textShadow: '0 .06em .1em rgba(0,0,0,.6)', flex: 1, textAlign: 'center' }}>🏁 Pick a race!</span></div>
 					<div className="toolbtn l"><button className="btn ghost sm" onClick={() => setPhase('mark')}>← Back</button></div>
-					<div className="races">
-						{RACES.map((r, i) => (
-							<button key={r.dir} className={`race-card ${r.xmas ? 'xmas' : ''}`} style={{ animationDelay: `${i * 0.04}s` }} onClick={() => pickRace(r)}>
+					<div className="seg race-tabs">
+						<button className={raceTab === 'arcade' ? 'on' : ''} onClick={() => setRaceTab('arcade')}>🎮 Arcade</button>
+						<button className={raceTab === 'classic' ? 'on' : ''} onClick={() => setRaceTab('classic')}>🏁 Classic races</button>
+						<button onClick={() => pickRace([...ARCADE, ...RACES][Math.floor(Math.random() * (ARCADE.length + RACES.length))])}>🎲 Surprise me!</button>
+					</div>
+					<div className={`races ${raceTab}`} key={raceTab}>
+						{(raceTab === 'arcade' ? ARCADE : RACES).map((r, i) => (
+							<button key={raceKey(r)} className={`race-card ${r.xmas ? 'xmas' : ''}`} style={{ animationDelay: `${i * 0.03}s` }} onClick={() => pickRace(r)}>
 								{/* eslint-disable-next-line @next/next/no-img-element */}
 								<img src={bp(raceThumb(r))} alt="" /><span>{r.emoji} {r.name}</span>
 							</button>

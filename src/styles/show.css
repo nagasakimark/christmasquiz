@@ -533,3 +533,9 @@ ruby.furi rt { font-size: .55em; font-weight: 700; letter-spacing: .02em; line-h
 .qimg { container-type: size; }
 .qimg img { max-width: 100cqw; max-height: 100cqh; }
 .qwrap.with-img .qimg img { max-height: 100cqh; }
+
+/* race picker: arcade / classic tabs */
+.race-tabs { justify-content: center; padding-top: calc(var(--u) * .6); }
+.race-tabs button { font-size: calc(var(--u) * 1.9); padding: .3em 1em; border-radius: 99em; }
+.races.arcade { grid-template-columns: repeat(6, 1fr); }
+.races.arcade .race-card img { object-position: center 40%; }

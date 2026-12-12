@@ -1,0 +1,408 @@
+// Shared engine for the arcade races: stage, cartoon characters, scenery, sounds, HUD and results.
+// Every game decides its finishing order first (weighted to keep things fair), then acts it out.
+import * as THREE from 'three'
+import { RoundedBoxGeometry } from './RoundedBoxGeometry.js'
+import { mergeGeometries } from './BufferGeometryUtils.js'
+export { THREE }
+
+// ---------- little helpers ----------
+export const rand = (a = 1, b = 0) => Math.min(a, b) + Math.random() * Math.abs(b - a)
+export const pick = (a) => a[Math.floor(Math.random() * a.length)]
+export const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
+export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+export const lerp = (a, b, t) => a + (b - a) * t
+export const smooth = (t) => t * t * (3 - 2 * t)
+export const easeOut = (t) => 1 - (1 - t) * (1 - t)
+export const easeIn = (t) => t * t
+export const easeOutBack = (t) => { const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2) }
+export const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
+const css = (c) => '#' + new THREE.Color(c).getHexString()
+export const shade = (c, k) => { const col = new THREE.Color(c); return k > 0 ? col.lerp(new THREE.Color('#fff'), k) : col.multiplyScalar(1 + k) }
+
+// ---------- teams ----------
+const DEFAULT = [['Red', '#e0283f'], ['Blue', '#2b6fd6'], ['Green', '#1fa463'], ['Orange', '#f08a00'], ['Purple', '#8e3bd1'], ['Yellow', '#e6b400'], ['Pink', '#e83fb0'], ['Light Blue', '#12b5d6'], ['Brown', '#8a5a3c'], ['Gray', '#5f6f86']]
+const teamIndex = (id) => (Number(id) + 9) % 10
+export function readTeams () {
+	const q = new URLSearchParams(location.search)
+	let session = null; let ids = null; let luck = {}
+	try {
+		session = JSON.parse(localStorage.getItem('sceneItSession') || 'null')
+		ids = JSON.parse(localStorage.getItem('sceneItTeamNames') || 'null')
+		luck = JSON.parse(localStorage.getItem('cqRaceLuck') || '{}') || {}
+	} catch (e) {}
+	if (q.get('n') || !session || !ids?.length) { // standalone test
+		const n = clamp(Number(q.get('n') || 6), 2, 10)
+		session = { teams: DEFAULT.slice(0, n).map(([nm, c]) => ({ name: `Team ${nm}`, color: c })) }
+		ids = session.teams.map((_, i) => String((i + 1) % 10)); luck = {}
+	}
+	return ids.map((id) => {
+		const t = session.teams[teamIndex(id)] || { name: `Team ${id}`, color: '#888' }
+		return { id, name: t.name.replace(/^Team\s+/i, ''), full: t.name, color: t.color, weight: Number(luck[id]) || 1 }
+	})
+}
+// finishing order, winner first: a weighted draw without replacement
+export function drawOrder (teams) {
+	const left = [...teams]; const out = []
+	while (left.length) {
+		const total = left.reduce((s, t) => s + t.weight, 0)
+		let r = Math.random() * total; let k = 0
+		while (k < left.length - 1 && (r -= left[k].weight) > 0) k++
+		out.push(left.splice(k, 1)[0])
+	}
+	return out
+}
+
+// ---------- sounds (made on the fly, kept quiet to sit under the music) ----------
+let ac = null; let master = null
+const audio = () => {
+	if (!ac) {
+		try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = Number(new URLSearchParams(location.search).get('vol') || 0.22); master.connect(ac.destination) } catch (e) { return null }
+	}
+	if (ac.state === 'suspended') ac.resume()
+	return ac
+}
+function tone (f, dur, { type = 'sine', vol = 0.5, to = null, delay = 0, attack = 0.005 } = {}) {
+	const a = audio(); if (!a) return
+	const t0 = a.currentTime + delay; const o = a.createOscillator(); const g = a.createGain()
+	o.type = type; o.frequency.setValueAtTime(f, t0); if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + dur)
+	g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + attack); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur)
+	o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 0.05)
+}
+let noiseBuf = null
+function noise (dur, { vol = 0.5, freq = 1000, to = null, q = 1, type = 'bandpass', delay = 0 } = {}) {
+	const a = audio(); if (!a) return
+	if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1 }
+	const t0 = a.currentTime + delay; const s = a.createBufferSource(); s.buffer = noiseBuf; s.loop = true
+	const f = a.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(freq, t0); if (to) f.frequency.exponentialRampToValueAtTime(to, t0 + dur)
+	const g = a.createGain(); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur)
+	s.connect(f); f.connect(g); g.connect(master); s.start(t0); s.stop(t0 + dur + 0.05)
+}
+let lastStep = 0
+export const sfx = {
+	pop: () => { tone(500 + Math.random() * 300, 0.12, { to: 1400, vol: 0.4 }) },
+	boing: () => { tone(180, 0.35, { type: 'triangle', to: 520, vol: 0.45 }) },
+	hop: () => { tone(320 + Math.random() * 80, 0.12, { type: 'triangle', to: 700, vol: 0.25 }) },
+	step: () => { const n = performance.now(); if (n - lastStep < 70) return; lastStep = n; tone(140 + Math.random() * 60, 0.06, { type: 'triangle', vol: 0.18 }) },
+	bonk: () => { tone(220, 0.18, { type: 'square', to: 90, vol: 0.25 }); noise(0.08, { freq: 900, vol: 0.4 }) },
+	swat: () => { noise(0.25, { freq: 600, to: 3000, vol: 0.6 }); tone(160, 0.2, { type: 'triangle', to: 60, vol: 0.4, delay: 0.08 }) },
+	whoosh: () => noise(0.45, { freq: 400, to: 2500, q: 2, vol: 0.45 }),
+	splash: () => { noise(0.5, { freq: 1800, to: 300, type: 'lowpass', vol: 0.6 }); tone(700, 0.15, { to: 250, vol: 0.2 }) },
+	crack: () => { noise(0.18, { freq: 2500, q: 0.7, vol: 0.7 }); tone(90, 0.25, { type: 'square', vol: 0.2 }) },
+	thud: () => { tone(110, 0.3, { type: 'sine', to: 45, vol: 0.7 }); noise(0.12, { freq: 300, type: 'lowpass', vol: 0.4 }) },
+	ding: () => { tone(1318, 0.5, { vol: 0.3 }); tone(1760, 0.6, { vol: 0.2, delay: 0.06 }) },
+	beep: () => tone(660, 0.18, { type: 'square', vol: 0.18 }),
+	go: () => { tone(990, 0.45, { type: 'square', vol: 0.2 }); tone(1320, 0.45, { type: 'square', vol: 0.12 }) },
+	fall: () => tone(900, 0.7, { type: 'sine', to: 150, vol: 0.3 }),
+	zap: () => { tone(1200, 0.25, { type: 'sawtooth', to: 200, vol: 0.15 }) },
+	sizzle: () => noise(0.6, { freq: 4000, type: 'highpass', vol: 0.25 }),
+	oink: () => { tone(300, 0.16, { type: 'square', to: 180, vol: 0.12 }); tone(280, 0.16, { type: 'square', to: 170, vol: 0.12, delay: 0.18 }) },
+	quack: () => { tone(500, 0.12, { type: 'sawtooth', to: 380, vol: 0.12 }); tone(480, 0.12, { type: 'sawtooth', to: 360, vol: 0.1, delay: 0.14 }) },
+	ribbit: () => { tone(240, 0.08, { type: 'square', vol: 0.12 }); tone(200, 0.1, { type: 'square', vol: 0.12, delay: 0.1 }) },
+	horn: () => { tone(330, 0.5, { type: 'sawtooth', vol: 0.12 }); tone(415, 0.5, { type: 'sawtooth', vol: 0.1 }) },
+	roar: () => { noise(1, { freq: 220, to: 120, q: 3, vol: 0.8 }); tone(90, 0.9, { type: 'sawtooth', to: 60, vol: 0.15 }) },
+	meow: () => { tone(700, 0.35, { type: 'sawtooth', to: 500, vol: 0.08 }); tone(900, 0.2, { type: 'sine', to: 600, vol: 0.12 }) },
+	snore: () => noise(0.9, { freq: 300, to: 500, q: 4, vol: 0.35 }),
+	alarm: () => { [0, 0.18, 0.36].forEach((d) => tone(880, 0.12, { type: 'square', vol: 0.14, delay: d })) },
+	rocket: () => noise(1.2, { freq: 200, to: 900, type: 'lowpass', vol: 0.5 }),
+	claw: () => tone(260, 0.6, { type: 'sawtooth', to: 300, vol: 0.05 }),
+	cheer: () => { noise(1.6, { freq: 1500, q: 0.4, vol: 0.25 }); [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.35, { type: 'triangle', vol: 0.22, delay: i * 0.11 })) },
+	fanfare: () => { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i === 5 ? 0.8 : 0.2, { type: 'square', vol: 0.12, delay: i * 0.13 })) }
+}
+
+// ---------- materials & shapes ----------
+const mats = new Map()
+export function mat (c, o = {}) {
+	const key = css(c) + JSON.stringify(o)
+	if (!mats.has(key)) mats.set(key, new THREE.MeshLambertMaterial({ color: new THREE.Color(c), ...o }))
+	return mats.get(key)
+}
+const geos = new Map()
+const geo = (key, make) => { if (!geos.has(key)) geos.set(key, make()); return geos.get(key) }
+export const sphereGeo = () => geo('s', () => new THREE.SphereGeometry(1, 16, 12))
+export function ball (r, c, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(sphereGeo(), mat(c)); m.scale.setScalar(r); m.position.set(x, y, z); return m }
+export function box (w, h, d, c, x = 0, y = 0, z = 0, round = 0) {
+	const g = round ? geo(`rb${w},${h},${d},${round}`, () => new RoundedBoxGeometry(w, h, d, 3, round)) : geo(`b${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d))
+	const m = new THREE.Mesh(g, mat(c)); m.position.set(x, y, z); return m
+}
+export function cyl (rt, rb, h, c, x = 0, y = 0, z = 0, seg = 18) { const m = new THREE.Mesh(geo(`c${rt},${rb},${h},${seg}`, () => new THREE.CylinderGeometry(rt, rb, h, seg)), mat(c)); m.position.set(x, y, z); return m }
+export function cone (r, h, c, x = 0, y = 0, z = 0, seg = 16) { return cyl(0.001, r, h, c, x, y, z, seg) }
+export function capsule (r, len, c) { return new THREE.Mesh(geo(`cap${r},${len}`, () => new THREE.CapsuleGeometry(r, len, 8, 16)), mat(c)) }
+export function torus (r, t, c, arc = Math.PI * 2) { return new THREE.Mesh(geo(`t${r},${t},${arc}`, () => new THREE.TorusGeometry(r, t, 10, 24, arc)), mat(c)) }
+export function group (...kids) { const g = new THREE.Group(); kids.forEach((k) => k && g.add(k)); return g }
+const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false })
+export function blobShadow (r = 0.55) { const m = new THREE.Mesh(geo('shadow', () => new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2)), shadowMat); m.scale.setScalar(r); m.position.y = 0.02; m.renderOrder = -1; return m }
+
+// merge the still parts of a model into one mesh (vertex colours), so a crowd of characters draws quickly
+const vcMat = new THREE.MeshLambertMaterial({ vertexColors: true })
+export function fuse (root, skip = []) {
+	root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert()
+	const skipSet = new Set(skip.filter(Boolean)); const geos = []; const done = []
+	root.traverse((m) => {
+		if (!m.isMesh || m.children.length || m.isInstancedMesh || Array.isArray(m.material) || m.material.map || m.material.transparent || m.material.vertexColors || m === root) return
+		for (let p = m; p && p !== root; p = p.parent) if (skipSet.has(p)) return
+		const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
+		for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k)
+		g.applyMatrix4(inv.clone().multiply(m.matrixWorld))
+		const c = m.material.color; const n = g.attributes.position.count; const col = new Float32Array(n * 3)
+		for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b }
+		g.setAttribute('color', new THREE.BufferAttribute(col, 3)); geos.push(g); done.push(m)
+	})
+	if (geos.length < 2) return root
+	done.forEach((m) => m.removeFromParent())
+	const merged = mergeGeometries(geos, false); geos.forEach((g) => g.dispose())
+	root.add(new THREE.Mesh(merged, vcMat)); return root
+}
+
+// ---------- characters ----------
+const HAT_COLORS = ['#ffffff', '#ffd23f', '#ff5a6e', '#2fbf71', '#3d7bff', '#b06cff', '#ff9f1c', '#1f2937']
+const cdist = (a, b) => (a.r - b.r) ** 2 + (a.g - b.g) ** 2 + (a.b - b.b) ** 2
+function hatColor (team, k) { const tc = new THREE.Color(team.color); const list = HAT_COLORS.map((c) => new THREE.Color(c)).sort((a, b) => cdist(b, tc) - cdist(a, tc)); return list[k % 3] }
+const HATS = ['santa', 'party', 'crown', 'beanie', 'top', 'bow', 'cap', 'antlers', 'flower', 'propeller']
+export function hat (kind, team, k = 0) {
+	const c = hatColor(team, k); const g = new THREE.Group()
+	if (kind === 'santa') { const h = cone(0.32, 0.6, '#e8293b'); h.position.y = 0.32; h.rotation.z = -0.35; g.add(h, torus(0.3, 0.08, '#fff'), ball(0.09, '#fff', 0.2, 0.55, 0)); g.children[1].rotation.x = Math.PI / 2 }
+	else if (kind === 'party') { g.add(cone(0.24, 0.6, c, 0, 0.3, 0), ball(0.08, '#fff', 0, 0.62, 0)) }
+	else if (kind === 'crown') { g.add(cyl(0.26, 0.26, 0.2, '#ffcc33', 0, 0.08, 0, 10)); for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; g.add(cone(0.07, 0.16, '#ffcc33', Math.sin(a) * 0.22, 0.25, Math.cos(a) * 0.22, 6)) } g.add(ball(0.05, '#ff3355', 0, 0.12, 0.26)) }
+	else if (kind === 'beanie') { const b = ball(0.33, c); b.scale.set(0.33, 0.22, 0.33); g.add(b, ball(0.1, '#fff', 0, 0.24, 0)); const r = torus(0.31, 0.07, '#fff'); r.rotation.x = Math.PI / 2; g.add(r) }
+	else if (kind === 'top') { g.add(cyl(0.38, 0.38, 0.04, '#1f2937', 0, 0, 0), cyl(0.24, 0.24, 0.42, '#1f2937', 0, 0.22, 0), cyl(0.245, 0.245, 0.08, c, 0, 0.06, 0)) }
+	else if (kind === 'bow') { g.add(ball(0.13, c, -0.13, 0.05, 0), ball(0.13, c, 0.13, 0.05, 0), ball(0.07, c, 0, 0.05, 0)); g.children[0].scale.set(0.16, 0.11, 0.08); g.children[1].scale.set(0.16, 0.11, 0.08); g.position.x = 0.18 }
+	else if (kind === 'cap') { const b = ball(0.33, c); b.scale.set(0.33, 0.2, 0.33); g.add(b); const v = cyl(0.26, 0.26, 0.04, c, 0, 0, 0.26); v.scale.z = 0.7; g.add(v) }
+	else if (kind === 'antlers') { [-1, 1].forEach((s) => { const a = cyl(0.03, 0.04, 0.35, '#8a5a2b', s * 0.18, 0.15, 0, 6); a.rotation.z = -s * 0.4; const b = cyl(0.025, 0.03, 0.15, '#8a5a2b', s * 0.28, 0.25, 0, 6); b.rotation.z = s * 0.6; g.add(a, b) }); g.add(ball(0.05, '#e8293b', 0, -0.35, 0.45)) }
+	else if (kind === 'flower') { for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.add(ball(0.06, c, Math.sin(a) * 0.09, 0.05 + Math.cos(a) * 0.09, 0)) } g.add(ball(0.05, '#ffd23f', 0, 0.05, 0.02)); g.position.x = 0.2 }
+	else if (kind === 'propeller') { const b = ball(0.33, c); b.scale.set(0.33, 0.2, 0.33); g.add(b, cyl(0.02, 0.02, 0.12, '#333', 0, 0.22, 0, 6)); const p = box(0.5, 0.02, 0.07, '#ffd23f', 0, 0.28, 0); g.add(p); g.userData.spin = p }
+	return g
+}
+// a bouncy bean in the team colour. root > inner (squash/hop) > parts. Faces +z.
+export function bean (team, { hatKind = null, scale = 1, k = 0 } = {}) {
+	const root = new THREE.Group(); const inner = new THREE.Group(); root.add(inner)
+	const body = capsule(0.42, 0.42, team.color); body.position.y = 0.63; inner.add(body)
+	const belly = ball(0.34, shade(team.color, 0.45)); belly.scale.set(0.25, 0.24, 0.1); belly.position.set(0, 0.4, 0.36); inner.add(belly)
+	const face = new THREE.Group(); face.position.set(0, 0.86, 0.34); inner.add(face)
+	;[-1, 1].forEach((s) => { const e = ball(0.12, '#fff', s * 0.14, 0, 0.02); e.scale.z = 0.085; const p = ball(0.06, '#1b1b2a', s * 0.14, -0.01, 0.09); face.add(e, p); face.add(ball(0.05, '#ff8fa3', s * 0.25, -0.13, -0.02)) })
+	const mouth = torus(0.06, 0.018, '#5a1d2b', Math.PI); mouth.rotation.z = Math.PI; mouth.position.set(0, -0.12, 0.05); face.add(mouth)
+	const feet = [-1, 1].map((s) => { const f = ball(0.15, shade(team.color, -0.3), s * 0.17, 0.08, 0.05); f.scale.set(0.15, 0.09, 0.2); inner.add(f); return f })
+	const hk = hatKind || HATS[(Number(team.id) + k) % HATS.length]
+	const h = hat(hk, team, k); h.position.y = 1.08; inner.add(h)
+	fuse(h, [h.userData.spin]); fuse(inner, [...feet, h])
+	root.add(blobShadow(0.5))
+	root.scale.setScalar(scale)
+	root.userData = { inner, body, face, feet, hat: h, team, mouth }
+	return root
+}
+// simple run cycle / bounce, called every frame
+export function animBean (b, t, speed = 1, amt = 1) {
+	const u = b.userData; const ph = t * 10 * speed
+	u.inner.position.y = Math.abs(Math.sin(ph)) * 0.18 * amt
+	u.inner.rotation.z = Math.sin(ph) * 0.08 * amt
+	u.feet[0].position.z = 0.05 + Math.sin(ph) * 0.15 * amt; u.feet[1].position.z = 0.05 - Math.sin(ph) * 0.15 * amt
+	if (u.hat.userData.spin) u.hat.userData.spin.rotation.y += 0.4
+}
+export function idleBean (b, t) { const u = b.userData; const ph = t * 3 + Number(u.team.id); u.inner.scale.set(1 + Math.sin(ph) * 0.03, 1 - Math.sin(ph) * 0.03, 1 + Math.sin(ph) * 0.03); u.inner.position.y = 0; u.inner.rotation.z = Math.sin(ph * 0.5) * 0.04 }
+export function dizzy (b, on = true) { b.userData.face.scale.y = on ? 0.35 : 1 }
+
+// ---------- scenery ----------
+export function tree (s = 1, c = pick(['#3fbf5f', '#5fd36b', '#2f9e55', '#7ccf4a', '#ff9ec4', '#ffd166'])) {
+	const g = group(cyl(0.18, 0.25, 1.4, '#8a5a3b', 0, 0.7, 0, 8)); const top = ball(1, c, 0, 1.9, 0); top.scale.set(1, 0.95, 1); g.add(top, ball(0.7, shade(c, 0.12), 0.5, 2.4, 0.2), ball(0.65, shade(c, -0.08), -0.55, 2.2, -0.1)); g.scale.setScalar(s); return g
+}
+export function pine (s = 1) { const g = group(cyl(0.15, 0.2, 0.6, '#7a4b2a', 0, 0.3, 0, 6)); [[1.1, 1.2, 0.9], [0.85, 1, 1.6], [0.55, 0.8, 2.2]].forEach(([r, h, y]) => g.add(cone(r, h, '#2e9e5b', 0, y, 0, 9))); g.add(...[1, 1.7].map((y) => { const c = cone(0.9 - y * 0.25, 0.25, '#fff', 0, y + 0.3, 0, 9); return c })); g.scale.setScalar(s); return g }
+export function cloud (s = 1) { const g = group(ball(1, '#fff'), ball(0.75, '#fff', 0.9, -0.15, 0), ball(0.7, '#fff', -0.9, -0.2, 0), ball(0.6, '#fff', 0.3, 0.5, 0)); g.scale.setScalar(s); g.children.forEach((c) => { c.material = mat('#ffffff', { emissive: new THREE.Color('#c9d6ff'), emissiveIntensity: 0.25 }) }); return g }
+export function bush (s = 1, c = '#4cc46a') { const g = group(ball(0.6, c), ball(0.45, shade(c, 0.1), 0.5, -0.1, 0.1), ball(0.45, shade(c, -0.1), -0.5, -0.1, 0)); g.position.y = 0.3; g.scale.setScalar(s); return g }
+export function rock (s = 1, c = '#9aa3b5') { const m = new THREE.Mesh(geo('rock', () => new THREE.DodecahedronGeometry(1, 0)), mat(c)); m.scale.set(s, s * 0.7, s); m.rotation.set(rand(3), rand(3), rand(3)); return m }
+export function flowers (scene, n, xr, zr, y = 0.02, avoid = null) {
+	const g = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 6, 4), new THREE.MeshLambertMaterial(), n); const m = new THREE.Matrix4(); const cols = ['#ff5a8a', '#ffd23f', '#ffffff', '#b06cff', '#ff9f1c', '#5ab8ff']
+	for (let i = 0; i < n; i++) { let x, z; do { x = rand(xr[0], xr[1]); z = rand(zr[0], zr[1]) } while (avoid && avoid(x, z)); m.makeTranslation(x, y + 0.1, z); g.setMatrixAt(i, m); g.setColorAt(i, new THREE.Color(pick(cols))) }
+	scene.add(g); return g
+}
+export function bunting (width, colors = ['#ff4d6d', '#ffd23f', '#3ddc97', '#4d9dff', '#b06cff', '#ff9f1c']) {
+	const g = new THREE.Group(); const n = Math.max(4, Math.round(width / 1.1))
+	const line = cyl(0.02, 0.02, width, '#555', 0, 0, 0, 4); line.rotation.z = Math.PI / 2; g.add(line)
+	const tri = geo('flag', () => { const s = new THREE.Shape(); s.moveTo(-0.35, 0); s.lineTo(0.35, 0); s.lineTo(0, -0.6); s.lineTo(-0.35, 0); return new THREE.ShapeGeometry(s) })
+	for (let i = 0; i < n; i++) { const x = -width / 2 + (i + 0.5) * (width / n); const sag = -0.6 * Math.sin((i + 0.5) / n * Math.PI); const f = new THREE.Mesh(tri, mat(colors[i % colors.length], { side: THREE.DoubleSide })); f.position.set(x, sag, 0); g.add(f) }
+	return g
+}
+export function fence (len, c = '#ffffff') { const g = new THREE.Group(); const n = Math.round(len / 2); for (let i = 0; i <= n; i++) g.add(box(0.15, 1, 0.15, c, 0, 0.5, -len / 2 + i * (len / n))); g.add(box(0.1, 0.12, len, c, 0, 0.75, 0), box(0.1, 0.12, len, c, 0, 0.4, 0)); return g }
+export function ground (w, d, c, x = 0, z = 0) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat(c)); m.rotation.x = -Math.PI / 2; m.position.set(x, 0, z); return m }
+export function stripeTexture (a, b, n = 8, vertical = false) {
+	const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d')
+	for (let i = 0; i < n; i++) { x.fillStyle = i % 2 ? b : a; vertical ? x.fillRect(i * 256 / n, 0, 256 / n + 1, 256) : x.fillRect(0, i * 256 / n, 256, 256 / n + 1) }
+	const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t
+}
+export function finishLine (width) { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 32; const x = cv.getContext('2d'); for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#111' : '#fff'; x.fillRect(i * 16, j * 16, 16, 16) } const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.x = width / 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(width, 1), new THREE.MeshLambertMaterial({ map: t })); m.rotation.x = -Math.PI / 2; m.position.y = 0.03; return m }
+export function finishArch (width, text = 'FINISH') {
+	const g = group(cyl(0.2, 0.2, 5, '#ff4d6d', -width / 2, 2.5, 0), cyl(0.2, 0.2, 5, '#ff4d6d', width / 2, 2.5, 0))
+	const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const x = cv.getContext('2d'); x.fillStyle = '#ffd23f'; x.fillRect(0, 0, 512, 96); x.fillStyle = '#c81d4e'; x.font = 'bold 64px Luckiest Guy, Fredoka, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 256, 52)
+	const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace
+	const sign = new THREE.Mesh(new THREE.BoxGeometry(width + 0.6, 1.1, 0.25), [mat('#ffd23f'), mat('#ffd23f'), mat('#ffd23f'), mat('#ffd23f'), new THREE.MeshLambertMaterial({ map: t }), new THREE.MeshLambertMaterial({ map: t })]); sign.position.y = 5; sign.rotation.y = Math.PI; g.add(sign); return g
+}
+
+// ---------- particles ----------
+const confettiGeo = new THREE.PlaneGeometry(0.16, 0.1)
+export function burst (S, pos, { n = 40, colors = ['#ff4d6d', '#ffd23f', '#3ddc97', '#4d9dff', '#b06cff', '#ffffff'], speed = 6, up = 6, life = 1.8, size = 1, gravity = 12 } = {}) {
+	const parts = []
+	for (let i = 0; i < n; i++) {
+		const m = new THREE.Mesh(confettiGeo, new THREE.MeshBasicMaterial({ color: pick(colors), side: THREE.DoubleSide, transparent: true }))
+		m.position.copy(pos); m.scale.setScalar(size); S.scene.add(m)
+		parts.push({ m, v: v3(rand(-1, 1) * speed, rand(0.4, 1) * up, rand(-1, 1) * speed), r: v3(rand(-8, 8), rand(-8, 8), 0) })
+	}
+	let age = 0
+	const off = S.tick((dt) => {
+		age += dt
+		parts.forEach((p) => { p.v.y -= gravity * dt; p.v.multiplyScalar(0.985); p.m.position.addScaledVector(p.v, dt); p.m.rotation.x += p.r.x * dt; p.m.rotation.y += p.r.y * dt; p.m.material.opacity = clamp((life - age) / 0.5, 0, 1) })
+		if (age > life) { parts.forEach((p) => { S.scene.remove(p.m); p.m.material.dispose() }); off() }
+	})
+}
+export function puff (S, pos, c = '#ffffff', n = 8, s = 0.4) {
+	const ps = []; for (let i = 0; i < n; i++) { const m = ball(s * rand(0.6, 1.2), c); m.material = new THREE.MeshLambertMaterial({ color: c, transparent: true }); m.position.copy(pos); S.scene.add(m); ps.push({ m, v: v3(rand(-2, 2), rand(0.5, 2.5), rand(-2, 2)) }) }
+	let age = 0; const off = S.tick((dt) => { age += dt; ps.forEach((p) => { p.m.position.addScaledVector(p.v, dt); p.m.scale.multiplyScalar(1 + dt * 0.8); p.m.material.opacity = clamp(1 - age / 0.8, 0, 1) }); if (age > 0.8) { ps.forEach((p) => S.scene.remove(p.m)); off() } })
+}
+
+// ---------- HUD ----------
+const ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th']
+function hud () {
+	const el = document.createElement('div'); el.id = 'hud'
+	el.innerHTML = `<div class="title"></div><div class="roster"></div><div class="status"></div><div class="banner"></div><div class="count"></div><div class="tags"></div><button class="fast" title="Speed">⏩ ×1</button><div class="results" hidden></div>`
+	document.body.appendChild(el); return el
+}
+
+// ---------- the stage ----------
+export class Stage {
+	constructor ({ title, emoji, teams, sky = '#9fdcff', fog = null, fov = 45 }) {
+		this.teams = teams; this.places = []; this.outs = []; this.time = 0; this.speed = 1; this.ticks = new Set(); this.waits = []
+		this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+		this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); this.renderer.outputColorSpace = THREE.SRGBColorSpace
+		document.body.prepend(this.renderer.domElement)
+		this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(sky)
+		if (fog) this.scene.fog = new THREE.Fog(fog[0], fog[1], fog[2])
+		this.camera = new THREE.PerspectiveCamera(fov, 16 / 9, 0.1, 600)
+		this.scene.add(new THREE.HemisphereLight('#ffffff', '#9a8f7a', 1.5))
+		const sun = new THREE.DirectionalLight('#fff4dd', 1.7); sun.position.set(6, 12, 8); this.scene.add(sun)
+		this.camPos = v3(0, 8, 14); this.camLook = v3(0, 0, 0); this.camRate = 3; this.look = v3(); this.shake = 0
+		this.el = hud(); this.el.querySelector('.title').textContent = `${emoji} ${title}`
+		this.tags = []
+		this.roster()
+		const fast = this.el.querySelector('.fast')
+		fast.onclick = () => { this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 3 : 1; fast.textContent = `⏩ ×${this.speed}` }
+		addEventListener('resize', () => this.resize()); this.resize()
+		let last = performance.now()
+		const loop = (now) => {
+			const dt = Math.min(0.05, (now - last) / 1000) * this.speed; last = now
+			this.step(dt); requestAnimationFrame(loop)
+		}
+		if (new URLSearchParams(location.search).get('test')) this.manualStep = (sec) => { while (sec > 1e-6) { const d = Math.min(1 / 30, sec); sec -= d; this.step(d, sec > 1e-6) } }
+		else requestAnimationFrame(loop)
+		window.__stage = this
+	}
+
+	step (dt, skipRender = false) {
+		this.time += dt
+		this.waits = this.waits.filter((w) => { if (this.time >= w.at) { w.done(); return false } return true })
+		if (this.decoDirty) this.bake()
+		this.ticks.forEach((f) => f(dt, this.time))
+		const k = 1 - Math.exp(-this.camRate * dt)
+		this.camera.position.lerp(this.camPos, k); this.look.lerp(this.camLook, k)
+		this.camera.lookAt(this.look)
+		if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 2); this.camera.position.x += rand(-1, 1) * this.shake * 0.4; this.camera.position.y += rand(-1, 1) * this.shake * 0.4 }
+		if (skipRender) return
+		this.renderer.render(this.scene, this.camera)
+		this.drawTags()
+	}
+
+	resize () { const w = innerWidth; const h = innerHeight; this.renderer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix() }
+	tick (f) { this.ticks.add(f); return () => this.ticks.delete(f) }
+	wait (s) { return new Promise((r) => this.waits.push({ at: this.time + s, done: r })) }
+	anim (s, f, ease = (t) => t) { return new Promise((res) => { let a = 0; f(ease(0)); const off = this.tick((dt) => { a = Math.min(s, a + dt); f(ease(a / s)); if (a >= s) { off(); res() } }) }) }
+	cam (pos, look, rate) { this.camPos.copy(pos); this.camLook.copy(look); if (rate) this.camRate = rate }
+	snapCam (pos, look) { this.cam(pos, look); this.camera.position.copy(pos); this.look.copy(look); this.camera.lookAt(look) }
+	add (...o) { o.forEach((x) => this.scene.add(x)); return o[0] }
+	// scenery that never moves: merged into a few meshes on the next frame, so slow computers keep up
+	deco (...o) { if (!this.decoG) { this.decoG = new THREE.Group(); this.scene.add(this.decoG) } o.forEach((x) => this.decoG.add(x)); this.decoDirty = true; return o[0] }
+	bake () {
+		this.decoDirty = false; const g = this.decoG; if (!g) return
+		g.updateMatrixWorld(true)
+		const byMat = new Map(); const keep = []
+		g.traverse((m) => {
+			if (!m.isMesh) return
+			if (m.isInstancedMesh || Array.isArray(m.material) || m.material.map || m.material.transparent || !m.visible) { keep.push(m); return }
+			let geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
+			for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k)
+			if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2))
+			geo.applyMatrix4(m.matrixWorld)
+			if (!byMat.has(m.material)) byMat.set(m.material, []); byMat.get(m.material).push(geo)
+		})
+		const baked = new THREE.Group(); this.scene.add(baked)
+		byMat.forEach((list, material) => { const merged = mergeGeometries(list, false); if (merged) baked.add(new THREE.Mesh(merged, material)); list.forEach((x) => x.dispose()) })
+		keep.forEach((m) => { const w = new THREE.Vector3(); const q = new THREE.Quaternion(); const sc = new THREE.Vector3(); m.matrixWorld.decompose(w, q, sc); m.removeFromParent(); m.position.copy(w); m.quaternion.copy(q); m.scale.copy(sc); baked.add(m) })
+		this.scene.remove(g); this.decoG = null
+	}
+
+	// name tag that follows a 3D object
+	tag (obj, team, y = 1.7) {
+		const d = document.createElement('div'); d.className = 'tag'; d.style.setProperty('--c', team.color); d.textContent = team.name
+		this.el.querySelector('.tags').appendChild(d); const t = { obj, d, y, team }; this.tags.push(t); return t
+	}
+	tagOf (team) { return this.tags.find((t) => t.team === team) }
+	untag (team) { this.tags = this.tags.filter((t) => { if (t.team === team) { t.d.remove(); return false } return true }) }
+	drawTags () {
+		const p = new THREE.Vector3(); const w = innerWidth; const h = innerHeight
+		this.tags.forEach((t) => {
+			t.obj.getWorldPosition(p); p.y += t.y * (t.obj.userData.tagScale || t.obj.scale.y); p.project(this.camera)
+			const vis = p.z < 1 && t.obj.visible !== false
+			t.d.style.display = vis ? '' : 'none'
+			if (vis) t.d.style.transform = `translate(${((p.x + 1) / 2) * w}px, ${((1 - p.y) / 2) * h}px) translate(-50%, -100%)`
+		})
+	}
+
+	roster () {
+		const r = this.el.querySelector('.roster'); r.innerHTML = ''
+		this.teams.forEach((t) => { const d = document.createElement('div'); d.className = 'chip'; d.style.setProperty('--c', t.color); d.dataset.id = t.id; d.innerHTML = `<i></i><span>${t.name}</span>`; r.appendChild(d) })
+	}
+	chip (team) { return this.el.querySelector(`.roster .chip[data-id="${team.id}"]`) }
+	// a team finished (counts from the top)
+	place (team) {
+		if (this.places.includes(team) || this.outs.includes(team)) return
+		this.places.push(team); const n = this.places.length; const c = this.chip(team)
+		c.classList.add('done'); c.querySelector('i').textContent = n <= 3 ? ['🥇', '🥈', '🥉'][n - 1] : ORD[n - 1]
+		c.parentNode.insertBefore(c, c.parentNode.children[n - 1]); sfx.ding()
+	}
+	// a team is knocked out (counts from the bottom)
+	out (team) {
+		if (this.places.includes(team) || this.outs.includes(team)) return
+		this.outs.push(team); const pos = this.teams.length - this.outs.length; const c = this.chip(team)
+		c.classList.add('out'); c.querySelector('i').textContent = ORD[pos]
+		c.parentNode.appendChild(c); const left = this.teams.length - this.places.length - this.outs.length
+		this.tagOf(team)?.d.classList.add('out')
+		this.status(`${team.name} is out! ${left} left`)
+	}
+	order () { return [...this.places, ...this.teams.filter((t) => !this.places.includes(t) && !this.outs.includes(t)), ...[...this.outs].reverse()] }
+
+	status (txt) { const s = this.el.querySelector('.status'); s.textContent = txt; s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop') }
+	banner (txt, color = '#ffd23f') { const b = this.el.querySelector('.banner'); b.textContent = txt; b.style.setProperty('--c', color); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show') }
+	async countdown (msg = 'Ready…') {
+		const c = this.el.querySelector('.count'); this.status(msg)
+		for (const n of ['3', '2', '1']) { c.textContent = n; c.className = 'count show'; sfx.beep(); await this.wait(0.8) }
+		c.textContent = 'GO!'; c.className = 'count show go'; sfx.go(); await this.wait(0.6); c.className = 'count'
+	}
+
+	async finish (msg) {
+		const order = this.order(); const win = order[0]
+		this.status(msg || `${win.name} wins!`)
+		sfx.fanfare(); setTimeout(() => sfx.cheer(), 600)
+		try { if (window.parent && window.parent !== window && window.parent.raceFinished) window.parent.raceFinished(order.map((t) => t.id)) } catch (e) {}
+		await this.wait(1.4)
+		const r = this.el.querySelector('.results')
+		r.innerHTML = `<div class="rbox"><div class="rh">🏆 ${win.name} wins!</div><ol>${order.map((t, i) => `<li style="--c:${t.color}"><b>${i < 3 ? ['🥇', '🥈', '🥉'][i] : ORD[i]}</b><span>${t.full}</span></li>`).join('')}</ol></div>`
+		r.hidden = false
+	}
+}
+
+// start a game module
+export async function play (game) {
+	const teams = readTeams()
+	await document.fonts?.ready
+	const S = new Stage({ title: game.title, emoji: game.emoji, teams, ...(game.stage || {}) })
+	const order = drawOrder(teams)
+	await game.run(S, teams, order)
+	// anyone not yet placed keeps the planned order
+	order.forEach((t) => { if (!S.places.includes(t) && !S.outs.includes(t)) S.places.push(t) })
+	await S.finish()
+}

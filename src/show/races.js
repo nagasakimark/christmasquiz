@@ -19,8 +19,31 @@ export const RACES = [
 	race('halloween-race-1000', 'Halloween Race', '🎃')
 ]
 
-export const raceUrl = (r, racers) => `/race/${r.dir}/index.html?countdown=00:00:10&characters=${racers}&volume=20`
-export const raceThumb = (r) => `/race/${r.dir}/thumbnail.webp`
+// our own 3D arcade games: one page, many games (public/race/arcade)
+const arcade = (game, name, emoji, kind) => ({ dir: 'arcade', game, name, emoji, kind, arcade: true })
+export const ARCADE = [
+	arcade('pig', 'Pig Derby', '🐷', 'race'),
+	arcade('duck', 'Duck River', '🦆', 'race'),
+	arcade('horse', 'Horse Race', '🏇', 'race'),
+	arcade('frog', 'Frog Dash', '🐸', 'race'),
+	arcade('beanrun', 'Bean Run', '🫘', 'race'),
+	arcade('rocket', 'Rocket Launch', '🚀', 'race'),
+	arcade('egg', 'Egg Hatch', '🥚', 'pick'),
+	arcade('catapult', 'Catapult', '🏹', 'pick'),
+	arcade('pinata', 'Piñata', '🪅', 'pick'),
+	arcade('claw', 'Claw Machine', '🕹️', 'pick'),
+	arcade('cat', 'Cat Pat Table', '🐈', 'knockout'),
+	arcade('colosseum', 'Colosseum', '⚔️', 'knockout'),
+	arcade('lava', 'Lava Tiles', '🟪', 'knockout'),
+	arcade('snowball', 'Snowball Escape', '☃️', 'knockout'),
+	arcade('dodgeball', 'Dodgeball', '🏐', 'knockout'),
+	arcade('bowling', 'Bowling', '🎳', 'knockout'),
+	arcade('bear', 'Sleepy Bear', '🐻', 'knockout'),
+	arcade('sumo', 'Bumper Sumo', '🚗', 'knockout')
+]
+export const raceKey = (r) => r.game || r.dir
+export const raceUrl = (r, racers) => r.arcade ? `/race/arcade/index.html?game=${r.game}` : `/race/${r.dir}/index.html?countdown=00:00:10&characters=${racers}&volume=20`
+export const raceThumb = (r) => r.arcade ? `/race/arcade/thumbs/${r.game}.webp` : `/race/${r.dir}/thumbnail.webp`
 
 // The races know teams as "1"–"9", then "0" for the tenth.
 const teamNumber = (i) => String((i + 1) % 10)
