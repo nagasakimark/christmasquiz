@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { loadQuizZip } from '@/helpers/loadQuizZip'
 import { withBasePath as bp } from '@/helpers/basePath'
-import { RACES, ARCADE, raceKey, raceUrl, raceThumb, prepareRace, teamIndex } from './races'
+import { ARCADE, raceKey, raceUrl, raceThumb, prepareRace, teamIndex, HAT_NAMES, freeHat } from './races'
 import { SongRound, LastOneStanding } from './SongRounds'
 import { KINDS, shuffle, normalizeQuiz } from './model'
 import { Studio, Confetti } from './Studio'
@@ -14,6 +14,7 @@ import Controls from './Controls'
 import { newLuck } from './fair'
 import { keepFile, keptFile, saveGame, savedGame } from './save'
 import { sfx, soundOn, setSoundOn } from './sfx'
+import Roulette from './Roulette'
 import { bgm } from './bgm'
 
 const TEAM_COLORS = ['#e0283f', '#2b6fd6', '#1fa463', '#f08a00', '#8e3bd1', '#e6b400', '#e83fb0', '#12b5d6', '#8a5a3c', '#5f6f86']
@@ -51,7 +52,11 @@ export default function ShowPlayer () {
 	const [revealed, setRevealed] = useState(false)
 	const [marks, setMarks] = useState({})
 	const [race, setRace] = useState(null)
-	const [raceTab, setRaceTab] = useState('arcade')
+	const [raceTab, setRaceTab] = useState('wheel')
+	// the wheel deals games like cards: every game once before any game comes round again
+	const [raceBag, setRaceBag] = useState([])
+	const [lastGame, setLastGame] = useState(null)
+	const [hatWin, setHatWin] = useState(null)
 	const [raceOrder, setRaceOrder] = useState([])
 	const [countdown, setCountdown] = useState(null)
 	const [raceRun, setRaceRun] = useState(0)
@@ -133,7 +138,7 @@ export default function ShowPlayer () {
 			setAssets(urls); setQuiz(g.quiz); setTeams(g.teams); setMode(g.mode); setSingle(g.single); setOff(g.off); setTurnOrder(g.turnOrder)
 			setLastKind(g.lastKind); setPickKind(g.pickKind); setOrder(g.order); setSkip(g.skip); setDone(g.done); setCur(g.cur)
 			setRevealed(g.revealed); setMarks(g.marks); setBonus(g.bonus); setRaceOrder(g.raceOrder); setPresents(g.presents); setSongAt(g.songAt)
-			setStudents(g.students); setScratch(g.scratch); explained.current = g.explained || {}
+			setStudents(g.students); setScratch(g.scratch); setRaceBag(g.raceBag || []); setLastGame(g.lastGame || null); explained.current = g.explained || {}
 			// a half-watched clip starts again from the round title; a half-run race is picked again
 			setPhase(['rules', 'poster', 'video'].includes(g.phase) ? 'intro' : g.phase === 'racing' ? 'racePick' : g.phase)
 			sfx.unlock()
@@ -161,6 +166,7 @@ export default function ShowPlayer () {
 			setQuiz({ ...quiz, source: quiz.source || quiz.items, items: shuffle(items) })
 			setOrder(items.map((_, i) => i)); setSkip({}); setDone({})
 		}
+		setTeams((ts) => ts.map((t) => ({ ...t, hat: null }))); setHatWin(null); setRaceBag([]); setLastGame(null)
 		setPhase('opening'); sfx.sting()
 	}
 	const afterOpening = () => {
@@ -198,8 +204,8 @@ export default function ShowPlayer () {
 	const [presents, setPresents] = useState([])
 	useEffect(() => {
 		if (!quiz || ['load', 'setup'].includes(phase)) return
-		saveGame({ demo: source.current === 'demo', quiz, phase, teams, mode, single, off, turnOrder, lastKind, pickKind, order, skip, done, cur, revealed, marks, bonus, raceOrder, presents, songAt, students, scratch, explained: explained.current })
-	}, [quiz, phase, teams, done, cur, revealed, marks, bonus, raceOrder, presents, songAt, pickKind])
+		saveGame({ demo: source.current === 'demo', quiz, phase, teams, mode, single, off, turnOrder, lastKind, pickKind, order, skip, done, cur, revealed, marks, bonus, raceOrder, presents, songAt, students, scratch, raceBag, lastGame, explained: explained.current })
+	}, [quiz, phase, teams, done, cur, revealed, marks, bonus, raceOrder, presents, songAt, pickKind, raceBag, lastGame])
 	const songDone = (counts) => {
 		setPresents(counts)
 		setCur((c) => ({ ...c, q: item.questions.length - 1 }))
@@ -210,16 +216,36 @@ export default function ShowPlayer () {
 		setBonus(points)
 		setPhase('results'); sfx.whoosh()
 	}
+	const allGames = ARCADE.map(raceKey)
+	const gamesLeft = raceBag.length ? raceBag : allGames
+	const dealGame = () => {
+		// a fresh round of the wheel: everything is back in, but not the game we just played
+		let bag = raceBag.length ? raceBag : allGames.filter((k) => k !== lastGame)
+		if (!bag.length) bag = allGames
+		const key = bag[Math.floor(Math.random() * bag.length)]
+		setRaceBag((raceBag.length ? raceBag : allGames).filter((k) => k !== key))
+		return ARCADE.find((g) => raceKey(g) === key)
+	}
+	const raceDone = useRef(false)
 	const pickRace = (r) => {
+		setHatWin(null); raceDone.current = false
+		if (r.arcade) { setLastGame(raceKey(r)); setRaceBag((b) => b.filter((k) => k !== raceKey(r))) }
 		prepareRace(teams, Object.keys(marks).map(Number))
 		setRace(r); setRaceRun((n) => n + 1); setCountdown(null); setPhase('racing')
 	}
-	const raceFinished = (ids) => {
+	const raceFinished = (ids, prize) => {
 		const ord = [...new Set((ids || []).map(teamIndex))].filter((i) => marks[i])
 		if (!ord.length) return
+		raceDone.current = true
 		setRaceOrder(ord)
-		setTeams((ts) => newLuck(ts, ord))
-		const b = {}; ord.forEach((ti, pos) => { b[ti] = ord.length - pos })
+		// first win: the winner unlocks a hat (the arcade games pick it and show it; classic races pick one here)
+		const w = ord[0]; let hatNote = null
+		if (!teams[w].hat) { const h = prize?.hat && HAT_NAMES[prize.hat] && !teams.some((t) => t.hat === prize.hat) ? prize.hat : freeHat(teams); if (h) hatNote = { team: w, hat: h } }
+		setHatWin(hatNote)
+		setTeams((ts) => newLuck(ts, ord).map((t, i) => (hatNote && i === hatNote.team ? { ...t, hat: hatNote.hat } : t)))
+		// teams knocked out together share a place, so they get the same points (the better of the two)
+		const rk = prize?.ranks || {}
+		const b = {}; ord.forEach((ti, pos) => { const r = rk[ids[ids.findIndex((x) => teamIndex(x) === ti)]] || pos + 1; b[ti] = ord.length - (Math.min(r, pos + 1) - 1) })
 		setBonus(b)
 		setTimeout(() => setCountdown(3), 1800)
 	}
@@ -542,27 +568,29 @@ export default function ShowPlayer () {
 			{/* ---------- RACE ---------- */}
 			{phase === 'racePick' && (
 				<div className="layer">
-					<div className="topbar"><span className="t-title a-drop" style={{ fontSize: 'calc(var(--u) * 4.4)', color: 'var(--gold)', textShadow: '0 .06em .1em rgba(0,0,0,.6)', flex: 1, textAlign: 'center' }}>🏁 Pick a race!</span></div>
+					<div className="topbar"><span className="t-title a-drop" style={{ fontSize: 'calc(var(--u) * 4.4)', color: 'var(--gold)', textShadow: '0 .06em .1em rgba(0,0,0,.6)', flex: 1, textAlign: 'center' }}>🎡 Mini game time!</span></div>
 					<div className="toolbtn l"><button className="btn ghost sm" onClick={() => setPhase('mark')}>← Back</button></div>
 					<div className="seg race-tabs">
-						<button className={raceTab === 'arcade' ? 'on' : ''} onClick={() => setRaceTab('arcade')}>🎮 Arcade</button>
-						<button className={raceTab === 'classic' ? 'on' : ''} onClick={() => setRaceTab('classic')}>🏁 Classic races</button>
-						<button onClick={() => pickRace([...ARCADE, ...RACES][Math.floor(Math.random() * (ARCADE.length + RACES.length))])}>🎲 Surprise me!</button>
+						<button className={raceTab === 'wheel' ? 'on' : ''} onClick={() => setRaceTab('wheel')}>🎡 Wheel</button>
+						<button className={raceTab === 'list' ? 'on' : ''} onClick={() => setRaceTab('list')}>🎮 Choose a game</button>
 					</div>
-					<div className={`races ${raceTab}`} key={raceTab}>
-						{(raceTab === 'arcade' ? ARCADE : RACES).map((r, i) => (
-							<button key={raceKey(r)} className={`race-card ${r.xmas ? 'xmas' : ''}`} style={{ animationDelay: `${i * 0.03}s` }} onClick={() => pickRace(r)}>
-								{/* eslint-disable-next-line @next/next/no-img-element */}
-								<img src={bp(raceThumb(r))} alt="" /><span>{r.emoji} {r.name}</span>
-							</button>
-						))}
-					</div>
+					{raceTab === 'wheel' && <Roulette games={ARCADE} left={gamesLeft} choose={dealGame} onPick={pickRace} bp={bp} />}
+					{raceTab === 'list' && (
+						<div className="races arcade" key={raceTab}>
+							{ARCADE.map((r, i) => (
+								<button key={raceKey(r)} className={`race-card ${gamesLeft.includes(raceKey(r)) ? '' : 'played'}`} style={{ animationDelay: `${i * 0.03}s` }} onClick={() => pickRace(r)}>
+									{/* eslint-disable-next-line @next/next/no-img-element */}
+									<img src={bp(raceThumb(r))} alt="" /><span>{r.emoji} {r.name}</span>
+								</button>
+							))}
+						</div>
+					)}
 				</div>
 			)}
 			{phase === 'racing' && race && (
 				<div className="layer racing">
 					<div className="racebar">
-						<button className="btn ghost sm" onClick={() => { setCountdown(null); setPhase('racePick') }}>← Back</button>
+						<button className="btn ghost sm" onClick={() => { setCountdown(null); if (race?.arcade && !raceDone.current) setRaceBag((b) => (b.includes(raceKey(race)) ? b : [...b, raceKey(race)])); setPhase('racePick') }}>← Back</button>
 						<span className="t-title">{race.emoji} {race.name}</span>
 					</div>
 					<div className="racestage" style={{ background: `url(${bp('/scenes/snow.jpg')}) center / cover` }}>
@@ -581,6 +609,7 @@ export default function ShowPlayer () {
 					<Standings key={fixes} teams={teams} bonus={bonus} startOrder={[...raceOrder, ...teams.map((_, i) => i).filter((i) => !raceOrder.includes(i))]} title={item?.kind === 'standing' ? '🧍 Last one standing' : item?.kind === 'music' ? '🎁 Present points' : raceOrder.length > 1 ? '🏁 Race results' : '⭐ Bonus points!'}>
 						<button className="btn big green" onClick={applyBonus}>Continue ▶</button>
 					</Standings>
+					{hatWin && raceOrder.length > 1 && teams[hatWin.team] && <div className="hat-win a-zoom" style={{ '--c': teams[hatWin.team].color }}>🎁 {teams[hatWin.team].name} unlocked the {HAT_NAMES[hatWin.hat]}!</div>}
 					<div className="hint-keys">Space = next</div>
 				</div>
 			)}

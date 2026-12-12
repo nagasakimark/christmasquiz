@@ -53,8 +53,12 @@ export function prepareRace (teams, racing) {
 	const weights = raceWeights(teams, racing)
 	try {
 		localStorage.setItem('sceneItTeamNames', JSON.stringify(racing.map(teamNumber)))
-		localStorage.setItem('sceneItSession', JSON.stringify({ teams: teams.map((t) => ({ name: t.name, color: t.color })) }))
+		localStorage.setItem('sceneItSession', JSON.stringify({ teams: teams.map((t) => ({ name: t.name, color: t.color, hat: t.hat || null })) }))
 		localStorage.removeItem('raceFinishOrder')
 		localStorage.setItem('cqRaceLuck', JSON.stringify(Object.fromEntries(racing.map((i, k) => [teamNumber(i), weights[k]]))))
 	} catch (e) {}
 }
+
+// hats are prizes: the first time a team wins a race it unlocks one (the arcade games show it on their character)
+export const HAT_NAMES = { santa: 'Santa Hat 🎅', party: 'Party Hat 🎉', crown: 'Crown 👑', beanie: 'Bobble Hat 🧶', top: 'Top Hat 🎩', bow: 'Big Bow 🎀', cap: 'Cap 🧢', antlers: 'Reindeer Antlers 🦌', propeller: 'Propeller Hat 🚁', flower: 'Flower 🌸', wizard: 'Wizard Hat 🧙', cowboy: 'Cowboy Hat 🤠', chef: 'Chef Hat 👨‍🍳', halo: 'Halo 😇' }
+export function freeHat (teams) { const owned = new Set(teams.map((t) => t.hat).filter(Boolean)); const free = Object.keys(HAT_NAMES).filter((k) => !owned.has(k)); return free.length ? free[Math.floor(Math.random() * free.length)] : null }

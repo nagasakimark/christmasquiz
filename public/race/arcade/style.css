@@ -44,3 +44,22 @@ canvas { display: block; position: fixed; inset: 0; }
 #hud .tag.gold { box-shadow: 0 0 0 .14em #ffd23f, 0 .15em .3em rgba(0,0,0,.35); }
 #hud .tag .hp { display: block; height: .38em; margin: .15em -.2em .05em; border-radius: 1em; background: #1b1040; overflow: hidden; }
 #hud .tag .hp b { display: block; height: 100%; width: 100%; border-radius: 1em; background: #4cd964; transition: width .25s; }
+
+/* piñata scoreboard */
+#hud .pscore { position: absolute; right: calc(var(--u) * 1.2); top: calc(var(--u) * 1.2); width: calc(var(--u) * 24); display: flex; flex-direction: column; gap: calc(var(--u) * .35); font: 700 calc(var(--u) * 1.7) 'Fredoka', sans-serif; color: #fff; }
+#hud .pscore h4 { margin: 0 0 .1em; font: 400 1.05em 'Luckiest Guy', sans-serif; text-shadow: 0 .08em 0 #2a2150, 0 0 .3em rgba(0,0,0,.4); }
+#hud .pscore div { position: relative; display: flex; align-items: center; gap: .4em; padding: .14em .5em .14em .18em; border-radius: .6em; background: rgba(42,33,80,.85); overflow: hidden; border: .12em solid var(--c); }
+#hud .pscore div i { position: absolute; left: 0; top: 0; bottom: 0; width: var(--w); background: var(--c); opacity: .55; z-index: 0; transition: width .4s; }
+#hud .pscore b, #hud .pscore span, #hud .pscore em { position: relative; z-index: 1; text-shadow: 0 .06em .12em rgba(0,0,0,.6); }
+#hud .pscore b { display: grid; place-items: center; width: 1.45em; height: 1.45em; border-radius: 50%; background: var(--c); font-size: .85em; box-shadow: 0 0 0 .1em #fff; }
+#hud .pscore span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#hud .pscore em { font: 400 1.25em 'Luckiest Guy', sans-serif; font-style: normal; }
+#hud .pscore .lead { border-color: #ffd23f; box-shadow: 0 0 0 .12em #ffd23f, 0 0 .8em rgba(255,210,63,.7); font-size: 1.15em; }
+#hud .pscore .new { animation: pnew .6s ease-out; }
+@keyframes pnew { 0% { transform: scale(1.18); filter: brightness(1.6); } 100% { transform: none; filter: none; } }
+#hud .ppop { position: absolute; left: 24%; top: 34%; transform: translate(-50%, -50%) scale(0); text-align: center; color: #fff; pointer-events: none; opacity: 0; }
+#hud .ppop b { display: block; font: 400 calc(var(--u) * 11) 'Luckiest Guy', sans-serif; line-height: 1; color: #fff; -webkit-text-stroke: calc(var(--u) * .35) var(--c); paint-order: stroke fill; text-shadow: 0 calc(var(--u) * .5) 0 #2a2150; }
+#hud .ppop small { display: inline-block; margin-top: .2em; padding: .1em .6em; border-radius: 99em; background: #ffd23f; color: #2a2150; font: 700 calc(var(--u) * 2.4) 'Fredoka', sans-serif; }
+#hud .ppop.on { animation: ppop 1.6s ease-out forwards; }
+@keyframes ppop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } 22% { transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -70%) scale(1); } }
+#hud .pscore h4 small { font: 700 .7em 'Fredoka', sans-serif; opacity: .85; }

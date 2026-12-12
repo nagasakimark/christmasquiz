@@ -2,17 +2,17 @@
 import { THREE, sph, box, cyl, cone, torus, capsule, grp, shade, rand, fuse, eye, limb, hat, bean } from './engine.js'
 
 function base (team, kind) { const root = new THREE.Group(); const body = grp(0, 0, 0, root); root.userData = { team, name: team.name, color: team.color, body, legs: [], arms: [], eyes: [], mode: 'idle', seed: rand(9), kind, wobX: 0, wobZ: 0 }; return root }
-const HATS = ['santa', 'party', 'crown', 'beanie', 'top', 'cap', 'antlers', 'propeller']
-const teamHat = (team, k = 0) => hat(HATS[(Number(team.id) + k) % HATS.length], team, k)
+const teamHat = (team) => (team.hat ? hat(team.hat, team) : null)
+const put = (h, p, y, s = 1) => { if (h) { h.position.y = y; h.scale.setScalar(s); p.add(h) } return h }
 // a little team-coloured rider: body capsule, eyes, arms and a hat
 function rider (team, body, y, z, s = 1) {
 	const r = grp(0, y, z, body); r.scale.setScalar(s)
 	capsule(0.34, 0.28, team.color, 0, 0.3, 0, r)
 	const e = [eye(r, -0.14, 0.52, 0.28, 0.85), eye(r, 0.14, 0.52, 0.28, 0.85)]
 	const arms = [-1, 1].map((k) => { const a = limb(r, k * 0.3, 0.42, 0.05, 0.22, team.color, 0.08); a.rotation.z = k * 0.6; a.rotation.x = -0.9; return a })
-	const h = teamHat(team); h.position.y = 0.86; h.scale.setScalar(0.85); r.add(h)
+	const h = put(teamHat(team), r, 0.86, 0.85)
 	fuse(r, [...e, ...arms, h])
-	return { r, e, arms }
+	return { r, e, arms, h }
 }
 export function pig (team, i = 0) {
 	const root = base(team, 'pig'); const u = root.userData; const b = u.body
@@ -25,7 +25,7 @@ export function pig (team, i = 0) {
 	torus(0.16, 0.05, dark, 0, 1, -1.02, b, 5)
 	box(0.95, 0.12, 0.85, team.color, 0, 1.38, -0.15, b, 0.05); box(0.97, 0.05, 0.87, '#ffffff', 0, 1.31, -0.15, b, 0.02)
 	;[[-0.35, 0.4], [0.35, 0.4], [-0.35, -0.55], [0.35, -0.55]].forEach(([x, z]) => u.legs.push(limb(b, x, 0.55, z, 0.22, pink, 0.17)))
-	const rd = rider(team, b, 1.42, -0.15, 0.95); u.rider = rd
+	const rd = rider(team, b, 1.42, -0.15, 0.95); u.rider = rd; u.hat = rd.h; u.hatSlot = { p: rd.r, y: 0.86, s: 0.85 }
 	fuse(b, [...u.eyes, ...u.legs, rd.r])
 	return root
 }
@@ -41,7 +41,7 @@ export function horse (team, i = 0) {
 	for (let k = 0; k < 4; k++) sph(0.2 - k * 0.025, mane, 0, 1.12 - k * 0.2, -0.92 - k * 0.14, b)
 	box(0.9, 0.12, 0.68, team.color, 0, 1.46, -0.15, b, 0.05); box(0.92, 0.05, 0.7, '#ffffff', 0, 1.4, -0.15, b, 0.02)
 	;[[-0.27, 0.4], [0.27, 0.4], [-0.27, -0.55], [0.27, -0.55]].forEach(([x, z]) => { const l = limb(b, x, 0.72, z, 0.4, coat, 0.15); cyl(0.17, 0.19, 0.17, '#5a3a22', 0, -0.62, 0, l); u.legs.push(l) })
-	const rd = rider(team, b, 1.5, -0.2, 0.9); u.rider = rd
+	const rd = rider(team, b, 1.5, -0.2, 0.9); u.rider = rd; u.hat = rd.h; u.hatSlot = { p: rd.r, y: 0.86, s: 0.85 }
 	fuse(b, [...u.eyes, ...u.legs, rd.r])
 	return root
 }
@@ -53,7 +53,7 @@ export function duck (team) {
 	u.eyes.push(eye(b, -0.17, 1.38, 0.72, 0.8), eye(b, 0.17, 1.38, 0.72, 0.8))
 	const tail = cone(0.28, 0.55, team.color, 0, 0.72, -0.9, b); tail.rotation.x = -1.1
 	;[-1, 1].forEach((s) => { const w = grp(s * 0.58, 0.7, 0, b); const f = sph(1, shade(team.color, -0.15), 0, -0.1, -0.1, w); f.scale.set(0.11, 0.21, 0.36); u.arms.push(w) })
-	const h = teamHat(team); h.position.y = 1.66; b.add(h)
+	const h = put(teamHat(team), b, 1.66); u.hat = h; u.hatSlot = { p: b, y: 1.66, s: 1 }
 	const ring = torus(0.72, 0.08, '#ffffff', 0, 0.12, 0, b); ring.rotation.x = Math.PI / 2; ring.scale.set(1, 1.25, 1)
 	fuse(b, [...u.eyes, ...u.arms, h])
 	return root
@@ -67,7 +67,7 @@ export function frog (team) {
 	torus(0.2, 0.035, '#3a1626', 0, 0.86, 0.61, b, Math.PI).rotation.z = Math.PI
 	;[-1, 1].forEach((s) => { u.legs.push(limb(b, s * 0.6, 0.5, -0.1, 0.38, gd, 0.17)); u.arms.push(limb(b, s * 0.4, 0.55, 0.45, 0.3, gd, 0.11)) })
 	const belt = cyl(0.5, 0.56, 0.16, '#ffd23f', 0, 0.8, -0.05, b); belt.scale.set(1.05, 1, 0.95)
-	const h = teamHat(team); h.position.y = 1.42; b.add(h)
+	const h = put(teamHat(team), b, 1.42); u.hat = h; u.hatSlot = { p: b, y: 1.42, s: 1 }
 	fuse(b, [...u.eyes, ...u.legs, ...u.arms, h])
 	return root
 }
@@ -84,7 +84,8 @@ export function rocket (team) {
 	cyl(0.3, 0.4, 0.3, '#888ea8', 0, -0.4, 0, b)
 	const flame = grp(0, -0.7, 0, root); const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.3, 12), new THREE.MeshBasicMaterial({ color: '#ff8c1a' })); f1.position.y = -0.5; f1.rotation.x = Math.PI; const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.7, 10), new THREE.MeshBasicMaterial({ color: '#fff3b0' })); f2.position.set(0, -0.25, 0.12); f2.rotation.x = Math.PI; flame.add(f1, f2)
 	u.flame = flame
-	fuse(b, [...u.eyes])
+	const h = put(teamHat(team), b, 2.18, 0.8); u.hat = h; u.hatSlot = { p: b, y: 2.18, s: 0.8 }
+	fuse(b, [...u.eyes, h])
 	return root
 }
 export function egg (team) {

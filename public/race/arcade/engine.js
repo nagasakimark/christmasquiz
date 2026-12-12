@@ -33,16 +33,21 @@ export function readTeams () {
 		ids = JSON.parse(localStorage.getItem('sceneItTeamNames') || 'null')
 		luck = JSON.parse(localStorage.getItem('cqRaceLuck') || '{}') || {}
 	} catch (e) {}
-	if (q.get('n') || !session || !ids?.length) { // standalone test
-		const n = clamp(Number(q.get('n') || 6), 2, 10)
-		session = { teams: DEFAULT.slice(0, n).map(([nm, c]) => ({ name: `Team ${nm}`, color: c })) }
+	TEST = false
+	if (q.get('n') || !session || !ids?.length) { // standalone test: hats are kept in this browser
+		TEST = true; const n = clamp(Number(q.get('n') || 6), 2, 10); let th = {}; try { th = JSON.parse(localStorage.getItem('arcadeTestHats') || '{}') } catch (e) {}
+		session = { teams: DEFAULT.slice(0, n).map(([nm, c], i) => ({ name: `Team ${nm}`, color: c, hat: th[String((i + 1) % 10)] || null })) }
 		ids = session.teams.map((_, i) => String((i + 1) % 10)); luck = {}
 	}
+	OWNED = new Set(session.teams.map((t) => t.hat).filter(Boolean))
 	return ids.map((id) => {
 		const t = session.teams[teamIndex(id)] || { name: `Team ${id}`, color: '#888' }
-		return { id, name: t.name.replace(/^Team\s+/i, ''), full: t.name, color: t.color, weight: Number(luck[id]) || 1 }
+		return { id, name: t.name.replace(/^Team\s+/i, ''), full: t.name, color: t.color, hat: HAT_NAMES[t.hat] ? t.hat : null, weight: Number(luck[id]) || 1 }
 	})
 }
+let TEST = false; let OWNED = new Set()
+// hats are prizes: the first time a team wins a game, it unlocks one
+export const HAT_NAMES = { santa: 'Santa Hat 🎅', party: 'Party Hat 🎉', crown: 'Crown 👑', beanie: 'Bobble Hat 🧶', top: 'Top Hat 🎩', bow: 'Big Bow 🎀', cap: 'Cap 🧢', antlers: 'Reindeer Antlers 🦌', propeller: 'Propeller Hat 🚁', flower: 'Flower 🌸', wizard: 'Wizard Hat 🧙', cowboy: 'Cowboy Hat 🤠', chef: 'Chef Hat 👨‍🍳', halo: 'Halo 😇' }
 // finishing order, winner first: a weighted draw without replacement
 export function drawOrder (teams) {
 	const left = [...teams]; const out = []
@@ -176,7 +181,6 @@ export const LEG = '#33265f'
 const HAT_COLORS = ['#ffffff', '#ffd23f', '#ff4d6d', '#4cd964', '#3a8bff', '#9b5cff', '#ff9f1c', '#2a2150']
 const cdist = (a, b) => (a.r - b.r) ** 2 + (a.g - b.g) ** 2 + (a.b - b.b) ** 2
 export function hatColor (team, k = 0) { const tc = new THREE.Color(team.color); const list = HAT_COLORS.map((c) => new THREE.Color(c)).sort((a, b) => cdist(b, tc) - cdist(a, tc)); return '#' + list[k % 3].getHexString() }
-const HATS = ['santa', 'party', 'crown', 'beanie', 'top', 'bow', 'cap', 'antlers', 'propeller', 'flower']
 export function hat (kind, team, k = 0) {
 	const c = hatColor(team, k); const g = new THREE.Group()
 	if (kind === 'santa') { const h = cone(0.36, 0.62, '#e8293b', 0.04, 0.33, 0, g); h.rotation.z = -0.3; cyl(0.38, 0.38, 0.14, '#ffffff', 0, 0.02, 0, g); sph(0.1, '#fff', 0.2, 0.62, 0, g) }
@@ -188,6 +192,10 @@ export function hat (kind, team, k = 0) {
 	else if (kind === 'cap') { const b = sph(1, c, 0, -0.02, 0, g); b.scale.set(0.38, 0.24, 0.38); const v = cyl(0.3, 0.3, 0.04, c, 0, -0.02, 0.28, g); v.scale.z = 0.7; sph(0.05, '#fff', 0, 0.22, 0, g) }
 	else if (kind === 'antlers') { [-1, 1].forEach((s) => { cyl(0.035, 0.045, 0.4, '#8a5a2b', s * 0.2, 0.16, 0, g, 6).rotation.z = -s * 0.4; cyl(0.03, 0.035, 0.18, '#8a5a2b', s * 0.32, 0.28, 0, g, 6).rotation.z = s * 0.6 }) }
 	else if (kind === 'propeller') { const b = sph(1, c, 0, -0.02, 0, g); b.scale.set(0.38, 0.24, 0.38); cyl(0.025, 0.025, 0.14, '#333', 0, 0.26, 0, g, 6); const p = box(0.6, 0.03, 0.09, '#ffd23f', 0, 0.33, 0, g, 0.01); g.userData.spin = p }
+	else if (kind === 'wizard') { const h = cone(0.36, 0.9, '#5b3cc4', 0, 0.45, 0, g); h.rotation.z = -0.15; cyl(0.5, 0.5, 0.05, '#5b3cc4', 0, 0.02, 0, g); for (let i = 0; i < 4; i++) sph(0.05, '#ffd23f', Math.sin(i * 1.7) * 0.2, 0.2 + i * 0.15, 0.25 - i * 0.05, g) }
+	else if (kind === 'cowboy') { const b = cyl(0.62, 0.62, 0.05, '#b5753a', 0, 0.02, 0, g); b.scale.z = 0.8; const cr = cyl(0.27, 0.32, 0.36, '#b5753a', 0, 0.2, 0, g); cr.scale.z = 0.85; cyl(0.33, 0.33, 0.08, '#6b3a1e', 0, 0.08, 0, g) }
+	else if (kind === 'chef') { cyl(0.3, 0.3, 0.3, '#ffffff', 0, 0.15, 0, g); [[0, 0.42, 0], [-0.17, 0.38, 0.08], [0.17, 0.38, 0.08], [0, 0.38, -0.16]].forEach(([x, y, z]) => sph(0.22, '#ffffff', x, y, z, g)) }
+	else if (kind === 'halo') { const r = torus(0.3, 0.06, '#ffd23f', 0, 0.35, 0, g); r.rotation.x = Math.PI / 2; r.material = new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#ffb703', emissiveIntensity: 0.6 }) }
 	else { for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; sph(0.07, c, Math.sin(a) * 0.1, 0.05 + Math.cos(a) * 0.1, 0, g) } sph(0.06, '#ffd23f', 0, 0.05, 0.03, g); g.position.x = 0.24 }
 	fuse(g, [g.userData.spin])
 	return g
@@ -212,8 +220,8 @@ export function bean (team, { hatKind = null, k = 0, scale = 1, legs = true } = 
 	;[-0.37, 0.37].forEach((x) => { const ch = sph(0.1, '#ff8fab', x, 1.12, 0.48, body); ch.scale.set(0.1, 0.07, 0.04) })
 	if (legs) [-1, 1].forEach((s) => u.legs.push(limb(body, s * 0.22, 0.45, 0, 0.28, LEG, 0.15)))
 	;[-1, 1].forEach((s) => { const a = limb(body, s * 0.52, 1.12, 0, 0.34, team.color, 0.12); a.rotation.z = s * 0.45; u.arms.push(a) })
-	const hk = hatKind || HATS[(Number(team.id) + k) % HATS.length]
-	const h = hat(hk, team, k); h.position.y = 1.78; body.add(h); u.hat = h
+	const hk = hatKind || team.hat
+	const h = hk ? hat(hk, team, k) : null; if (h) { h.position.y = 1.78; body.add(h) } u.hat = h; u.hatSlot = { p: body, y: 1.78, s: 1 }
 	fuse(body, [...u.eyes, ...u.legs, ...u.arms, h])
 	root.scale.setScalar(scale); root.userData = u
 	return root
@@ -351,8 +359,8 @@ export class Stage {
 	cam (pos, look, rate) { this.camPos.copy(pos); this.camLook.copy(look); if (rate) this.camRate = rate }
 	snapCam (pos, look) { this.cam(pos, look); this.camera.position.copy(pos); this.look.copy(look); this.camera.lookAt(look) }
 	// frame a set of points: camera sits behind (+z) and above at `pitch` (radians)
-	fit (pts, { pitch = 0.55, yaw = 0, pad = 1.12, min = 6, rate, snap = false, lift = 0 } = {}) {
-		if (!pts.length) return
+	fit (pts, { pitch = 0.55, yaw = 0, pad = 1.12, min = 6, rate, snap = false, lift = 0, force = false } = {}) {
+		if (!pts.length || (this.lockCam && !force)) return
 		const bb = new THREE.Box3().setFromPoints(pts); const c = bb.getCenter(v3()); c.y += lift
 		const dir = v3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
 		const f = dir.clone().negate(); const r = v3().crossVectors(f, v3(0, 1, 0)).normalize(); const up = v3().crossVectors(r, f)
@@ -413,7 +421,7 @@ export class Stage {
 	// stand a ragdolled character back up
 	standUp (c) { const u = c.userData; u.mode = 'idle'; u.pose = false; u.body.rotation.set(0, 0, 0); c.position.y = Math.max(0, c.position.y) }
 	// keep characters from overlapping
-	jostle (list, r = 1.15) { for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i]; const b = list[j]; const dx = b.position.x - a.position.x; const dz = b.position.z - a.position.z; const d = Math.hypot(dx, dz); if (d < r && d > 0) { const k = (r - d) / 2 / d; a.position.x -= dx * k; a.position.z -= dz * k; b.position.x += dx * k; b.position.z += dz * k; a.userData.wobZ = dx * 0.2; b.userData.wobZ = -dx * 0.2 } } }
+	jostle (list, r = 1.15) { for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i]; const b = list[j]; const dx = b.position.x - a.position.x; const dz = b.position.z - a.position.z; const d = Math.hypot(dx, dz); if (d < r && d > 0) { const k = (r - d) / 2 / d; a.position.x -= dx * k; a.position.z -= dz * k; b.position.x += dx * k; b.position.z += dz * k; a.userData.wobZ = clamp((a.userData.wobZ || 0) * 0.85 + dx * 0.03, -0.2, 0.2); b.userData.wobZ = clamp((b.userData.wobZ || 0) * 0.85 - dx * 0.03, -0.2, 0.2) } } }
 
 	// particles: little glossy bits that fly and fall
 	burst (pos, c = '#ffffff', n = 10, speed = 4, { size = 0.18, life = 0.6, up = 1, gravity = 14, cube = false } = {}) {
@@ -455,7 +463,7 @@ export class Stage {
 	}
 	out (team, msg) {
 		if (this.places.includes(team) || this.outs.includes(team)) return
-		this.outs.push(team); const pos = this.planned ? this.planned.indexOf(team) : this.teams.length - this.outs.length; const c = this.chip(team)
+		this.outs.push(team); let pos = this.planned ? this.planned.indexOf(team) : this.teams.length - this.outs.length; const g = this.planned && GROUPS.find((x) => x.includes(team)); if (g) pos = Math.min(...g.map((t) => this.planned.indexOf(t))); const c = this.chip(team)
 		c.classList.add('out'); c.querySelector('i').textContent = ORD[pos]; c.parentNode.appendChild(c)
 		this.tagOf(team)?.d.classList.add('out')
 		const left = this.teams.length - this.places.length - this.outs.length
@@ -470,14 +478,39 @@ export class Stage {
 		for (const n of ['3', '2', '1']) { c.textContent = n; c.className = 'count show'; sfx.beep(); await this.wait(0.8) }
 		c.textContent = 'GO!'; c.className = 'count show go'; sfx.go(); await this.wait(0.6); c.className = 'count'
 	}
+	// first win: a new hat drops onto the winner's head
+	async unlockHat (win) {
+		if (win.hat) return null
+		const free = Object.keys(HAT_NAMES).filter((k) => !OWNED.has(k)); if (!free.length) return null
+		const kind = pick(free); win.hat = kind; OWNED.add(kind)
+		if (TEST) { try { const th = JSON.parse(localStorage.getItem('arcadeTestHats') || '{}'); th[win.id] = kind; localStorage.setItem('arcadeTestHats', JSON.stringify(th)) } catch (e) {} }
+		const c = this.chars.find((x) => x.userData.team === win && x.visible !== false && x.userData.hatSlot)
+		this.banner('NEW HAT!', '#ffd23f'); this.status(`🎁 ${win.name} unlocked the ${HAT_NAMES[kind]}!`); sfx.coin()
+		if (c) {
+			const u = c.userData; const sl = u.hatSlot; const h = hat(kind, win); h.scale.setScalar(sl.s); sl.p.add(h); u.hat = h
+			const head = v3(); c.getWorldPosition(head); this.lockCam = true; this.fit([head.clone().add(v3(-2, 0, -1)), head.clone().add(v3(2, 3, 1))], { pitch: 0.95, min: 8, rate: 3, force: true })
+			u.mode = 'cheer'
+			await this.anim(0.9, (k) => { h.position.y = sl.y + (1 - k) * 4 + Math.sin(k * Math.PI) * 0.6; h.rotation.y = (1 - k) * 8 }, (k) => 1 - Math.pow(1 - k, 3))
+			h.position.y = sl.y; sfx.pop(); const w = v3(); h.getWorldPosition(w); this.burst(w, ['#ffd23f', '#ffffff', '#ff6fc4'], 24, 4, { size: 0.15 }); this.confetti(w.clone().add(v3(0, 1, 0)), 40)
+			await this.wait(1.4)
+		} else await this.wait(1.2)
+		return kind
+	}
+	// places with ties: teams knocked out together share the better place
+	ranks (order) {
+		const rank = order.map((_, i) => i + 1)
+		for (const g of GROUPS) { const idx = g.map((t) => order.indexOf(t)).filter((i) => i >= 0); const best = Math.min(...idx) + 1; idx.forEach((i) => { rank[i] = best }) }
+		return rank
+	}
 	async finish (msg) {
-		const order = this.order(); const win = order[0]
+		const order = this.order(); const win = order[0]; const rank = this.ranks(order)
 		this.status(msg || `🏆 ${win.name} wins!`)
 		sfx.fanfare(); setTimeout(() => sfx.cheer(), 600)
-		try { if (window.parent && window.parent !== window && window.parent.raceFinished) window.parent.raceFinished(order.map((t) => t.id)) } catch (e) {}
+		const prize = await this.unlockHat(win)
+		try { if (window.parent && window.parent !== window && window.parent.raceFinished) window.parent.raceFinished(order.map((t) => t.id), { hat: prize, team: win.id, ranks: Object.fromEntries(order.map((t, i) => [t.id, rank[i]])) }) } catch (e) {}
 		await this.wait(1.6)
 		const r = this.el.querySelector('.results')
-		r.innerHTML = `<div class="rbox"><div class="rh">🏆 ${win.name} wins!</div><ol>${order.map((t, i) => `<li style="--c:${t.color}"><b>${i < 3 ? ['🥇', '🥈', '🥉'][i] : ORD[i]}</b><span>${t.full}</span></li>`).join('')}</ol></div>`
+		r.innerHTML = `<div class="rbox"><div class="rh">🏆 ${win.name} wins!</div><ol>${order.map((t, i) => `<li style="--c:${t.color}"><b>${rank[i] <= 3 ? ['🥇', '🥈', '🥉'][rank[i] - 1] : ORD[rank[i] - 1]}</b><span>${t.full}${rank.filter((x) => x === rank[i]).length > 1 ? ' <small>(tie)</small>' : ''}</span></li>`).join('')}</ol></div>`
 		r.hidden = false
 	}
 }
@@ -487,8 +520,10 @@ export function victims (order) { return [...order].reverse().slice(0, order.len
 export function rounds (list, { multi = 0.25, max = 3 } = {}) {
 	const out = []; let i = 0
 	while (i < list.length) { let k = 1; const left = list.length - i; if (left > 2 && Math.random() < multi) k = Math.random() < 0.3 && left > 3 && max >= 3 ? 3 : 2; out.push(list.slice(i, i + k)); i += k }
+	GROUPS.push(...out.filter((g) => g.length > 1)) // knocked out in the same round = a shared place
 	return out
 }
+const GROUPS = []
 export const MULTI = ['', '', 'DOUBLE', 'TRIPLE', 'QUAD', 'MEGA']
 // points spread over a disc (sunflower)
 export function disc (n, r) { return Array.from({ length: n }, (_, i) => { const d = r * Math.sqrt((i + 0.5) / n); const a = i * 2.39996; return v3(Math.cos(a) * d, 0, Math.sin(a) * d) }) }
@@ -499,7 +534,7 @@ export async function play (game) {
 	await document.fonts?.ready
 	const S = new Stage({ title: game.title, emoji: game.emoji, teams })
 	const order = drawOrder(teams)
-	S.planned = order
+	S.planned = order; GROUPS.length = 0
 	await game.run(S, teams, order)
 	order.forEach((t) => { if (!S.places.includes(t) && !S.outs.includes(t)) S.places.push(t) })
 	await S.finish(S.winMsg)

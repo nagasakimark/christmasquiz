@@ -39,7 +39,14 @@ export default {
 		S.fit([v3(-9, 0, -2), v3(7, 0, 4), v3(0, 9.5, -1)], { pitch: 0.3, pad: 1.0, min: 9, snap: true })
 		S.status('🪅 Hardest hit wins the candy!'); await S.wait(1.2)
 		const hits = []
-		const board = () => S.board([...hits].sort((a, b) => b.p - a.p).map((h) => ({ team: h.team, note: `${h.p}` })))
+		// big, clear scoreboard: every hit so far, highest first, with a bar and a crown on the leader
+		const sb = document.createElement('div'); sb.className = 'pscore'; S.el.appendChild(sb); const ros = S.el.querySelector('.roster'); ros.style.visibility = 'hidden'
+		const pop = document.createElement('div'); pop.className = 'ppop'; S.el.appendChild(pop)
+		const board = (last) => {
+			const rows = [...hits].sort((a, b) => b.p - a.p)
+			sb.innerHTML = `<h4>🪅 Hit power <small>${hits.length}/${n}</small></h4>` + rows.map((h, i) => `<div class="${i === 0 ? 'lead' : ''}${h === last ? ' new' : ''}" style="--c:${h.team.color};--w:${h.p}%"><b>${i === 0 ? '👑' : i + 1}</b><span>${h.team.name}</span><em>${h.p}</em><i></i></div>`).join('')
+			hits.forEach((h) => S.tagOf(h.team)?.d.classList.toggle('gold', h === rows[0]))
+		}
 		for (let k = 0; k < n; k++) {
 			const c = C[k]; const team = turns[k]; const u = c.userData; const p = score[team.id]; const K = p / 100
 			S.status(`🪅 ${team.name} steps up…`); damp = true
@@ -56,7 +63,9 @@ export default {
 			candy(Math.round(K * K * 22), K); const at = v3(); hang.getWorldPosition(at); S.burst(at.clone().add(v3(-1.4, 0, 0.6)), '#fff6a8', 6 + Math.round(p / 5), 3 + K * 7, { size: 0.12 + K * 0.25 })
 			pin.scale.set(1 - K * 0.22, 1 + K * 0.15, 1 + K * 0.15); S.anim(0.35, (q) => pin.scale.set(1 - K * 0.22 * (1 - q), 1 + K * 0.15 * (1 - q), 1 + K * 0.15 * (1 - q)))
 			S.banner(p > 85 ? 'SMASH!!' : p > 55 ? 'WHACK!' : p > 25 ? 'BONK!' : 'tap…', p > 55 ? '#ff4d6d' : '#7af6ff')
-			S.status(`${team.name} hit for ${p}!`); hits.push({ team, p }); board()
+			const lead = hits.length && p > Math.max(...hits.map((h) => h.p))
+			S.status(lead || !hits.length ? `👑 ${team.name} hit for ${p} — new leader!` : `${team.name} hit for ${p}!`); const me = { team, p }; hits.push(me); board(me)
+			pop.innerHTML = `<b>${p}</b>${lead || hits.length === 1 ? '<small>👑 TOP!</small>' : ''}`; pop.style.setProperty('--c', team.color); pop.classList.remove('on'); void pop.offsetWidth; pop.classList.add('on')
 			const tg = S.tagOf(team); tg.d.textContent = `${team.name} ${p}`
 			await S.anim(0.2, (q) => { bat.rotation.z = -1.2 - q * 0.4 })
 			await S.hop(c, v3(-4.6, 0, -0.2), 0.4, 0.35); u.mode = 'cheer'
@@ -69,7 +78,7 @@ export default {
 		await S.wait(0.8)
 		hang.visible = false; candy(90, 1.3); sfx.boom(); S.banner('BURST!', '#ffd23f'); S.shake = 0.8
 		const at = v3(); hang.getWorldPosition(at); S.confetti(at)
-		const best = [...hits].sort((a, b) => b.p - a.p); best.forEach((h) => S.place(h.team))
+		const best = [...hits].sort((a, b) => b.p - a.p); best.forEach((h) => S.place(h.team)); sb.remove(); pop.remove(); ros.style.visibility = ''
 		const w = C[turns.indexOf(best[0].team)]; w.userData.mode = 'cheer'; S.status(`🏆 ${best[0].team.name} hit the hardest!`)
 		await S.wait(2.4)
 	}

@@ -85,7 +85,18 @@ export default {
 					let goal = f.foe?.c.position; let pot = null
 					if (f.hp < 55) for (const q of potions) if (!pot || q.position.distanceTo(p) < pot.position.distanceTo(p)) pot = q
 					if (pot) goal = pot.position
-					if (goal) { const dx = goal.x - p.x; const dz = goal.z - p.z; const L = Math.hypot(dx, dz) || 1; c.rotation.y = Math.atan2(dx, dz); if (L > (pot ? 0.1 : 1.8)) { p.x += dx / L * (pot ? 4.2 : 3.5) * dt; p.z += dz / L * (pot ? 4.2 : 3.5) * dt; c.userData.mode = 'run' } else c.userData.mode = 'idle' }
+					// steady movement: smoothed velocity, a gap between stop and start distances, and gentle turning (no snapping back and forth)
+					f.v = f.v || v3(); let want = 0; let wx = 0; let wz = 0
+					if (goal) {
+						const dx = goal.x - p.x; const dz = goal.z - p.z; const L = Math.hypot(dx, dz) || 1
+						const stop = pot ? 0.05 : 1.9; const go = pot ? 0.3 : 2.5
+						if (f.moving ? L > stop : L > go) { f.moving = true; want = pot ? 4.2 : 3.5; wx = dx / L; wz = dz / L } else f.moving = false
+						if (L > 0.6) f.face = Math.atan2(dx, dz)
+					}
+					f.v.x += (wx * want - f.v.x) * Math.min(1, dt * 7); f.v.z += (wz * want - f.v.z) * Math.min(1, dt * 7)
+					p.x += f.v.x * dt; p.z += f.v.z * dt
+					const sp = Math.hypot(f.v.x, f.v.z); c.userData.mode = sp > (c.userData.mode === 'run' ? 0.8 : 1.6) ? 'run' : 'idle'
+					if (f.face !== undefined) { let da = f.face - c.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); c.rotation.y += da * Math.min(1, dt * 8) }
 					for (const q of potions) if (Math.hypot(q.position.x - p.x, q.position.z - p.z) < 1.1 && f.hp < 90) { f.hp = Math.min(targets.includes(f) ? 60 : 100, f.hp + 45); draw(f); S.scene.remove(q); potions.splice(potions.indexOf(q), 1); S.banner('+HEALTH', '#4cd964'); sfx.coin(); S.burst(p.clone().setY(1), '#4cd964', 14, 4); break }
 					if (f.foe && !f.swing && f.cool <= 0 && f.foe.c.position.distanceTo(p) < 2.3) { f.swing = 0.001; f.pending = f.foe; f.cool = rand(0.7, 1.3); sfx.whoosh() }
 					if (f.swing) { f.swing += dt * 2.6; if (f.pending && f.swing > 0.6) { if (!f.pending.out && f.pending.c.position.distanceTo(p) < 2.7) hit(f.pending, (5 + rand(5)) * (1 + t / 40) * (targets.includes(f.pending) ? 1.6 : 1), p); f.pending = null } if (f.swing >= 1) f.swing = 0 }
