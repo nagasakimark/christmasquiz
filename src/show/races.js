@@ -61,4 +61,5 @@ export function prepareRace (teams, racing) {
 
 // hats are prizes: the first time a team wins a race it unlocks one (the arcade games show it on their character)
 export const HAT_NAMES = { santa: 'Santa Hat 🎅', party: 'Party Hat 🎉', crown: 'Crown 👑', beanie: 'Bobble Hat 🧶', top: 'Top Hat 🎩', bow: 'Big Bow 🎀', cap: 'Cap 🧢', antlers: 'Reindeer Antlers 🦌', propeller: 'Propeller Hat 🚁', flower: 'Flower 🌸', wizard: 'Wizard Hat 🧙', cowboy: 'Cowboy Hat 🤠', chef: 'Chef Hat 👨‍🍳', halo: 'Halo 😇' }
+export const HAT_JA = { santa: 'サンタぼうし 🎅', party: 'パーティーぼうし 🎉', crown: 'おうかん 👑', beanie: 'ニットぼう 🧶', top: 'シルクハット 🎩', bow: 'おおきな リボン 🎀', cap: 'キャップ 🧢', antlers: 'トナカイの ツノ 🦌', propeller: 'プロペラぼうし 🚁', flower: 'おはな 🌸', wizard: 'まほうつかいの ぼうし 🧙', cowboy: 'カウボーイハット 🤠', chef: 'コックさんの ぼうし 👨‍🍳', halo: 'てんしの わ 😇' }
 export function freeHat (teams) { const owned = new Set(teams.map((t) => t.hat).filter(Boolean)); const free = Object.keys(HAT_NAMES).filter((k) => !owned.has(k)); return free.length ? free[Math.floor(Math.random() * free.length)] : null }

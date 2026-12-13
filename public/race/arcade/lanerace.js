@@ -1,7 +1,7 @@
 // Straight races away from the camera: pigs, horses, ducks and frogs.
 // Each racer has a planned finish time (the fair order). A pace controller keeps them on plan,
 // so crashes, jumps, dodges and speed bursts all happen for real and the racers catch up afterwards.
-import { THREE, rand, pick, shuffle, clamp, lerp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, flatDisc, arch, checker, bunting, sfx, ordinal, PAL, tree, bush, cloud, canvasTex, stripeTex } from './engine.js'
+import { THREE, rand, pick, shuffle, clamp, lerp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, flatDisc, arch, checker, bunting, sfx, ordinal, PAL, tree, bush, cloud, canvasTex, stripeTex, jn } from './engine.js'
 
 export const LANE = 1.8
 export function finishTimes (order, T0) { const out = {}; let t = T0; order.forEach((tm, k) => { out[tm.id] = t; t += k === 0 && Math.random() < 0.35 ? rand(0.1, 0.25) : rand(0.3, 0.9) }); return out }
@@ -17,8 +17,8 @@ const OB = {
 	car: (w) => { const g = grp(); const c = pick(['#ff4d6d', '#ffd23f', '#3a8bff', '#9b5cff', '#1fd1c1']); box(w, 0.55, 0.9, c, 0, 0.5, 0, g, 0.2); box(w * 0.6, 0.4, 0.7, c, 0, 0.95, 0, g, 0.18); box(w * 0.58, 0.3, 0.72, '#cfefff', 0, 0.98, 0, g, 0.1); [-1, 1].forEach((a) => [-1, 1].forEach((b) => sph(0.2, '#1b1b2a', a * w * 0.38, 0.2, b * 0.42, g))); return g }
 }
 const CRASH = {
-	croc: ['bumped into a crocodile! 🐊', 'SNAP!', '#4cd964'], log: ['tripped on a log! 🪵', 'BONK!', '#a0663f'], rock: ['hit a rock!', 'CLONK!', '#9aa3b5'],
-	fence: ['clipped the fence!', 'CRACK!', '#ffffff'], hay: ['crashed into the hay!', 'POOF!', '#f2c94c'], water: ['fell in the water jump! 💦', 'SPLASH!', '#7ad0ff'], car: ['got bumped by a car! 🚗', 'BEEP!', '#ffd23f']
+	croc: ['が ワニに ぶつかった！ 🐊', 'ガブッ！', '#4cd964'], log: ['が まるたで ころんだ！ 🪵', 'ゴツン！', '#a0663f'], rock: ['が いわに ぶつかった！', 'ゴン！', '#9aa3b5'],
+	fence: ['が さくに ぶつかった！', 'バキッ！', '#ffffff'], hay: ['が わらに つっこんだ！', 'ボフッ！', '#f2c94c'], water: ['が みずに おちた！ 💦', 'バシャーン！', '#7ad0ff'], car: ['が くるまに ぶつかった！ 🚗', 'ブッブー！', '#ffd23f']
 }
 
 // opts: kind, length, time, make(team,i), theme, obstacles[], boost, jumpH, bob(r,t)
@@ -65,9 +65,9 @@ export async function laneRace (S, teams, order, opts) {
 		S.fit(pts, { pitch: 0.5, pad: 1.08, min: 9, snap, rate: 2.5 })
 	}
 	fitCam(true)
-	await S.countdown(opts.intro || 'On your marks…')
+	await S.countdown(opts.intro || 'いちに ついて…')
 	R.forEach((r) => { r.c.userData.mode = 'run'; const c = r.c; S.anim(0.3, (k) => { c.rotation.y = k * Math.PI }) })
-	S.status(opts.during || 'Go go go!')
+	S.status(opts.during || 'いけ いけ！')
 	if (opts.kind === 'pig' || opts.kind === 'horse') { let hb = 0; S.tick((dt) => { if (R.some((r) => !r.place) && (hb -= dt) < 0) { hb = 0.27; sfx.hoof() } }) }
 	let animalT = 0
 	const avg = L / T0
@@ -80,7 +80,7 @@ export async function laneRace (S, teams, order, opts) {
 				const u = r.c.userData
 				if (!r.place) {
 					// bursts of speed (the controller pays them back later)
-					if ((r.next -= dt) < 0 && !r.jump) { r.next = rand(0.6, 2); r.mod = rand(0.6, 1.45); if (r.mod > 1.38 && opts.boost && t < r.T - 3) S.status(`${r.team.name} ${opts.boost}`) }
+					if ((r.next -= dt) < 0 && !r.jump) { r.next = rand(0.6, 2); r.mod = rand(0.6, 1.45); if (r.mod > 1.38 && opts.boost && t < r.T - 3) S.status(`${jn(r.team)}${opts.boost}`) }
 					if (r.stun > 0) { r.stun -= dt; u.mode = 'scared'; u.pose = true; const k = 1 - r.stun / r.dur; u.body.rotation.x = -Math.sin(Math.min(1, k * 2.5) * Math.PI / 2) * 1.5 * (k < 0.65 ? 1 : (1 - k) / 0.35); u.body.rotation.z = 0 }
 					else {
 						u.mode = 'run'; u.pose = !!r.jump
@@ -98,7 +98,7 @@ export async function laneRace (S, teams, order, opts) {
 							if (!r.jump && inLane && ((pl === 'jump' && ahead <= jl) || (pl === 'steer' && ahead <= 1.6 && Math.abs(dx) < 1))) { r.jump = { a: r.d, b: o.at + jl }; r.plan[o.id] = 'done'; if (r.i % 3 === 0) sfx.boing() }
 							else if (!r.jump && inLane && ahead <= 1 && ahead > -0.2) {
 								r.plan[o.id] = 'done'; r.d = Math.max(0, o.at - 1); r.stun = r.dur = rand(0.9, 1.4); r.after = o; o.wob = 0.8
-								const [txt, word, col] = CRASH[o.kind]; S.status(`${r.team.name} ${txt}`); S.banner(word, col); sfx.splat(); S.burst(v3(r.x, 0.8, -r.d - 0.6), col, 14, 4)
+								const [txt, word, col] = CRASH[o.kind]; S.status(`${jn(r.team)}${txt}`); S.banner(word, col); sfx.splat(); S.burst(v3(r.x, 0.8, -r.d - 0.6), col, 14, 4)
 								break
 							}
 						}
@@ -107,8 +107,8 @@ export async function laneRace (S, teams, order, opts) {
 					}
 					if (r.d >= L) {
 						r.d = L; finished++; r.place = finished; S.place(r.team); u.mode = 'cheer'; u.pose = false; u.body.rotation.set(0, 0, 0); r.c.rotation.y = 0; r.jump = null
-						S.status(`${finished === 1 ? '🥇' : '🏁'} ${r.team.name} finishes ${ordinal(finished)}!`)
-						if (finished === 1) { S.confetti(v3(r.x, 2, -L)); S.banner(`${r.team.name}!`, r.team.color) }
+						S.status(`${finished === 1 ? '🥇' : '🏁'} ${jn(r.team)}が ${finished}いで ゴール！`)
+						if (finished === 1) { S.confetti(v3(r.x, 2, -L)); S.banner(`${jn(r.team)}!`, r.team.color) }
 						if (finished === n) S.wait(1.6).then(resolve)
 					}
 				}

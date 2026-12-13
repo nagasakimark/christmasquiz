@@ -1,5 +1,5 @@
 // Colosseum: silly weapons, health bars, potions, and sometimes a lion.
-import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, flatDisc, eye, sfx, victims, rounds, disc, PAL } from '../engine.js'
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, flatDisc, eye, sfx, victims, rounds, disc, PAL, jn } from '../engine.js'
 import { crowd } from '../lanerace.js'
 
 export default {
@@ -43,14 +43,14 @@ export default {
 			S.burst(v.c.position.clone().setY(1.2), '#fff6a8', 9, 4, { size: 0.17, life: 0.35 }); sfx.bonk()
 			if (v.hp <= 0 && !v.out) {
 				v.out = true; v.bar.style.visibility = 'hidden'; v.stick.visible = false
-				S.out(v.team, `💫 ${v.team.name} is knocked out! ${live().length} left`); S.banner('K.O.!', '#ff4d6d'); S.shake = 0.35; sfx.boing()
+				S.out(v.team, `💫 ${jn(v.team)}が ダウン！ のこり ${live().length}チーム`); S.banner('K.O.!', '#ff4d6d'); S.shake = 0.35; sfx.boing()
 				S.ragdoll(v.c, d.multiplyScalar(10).setY(11), { life: 2.2 })
 				targets = targets.filter((x) => x !== v); if (!targets.length && live().length > 1) nextRound()
 			}
 		}
 		S.fit(F.map((f) => f.c.position), { pitch: 0.75, pad: 1.25, min: 14, snap: true })
-		S.status('⚔️ Everyone for themselves!'); sfx.horn()
-		await S.wait(1.6); S.banner('FIGHT!', '#ffd23f'); sfx.boing(); fight = true
+		S.status('⚔️ みんなで バトル！'); sfx.horn()
+		await S.wait(1.6); S.banner('ファイト！', '#ffd23f'); sfx.boing(); fight = true
 		await new Promise((resolve) => {
 			const off = S.tick((dt) => {
 				if (!fight || done) return
@@ -59,7 +59,7 @@ export default {
 				if (potions.length < Math.max(1, Math.ceil(n / 12)) && (potT -= dt) < 0) {
 					potT = rand(3.5, 6); const a = rand(Math.PI * 2); const r = Math.sqrt(Math.random()) * (R - 2); const g = grp(Math.cos(a) * r, 0, Math.sin(a) * r, S.scene)
 					sph(0.5, '#ff4d8a', 0, 0.55, 0, g); cyl(0.18, 0.18, 0.4, '#cfe8ff', 0, 1.1, 0, g); cyl(0.22, 0.22, 0.18, '#a0663f', 0, 1.38, 0, g); box(0.5, 0.16, 0.1, '#ffffff', 0, 0.55, 0.47, g, 0.03); box(0.16, 0.5, 0.1, '#ffffff', 0, 0.55, 0.47, g, 0.03); const ring = torus(0.9, 0.08, '#4cd964', 0, 0.1, 0, g); ring.rotation.x = Math.PI / 2
-					potions.push(g); S.status('🧪 A health potion appeared!'); sfx.coin()
+					potions.push(g); S.status('🧪 かいふくの くすりが でた！'); sfx.coin()
 				}
 				potions.forEach((p) => { p.rotation.y += dt * 2; p.scale.setScalar(1.1 + Math.sin(t * 5) * 0.08) })
 				// the lion visits once
@@ -68,14 +68,14 @@ export default {
 					const L = lion.g; const body = capsule(0.9, 1.5, '#f0b44c', 0, 1.3, -0.4, L); body.rotation.x = Math.PI / 2
 					const h = grp(0, 2, 0.9, L); for (let k = 0; k < 12; k++) sph(0.5, '#b5651d', Math.cos(k * 0.524), Math.sin(k * 0.524), -0.25, h); sph(1, '#ffd166', 0, 0, 0, h); eye(h, -0.35, 0.2, 0.85, 1.6); eye(h, 0.35, 0.2, 0.85, 1.6); sph(0.18, '#5a2d14', 0, -0.15, 1, h)
 					lion.legs = [[-0.55, 0.4], [0.55, 0.4], [-0.55, -1.2], [0.55, -1.2]].map(([x, z]) => { const l = grp(x, 1, z, L); capsule(0.26, 0.6, '#f0b44c', 0, -0.55, 0, l); return l })
-					L.scale.setScalar(1.25); S.banner('A LION?!', '#ff9f1c'); sfx.roar(); S.status('🦁 A visitor: the lion!'); S.shake = 0.6
+					L.scale.setScalar(1.25); S.banner('ライオン!?', '#ff9f1c'); sfx.roar(); S.status('🦁 ライオンが きた！'); S.shake = 0.6
 				}
 				if (lion) {
 					lion.time += dt; lion.legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 14 + i * 2) * 0.8 })
 					const prey = targets[0]; const leave = lion.done || lion.time > 10 || !prey
 					const goal = leave ? v3(0, 0, -R + 1) : prey.c.position; const d = goal.clone().sub(lion.g.position).setY(0); const L = d.length()
 					if (L > 0.1) { lion.g.position.addScaledVector(d.normalize(), Math.min(L, dt * 6)); lion.g.rotation.y = Math.atan2(d.x, d.z) }
-					if (!leave && L < 2.2) { lion.done = true; S.banner('CHOMP!', '#ff9f1c'); sfx.roar(); hit(prey, prey.hp, lion.g.position) }
+					if (!leave && L < 2.2) { lion.done = true; S.banner('ガブッ！', '#ff9f1c'); sfx.roar(); hit(prey, prey.hp, lion.g.position) }
 					if (leave && L < 0.5) { S.scene.remove(lion.g); lion = { done: true, legs: [], g: { position: v3(0, -99, 0) }, time: 0, gone: true } }
 					if (lion.gone) lion = null
 				}
@@ -97,7 +97,7 @@ export default {
 					p.x += f.v.x * dt; p.z += f.v.z * dt
 					const sp = Math.hypot(f.v.x, f.v.z); c.userData.mode = sp > (c.userData.mode === 'run' ? 0.8 : 1.6) ? 'run' : 'idle'
 					if (f.face !== undefined) { let da = f.face - c.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); c.rotation.y += da * Math.min(1, dt * 8) }
-					for (const q of potions) if (Math.hypot(q.position.x - p.x, q.position.z - p.z) < 1.1 && f.hp < 90) { f.hp = Math.min(targets.includes(f) ? 60 : 100, f.hp + 45); draw(f); S.scene.remove(q); potions.splice(potions.indexOf(q), 1); S.banner('+HEALTH', '#4cd964'); sfx.coin(); S.burst(p.clone().setY(1), '#4cd964', 14, 4); break }
+					for (const q of potions) if (Math.hypot(q.position.x - p.x, q.position.z - p.z) < 1.1 && f.hp < 90) { f.hp = Math.min(targets.includes(f) ? 60 : 100, f.hp + 45); draw(f); S.scene.remove(q); potions.splice(potions.indexOf(q), 1); S.banner('かいふく！', '#4cd964'); sfx.coin(); S.burst(p.clone().setY(1), '#4cd964', 14, 4); break }
 					if (f.foe && !f.swing && f.cool <= 0 && f.foe.c.position.distanceTo(p) < 2.3) { f.swing = 0.001; f.pending = f.foe; f.cool = rand(0.7, 1.3); sfx.whoosh() }
 					if (f.swing) { f.swing += dt * 2.6; if (f.pending && f.swing > 0.6) { if (!f.pending.out && f.pending.c.position.distanceTo(p) < 2.7) hit(f.pending, (5 + rand(5)) * (1 + t / 40) * (targets.includes(f.pending) ? 1.6 : 1), p); f.pending = null } if (f.swing >= 1) f.swing = 0 }
 					const s = f.swing; f.stick.rotation.x = s ? (s < 0.4 ? -0.35 - s * 3.4 : s < 0.65 ? -1.7 + (s - 0.4) * 14 : 1.8 - (s - 0.65) * 6) : -0.35
@@ -109,7 +109,7 @@ export default {
 				if (alive.length < 2) { done = true; off(); resolve() }
 			})
 		})
-		const w = live()[0]; w.c.userData.mode = 'cheer'; w.c.rotation.y = 0; S.confetti(w.c.position.clone().setY(2)); S.status(`🏆 ${w.team.name} wins the battle!`)
+		const w = live()[0]; w.c.userData.mode = 'cheer'; w.c.rotation.y = 0; S.confetti(w.c.position.clone().setY(2)); S.status(`🏆 ${jn(w.team)}が バトルに かった！`)
 		await S.wait(2.4)
 	}
 }

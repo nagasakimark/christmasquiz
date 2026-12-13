@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { loadQuizZip } from '@/helpers/loadQuizZip'
 import { withBasePath as bp } from '@/helpers/basePath'
-import { ARCADE, raceKey, raceUrl, raceThumb, prepareRace, teamIndex, HAT_NAMES, freeHat } from './races'
+import { ARCADE, raceKey, raceUrl, raceThumb, prepareRace, teamIndex, HAT_NAMES, HAT_JA, freeHat } from './races'
 import { SongRound, LastOneStanding } from './SongRounds'
 import { KINDS, shuffle, normalizeQuiz } from './model'
 import { Studio, Confetti } from './Studio'
@@ -609,7 +609,7 @@ export default function ShowPlayer () {
 					<Standings key={fixes} teams={teams} bonus={bonus} startOrder={[...raceOrder, ...teams.map((_, i) => i).filter((i) => !raceOrder.includes(i))]} title={item?.kind === 'standing' ? '🧍 Last one standing' : item?.kind === 'music' ? '🎁 Present points' : raceOrder.length > 1 ? '🏁 Race results' : '⭐ Bonus points!'}>
 						<button className="btn big green" onClick={applyBonus}>Continue ▶</button>
 					</Standings>
-					{hatWin && raceOrder.length > 1 && teams[hatWin.team] && <div className="hat-win a-zoom" style={{ '--c': teams[hatWin.team].color }}>🎁 {teams[hatWin.team].name} unlocked the {HAT_NAMES[hatWin.hat]}!</div>}
+					{hatWin && raceOrder.length > 1 && teams[hatWin.team] && <div className="hat-win a-zoom" style={{ '--c': teams[hatWin.team].color }}>🎁 {teams[hatWin.team].name}が「{HAT_JA[hatWin.hat]}」を ゲット！</div>}
 					<div className="hint-keys">Space = next</div>
 				</div>
 			)}

@@ -1,5 +1,5 @@
 // Bumper Sumo: bump the others off the shrinking ring.
-import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, torus, capsule, grp, plane, cloud, bean, sfx, victims, rounds, disc, PAL } from '../engine.js'
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, torus, capsule, grp, plane, cloud, bean, sfx, victims, rounds, disc, PAL, jn } from '../engine.js'
 
 export default {
 	title: 'Bumper Sumo', emoji: '🚗',
@@ -25,7 +25,7 @@ export default {
 		const live = () => C.filter((x) => !x.out)
 		let go = false; let t = 0; let victimsNow = []
 		S.fit([v3(-R0, 0, -R0), v3(R0, 2.5, R0)], { pitch: 0.75, pad: 1.0, min: 10, snap: true })
-		await S.countdown('🚗 Start your bumpers…'); go = true; S.banner('BUMP!', '#ffd23f'); sfx.boing(); S.status('Bump the others off the ring!')
+		await S.countdown('🚗 バンパーカー じゅんび…'); go = true; S.banner('ドン！', '#ffd23f'); sfx.boing(); S.status('みんなを リングから おとせ！')
 		const plan = rounds(victims(order), { multi: 0.2, max: 2 })
 		const nextVictims = () => { victimsNow = (plan.shift() || []).map((tm) => C.find((x) => x.team === tm)); victimsNow.forEach((v) => { const hunters = shuffle(live().filter((x) => !victimsNow.includes(x))).slice(0, 2); hunters.forEach((h) => { h.foe = v; h.think = rand(3, 5); h.boost = 0.6; sfx.whoosh() }) }) }
 		let roundT = rand(2.5, 4)
@@ -59,7 +59,7 @@ export default {
 							let imp = rel * 0.95 + (rel > 2 ? 2.2 * P : 0); const sa = victimsNow.includes(A) ? 1.9 : 0.7; const sb = victimsNow.includes(Bc) ? 1.9 : 0.7
 							A.vx -= nx * imp * sa; A.vz -= nz * imp * sa; Bc.vx += nx * imp * sb; Bc.vz += nz * imp * sb
 							A.b.userData.wobZ = nx * 0.4; Bc.b.userData.wobZ = -nx * 0.4
-							if (rel > 3 && A.hit <= 0) { A.hit = Bc.hit = 0.4; S.burst(pa.clone().lerp(pb, 0.5).setY(0.8), '#fff6a8', 8, 4, { size: 0.17, life: 0.35 }); sfx.boing(); sfx.thud(); if (rel > 8) { S.shake = 0.25; if (Math.random() < 0.3) S.banner('BOING!', '#7af6ff') } }
+							if (rel > 3 && A.hit <= 0) { A.hit = Bc.hit = 0.4; S.burst(pa.clone().lerp(pb, 0.5).setY(0.8), '#fff6a8', 8, 4, { size: 0.17, life: 0.35 }); sfx.boing(); sfx.thud(); if (rel > 8) { S.shake = 0.25; if (Math.random() < 0.3) S.banner('ボヨーン！', '#7af6ff') } }
 							imp = 0
 						}
 					}
@@ -68,7 +68,7 @@ export default {
 				for (const m of [...a]) {
 					const p = m.c.position; const r = Math.hypot(p.x, p.z)
 					if (r > R + 0.25 && victimsNow.includes(m)) {
-						m.out = true; victimsNow = victimsNow.filter((x) => x !== m); S.out(m.team, `💦 ${m.team.name} is bumped off! ${live().length} left`); S.banner('SPLASH!', '#3a8bff'); S.shake = 0.3; m.b.userData.mode = 'scared'; sfx.whoosh()
+						m.out = true; victimsNow = victimsNow.filter((x) => x !== m); S.out(m.team, `💦 ${jn(m.team)}が おちた！ のこり ${live().length}チーム`); S.banner('バシャーン！', '#3a8bff'); S.shake = 0.3; m.b.userData.mode = 'scared'; sfx.whoosh()
 						const spin = pick([-1, 1]); const from = p.clone(); const to = v3(p.x + p.x / r * 2.5 + m.vx * 0.2, -4.4, p.z + p.z / r * 2.5 + m.vz * 0.2)
 						S.anim(0.85, (k) => { m.c.position.lerpVectors(from, to, k); m.c.position.y = from.y + (to.y - from.y) * k + Math.sin(k * Math.PI) * 2.4; m.c.rotation.z = k * spin * 2 }).then(() => { sfx.splash(); S.burst(v3(m.c.position.x, -3.6, m.c.position.z), '#bfe6ff', 30, 7, { size: 0.3 }); m.c.visible = false })
 					}
@@ -77,7 +77,7 @@ export default {
 				if (live().length < 2) { off(); resolve() }
 			})
 		})
-		const w = live()[0]; w.b.userData.mode = 'cheer'; S.confetti(w.c.position.clone().setY(2)); S.status(`🏆 ${w.team.name} rules the ring!`)
+		const w = live()[0]; w.b.userData.mode = 'cheer'; S.confetti(w.c.position.clone().setY(2)); S.status(`🏆 ${jn(w.team)}が リングの チャンピオン！`)
 		await S.wait(2.4)
 	}
 }

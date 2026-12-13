@@ -1,5 +1,5 @@
 // Egg Hatch: who hatches first?
-import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, grp, plane, tree, cloud, balloon, flowers, sfx, ordinal, PAL } from '../engine.js'
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, grp, plane, tree, cloud, balloon, flowers, sfx, ordinal, PAL, jn } from '../engine.js'
 import { egg } from '../mounts.js'
 
 export default {
@@ -23,7 +23,7 @@ export default {
 			return { team, root, shell, c, tg, at: 2.5 + (n > 1 ? k / (n - 1) : 0) * F + rand(0.12), done: false, cracks: 0, ph: rand(6) }
 		})
 		S.fit([v3(-W / 2, 0, -D / 2), v3(W / 2, 2.4, D / 2)], { pitch: 0.55, pad: 1.05, min: 7, snap: true })
-		S.status('🥚 Which egg hatches first?'); sfx.rooster()
+		S.status('🥚 どの たまごが さいしょに かえるかな？'); sfx.rooster()
 		let t = 0; let hatched = 0
 		await new Promise((resolve) => {
 			const off = S.tick((dt) => {
@@ -41,8 +41,8 @@ export default {
 						e.c.visible = true; e.c.userData.mode = 'cheer'; e.c.scale.setScalar(0.3); S.anim(0.35, (k) => e.c.scale.setScalar(0.3 + k * (0.7 + Math.sin(k * Math.PI) * 0.35)))
 						e.tg.obj = e.c; e.tg.y = 2.4; e.tg.d.textContent = `#${hatched} ${e.team.name}`; if (hatched === 1) e.tg.d.classList.add('gold')
 						S.burst(e.root.position.clone().setY(1.2), '#fff7e6', 18, 6, { size: 0.26 }); sfx.pop()
-						S.status(`🐣 #${hatched}: ${e.team.name}`)
-						if (hatched === 1) { S.banner(`${e.team.name}!`, '#ffd23f'); S.confetti(e.root.position.clone().setY(2)); sfx.cheer() }
+						S.status(`🐣 ${hatched}ばん: ${jn(e.team)}`)
+						if (hatched === 1) { S.banner(`${jn(e.team)}!`, '#ffd23f'); S.confetti(e.root.position.clone().setY(2)); sfx.cheer() }
 						S.board(S.places.map((tm) => ({ team: tm })))
 						if (hatched === n) { off(); S.wait(2).then(resolve) }
 					}

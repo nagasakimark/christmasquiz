@@ -10,7 +10,7 @@ Songs for music rounds are your own videos, with the lyrics from subtitles insid
 
 ## Credits
 - Illustrations: いらすとや (https://www.irasutoya.com/) – used in the painted scenes (snowy town, fireplace, Christmas tree, wreath, stocking, Santa, elves, conveyor belt, toys, snowmen, children) and as icons (clapperboard, music notes, question mark, trophy, kusudama, present, holly, buzzer, sleigh). Non-commercial classroom use.
-- Fonts: Luckiest Guy (Apache License 2.0), Fredoka (SIL Open Font License 1.1), M PLUS Rounded 1c (SIL Open Font License 1.1) for the karaoke lyrics.
+- Fonts: Luckiest Guy (Apache License 2.0), Fredoka (SIL Open Font License 1.1), M PLUS Rounded 1c (SIL Open Font License 1.1) for the karaoke lyrics and the arcade games' Japanese text.
 - Automatic word timing (editor only): wav2vec2-base-960h speech model by Facebook AI (Apache License 2.0), ONNX version by Xenova on Hugging Face, run with ONNX Runtime Web (MIT License). Downloaded once by the editor; never used on the show screen.
 - Sound effects are generated in the browser (Web Audio), no sound files.
 - Built from nagasakimark/sceneit (race mini-games, editor, student picker).

@@ -1,5 +1,5 @@
 // Piñata: everyone takes a swing. Hardest hit wins the candy.
-import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, flatDisc, tree, cloud, balloon, bunting, eye, sfx, PAL } from '../engine.js'
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, flatDisc, tree, cloud, balloon, bunting, eye, sfx, PAL, jn } from '../engine.js'
 
 export default {
 	title: 'Piñata', emoji: '🪅',
@@ -37,19 +37,19 @@ export default {
 		const turns = shuffle(teams)
 		const C = turns.map((team, i) => { const c = S.char(team); c.position.set(-6.5 - Math.floor(i / 4) * 1.5, 0, (i % 4) * 1.7 - 1); c.rotation.y = Math.PI / 2; return c })
 		S.fit([v3(-9, 0, -2), v3(7, 0, 4), v3(0, 9.5, -1)], { pitch: 0.3, pad: 1.0, min: 9, snap: true })
-		S.status('🪅 Hardest hit wins the candy!'); await S.wait(1.2)
+		S.status('🪅 いちばん つよく たたいたら かち！'); await S.wait(1.2)
 		const hits = []
 		// big, clear scoreboard: every hit so far, highest first, with a bar and a crown on the leader
 		const sb = document.createElement('div'); sb.className = 'pscore'; S.el.appendChild(sb); const ros = S.el.querySelector('.roster'); ros.style.visibility = 'hidden'
 		const pop = document.createElement('div'); pop.className = 'ppop'; S.el.appendChild(pop)
 		const board = (last) => {
 			const rows = [...hits].sort((a, b) => b.p - a.p)
-			sb.innerHTML = `<h4>🪅 Hit power <small>${hits.length}/${n}</small></h4>` + rows.map((h, i) => `<div class="${i === 0 ? 'lead' : ''}${h === last ? ' new' : ''}" style="--c:${h.team.color};--w:${h.p}%"><b>${i === 0 ? '👑' : i + 1}</b><span>${h.team.name}</span><em>${h.p}</em><i></i></div>`).join('')
+			sb.innerHTML = `<h4>🪅 パワー <small>${hits.length}/${n}</small></h4>` + rows.map((h, i) => `<div class="${i === 0 ? 'lead' : ''}${h === last ? ' new' : ''}" style="--c:${h.team.color};--w:${h.p}%"><b>${i === 0 ? '👑' : i + 1}</b><span>${h.team.name}</span><em>${h.p}</em><i></i></div>`).join('')
 			hits.forEach((h) => S.tagOf(h.team)?.d.classList.toggle('gold', h === rows[0]))
 		}
 		for (let k = 0; k < n; k++) {
 			const c = C[k]; const team = turns[k]; const u = c.userData; const p = score[team.id]; const K = p / 100
-			S.status(`🪅 ${team.name} steps up…`); damp = true
+			S.status(`🪅 ${jn(team)}の ばん…`); damp = true
 			// a striped bat in hand
 			const bat = grp(0.6, 1.15, 0.25, u.body); const stick = grp(0, 0, 0, bat); capsule(0.17, 0.9, '#ffd23f', 0, 0.5, 0, stick); for (const y of [0.25, 0.55, 0.85]) torus(0.18, 0.06, '#ff3b81', 0, y, 0, stick).rotation.x = Math.PI / 2
 			bat.rotation.z = 0.5
@@ -62,10 +62,10 @@ export default {
 			p > 20 ? sfx.splat() : sfx.pop(); sfx.thud(); if (p > 60) sfx.coin(); if (p > 80) sfx.boom()
 			candy(Math.round(K * K * 22), K); const at = v3(); hang.getWorldPosition(at); S.burst(at.clone().add(v3(-1.4, 0, 0.6)), '#fff6a8', 6 + Math.round(p / 5), 3 + K * 7, { size: 0.12 + K * 0.25 })
 			pin.scale.set(1 - K * 0.22, 1 + K * 0.15, 1 + K * 0.15); S.anim(0.35, (q) => pin.scale.set(1 - K * 0.22 * (1 - q), 1 + K * 0.15 * (1 - q), 1 + K * 0.15 * (1 - q)))
-			S.banner(p > 85 ? 'SMASH!!' : p > 55 ? 'WHACK!' : p > 25 ? 'BONK!' : 'tap…', p > 55 ? '#ff4d6d' : '#7af6ff')
+			S.banner(p > 85 ? 'ドカーン！！' : p > 55 ? 'バシッ！' : p > 25 ? 'ゴツン！' : 'ポン…', p > 55 ? '#ff4d6d' : '#7af6ff')
 			const lead = hits.length && p > Math.max(...hits.map((h) => h.p))
-			S.status(lead || !hits.length ? `👑 ${team.name} hit for ${p} — new leader!` : `${team.name} hit for ${p}!`); const me = { team, p }; hits.push(me); board(me)
-			pop.innerHTML = `<b>${p}</b>${lead || hits.length === 1 ? '<small>👑 TOP!</small>' : ''}`; pop.style.setProperty('--c', team.color); pop.classList.remove('on'); void pop.offsetWidth; pop.classList.add('on')
+			S.status(lead || !hits.length ? `👑 ${jn(team)}は ${p}てん！ トップ！` : `${jn(team)}は ${p}てん！`); const me = { team, p }; hits.push(me); board(me)
+			pop.innerHTML = `<b>${p}</b>${lead || hits.length === 1 ? '<small>👑 トップ！</small>' : ''}`; pop.style.setProperty('--c', team.color); pop.classList.remove('on'); void pop.offsetWidth; pop.classList.add('on')
 			const tg = S.tagOf(team); tg.d.textContent = `${team.name} ${p}`
 			await S.anim(0.2, (q) => { bat.rotation.z = -1.2 - q * 0.4 })
 			await S.hop(c, v3(-4.6, 0, -0.2), 0.4, 0.35); u.mode = 'cheer'
@@ -76,10 +76,10 @@ export default {
 			await S.wait(0.5)
 		}
 		await S.wait(0.8)
-		hang.visible = false; candy(90, 1.3); sfx.boom(); S.banner('BURST!', '#ffd23f'); S.shake = 0.8
+		hang.visible = false; candy(90, 1.3); sfx.boom(); S.banner('パーン！', '#ffd23f'); S.shake = 0.8
 		const at = v3(); hang.getWorldPosition(at); S.confetti(at)
 		const best = [...hits].sort((a, b) => b.p - a.p); best.forEach((h) => S.place(h.team)); sb.remove(); pop.remove(); ros.style.visibility = ''
-		const w = C[turns.indexOf(best[0].team)]; w.userData.mode = 'cheer'; S.status(`🏆 ${best[0].team.name} hit the hardest!`)
+		const w = C[turns.indexOf(best[0].team)]; w.userData.mode = 'cheer'; S.status(`🏆 ${jn(best[0].team)}が いちばん つよかった！`)
 		await S.wait(2.4)
 	}
 }

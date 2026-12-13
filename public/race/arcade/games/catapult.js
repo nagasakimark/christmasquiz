@@ -1,5 +1,5 @@
 // Catapult: one by one, everyone gets flung down the field. Farthest wins.
-import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, grp, plane, tree, cloud, balloon, flowers, sign, sfx, ordinal, PAL } from '../engine.js'
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, grp, plane, tree, cloud, balloon, flowers, sign, sfx, ordinal, PAL, jn } from '../engine.js'
 
 export default {
 	title: 'Catapult', emoji: '🏹',
@@ -40,11 +40,11 @@ export default {
 		const board = () => S.board([...results].sort((a, b) => b.d - a.d).map((r) => ({ team: r.team, note: `${r.d.toFixed(1)} m` })))
 		const camAt = (x, y, snap, rate = 3) => S.cam(v3(x - 5, y * 0.6 + 6.5, 15), v3(x + 3, y * 0.6 + 1.8, 0), snap ? 50 : rate)
 		camAt(-3, 0, true); S.snapCam(S.camPos.clone(), S.camLook.clone())
-		S.status('🏹 Who can fly the farthest?'); await S.wait(1.2)
+		S.status('🏹 いちばん とおくまで とぶのは だれ？'); await S.wait(1.2)
 		const q = n > 6 ? 0.7 : 1
 		for (let k = 0; k < n; k++) {
 			const c = C[k]; const u = c.userData; const team = line[k]
-			S.status(`🏹 ${team.name} is loading…`); camAt(-3, 0)
+			S.status(`🏹 ${jn(team)}の ばん…`); camAt(-3, 0)
 			const cp = v3(); cup.getWorldPosition(cp)
 			u.mode = 'run'; await S.hop(c, v3(cp.x, cp.y + 0.15, cp.z), 3, 0.7 * q)
 			u.mode = 'scared'; c.rotation.y = Math.PI / 2
@@ -56,7 +56,7 @@ export default {
 			S.anim(0.3, (q) => { arm.rotation.z = -1.5 * (1 - q) })
 			// the flight
 			const from = c.position.clone(); const D = dist[team.id]; const z = rand(-3, 3); const K = rand(12, 17); const spin = pick([-1, 1]) * rand(7, 11)
-			u.mode = 'rag'; u.pose = true; S.status('🚀 WHEEEE!')
+			u.mode = 'rag'; u.pose = true; S.status('🚀 ビューン！')
 			let fx = 0
 			await S.anim(0.9 + D * 0.016, (q) => {
 				c.position.set(from.x + (D - from.x) * q, from.y * (1 - q) + Math.sin(q * Math.PI) * K, from.z + (z - from.z) * q)
@@ -64,17 +64,17 @@ export default {
 				camAt(c.position.x, c.position.y, false, 7)
 				if ((fx += 1) % 4 === 0) S.puff(c.position.clone().add(v3(0, 1, 0)), '#ffffff', v3(0, 0, 0), { size: 0.15, life: 0.5 })
 			})
-			S.banner(D > 52 ? 'WOW!' : D < 20 ? 'PLOP!' : 'THUD!', D > 52 ? '#ffd23f' : '#ff6f5f'); sfx.splat(); sfx.thud(); S.shake = 0.35
+			S.banner(D > 52 ? 'すごい！' : D < 20 ? 'ポトッ！' : 'ドスン！', D > 52 ? '#ffd23f' : '#ff6f5f'); sfx.splat(); sfx.thud(); S.shake = 0.35
 			S.burst(c.position.clone(), '#c9a46a', 18, 5)
 			await new Promise((res) => S.ragdoll(c, v3(5, 6, 0), { floor: 0, life: 1.4, hide: false, then: res }))
 			S.standUp(c); c.rotation.set(0, 0, 0); u.mode = 'cheer'
 			const res = { team, d: c.position.x }; results.push(res); board()
-			S.status(`📏 ${team.name}: ${res.d.toFixed(1)} m`)
+			S.status(`📏 ${jn(team)}: ${res.d.toFixed(1)} m`)
 			const flag = grp(c.position.x, 0, c.position.z - 1.2, S.scene); cyl(0.04, 0.04, 1.6, '#ffffff', 0, 0.8, 0, flag); box(0.6, 0.4, 0.04, team.color, 0.3, 1.35, 0, flag)
 			await S.wait(0.6 * q); u.mode = 'run'; const side = k % 2 ? 1 : -1; await S.hop(c, v3(c.position.x, 0, side * rand(5, 7.5)), 1, 0.5); c.rotation.y = 0; u.mode = 'idle'
 		}
 		const best = [...results].sort((a, b) => b.d - a.d)[0]; const w = C[line.indexOf(best.team)]
-		w.userData.mode = 'cheer'; S.status(`🏆 ${best.team.name} flew the farthest!`); S.confetti(w.position.clone().setY(2))
+		w.userData.mode = 'cheer'; S.status(`🏆 ${jn(best.team)}が いちばん とおくまで とんだ！`); S.confetti(w.position.clone().setY(2))
 		camAt(w.position.x, 0)
 		;[...results].sort((a, b) => b.d - a.d).forEach((r) => S.place(r.team))
 		await S.wait(2.2)

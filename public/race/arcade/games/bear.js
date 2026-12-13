@@ -1,5 +1,5 @@
 // Sleepy Bear: sneak to the honey. Freeze when he wakes!
-import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, tree, pine, cloud, flowers, eye, hat, sfx, victims, rounds, MULTI, disc, PAL } from '../engine.js'
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, tree, pine, cloud, flowers, eye, hat, sfx, victims, rounds, MULTI, disc, PAL, jn } from '../engine.js'
 
 export default {
 	title: 'Sleepy Bear', emoji: '🐻',
@@ -42,32 +42,32 @@ export default {
 		S.tick((dt) => { if (!sneaking) return; for (const b of live()) { const u = b.c.userData; if (b.frozen) continue; u.mode = 'run'; u.pace = 0.6; b.c.rotation.y = Math.PI; if (b.c.position.z > b.limit) b.c.position.z = Math.max(b.limit, b.c.position.z - b.pace * dt); b.c.position.x = clamp(b.c.position.x + Math.sin(b.c.position.z * 1.3 + u.seed * 7) * dt * 0.9, -W / 2 + 0.6, W / 2 - 0.6) } S.jostle(live().map((b) => b.c)) })
 		const frame = () => { const pts = [v3(-2.6, 0.5, bz + 2), v3(2.6, 0.5, bz + 2), v3(-3, 8.2, bz), v3(3, 8.2, bz)]; for (const b of live()) pts.push(b.c.position.clone().add(v3(-0.8, 0, 0.8)), b.c.position.clone().add(v3(0.8, 2.6, 0))); S.fit(pts, { pitch: 0.2, pad: 1.0, min: 10, rate: 1.5 }) }
 		frame(); S.snapCam(S.camPos.clone(), S.camLook.clone()); S.tick(frame)
-		const acts = [[5, 'was still walking', (b) => { b.frozen = false }], [2, 'was waving', (b) => { b.c.userData.mode = 'wave'; b.c.rotation.y = 0 }], [2, 'fell over', (b) => { b.c.userData.mode = 'idle'; b.c.userData.pose = true; sfx.thud(); S.anim(0.4, (k) => { b.c.userData.body.rotation.x = k * k * 1.45 }) }], [1, 'was dancing', (b) => { b.c.userData.mode = 'cheer'; S.anim(0.9, (k) => { b.c.rotation.y = Math.PI + k * Math.PI * 4 }) }], [1, 'jumped', (b) => { b.c.userData.mode = 'cheer'; S.hop(b.c, b.c.position.clone(), 2.2, 0.6) }], [1, 'sneezed', (b) => { b.c.userData.mode = 'scared'; S.burst(b.c.position.clone().setY(1.4), '#bfe9ff', 18, 4); sfx.zap() }]]
+		const acts = [[5, 'が まだ あるいてた', (b) => { b.frozen = false }], [2, 'が てを ふってた', (b) => { b.c.userData.mode = 'wave'; b.c.rotation.y = 0 }], [2, 'が ころんだ', (b) => { b.c.userData.mode = 'idle'; b.c.userData.pose = true; sfx.thud(); S.anim(0.4, (k) => { b.c.userData.body.rotation.x = k * k * 1.45 }) }], [1, 'が おどってた', (b) => { b.c.userData.mode = 'cheer'; S.anim(0.9, (k) => { b.c.rotation.y = Math.PI + k * Math.PI * 4 }) }], [1, 'jumped', (b) => { b.c.userData.mode = 'cheer'; S.hop(b.c, b.c.position.clone(), 2.2, 0.6) }], [1, 'sneezed', (b) => { b.c.userData.mode = 'scared'; S.burst(b.c.position.clone().setY(1.4), '#bfe9ff', 18, 4); sfx.zap() }]]
 		const act = () => { let r = Math.random() * acts.reduce((a, x) => a + x[0], 0); return acts.find((x) => (r -= x[0]) < 0) || acts[0] }
 		const plan = rounds(victims(order), { multi: 0.25, max: 3 })
-		S.status('🤫 Shhh… sneak to the honey…'); sfx.snore(); await S.wait(1.2)
+		S.status('🤫 シーッ… そーっと ハチミツへ…'); sfx.snore(); await S.wait(1.2)
 		for (let r = 0; r < plan.length; r++) {
 			const vs = plan[r].map((tm) => B.find((b) => b.team === tm))
 			const h = rand(1.2, 2.2); const left = plan.length - r; const front = Math.min(...live().map((b) => b.c.position.z)); const J = Math.max(0, front - stop - 1) / (left + 0.6)
 			live().forEach((b) => { b.frozen = false; const step = J * rand(0.65, 1.25) + (b.c.position.z - front) * 0.3; b.limit = Math.max(stop + 0.6, b.c.position.z - step); b.pace = step / (h + 0.4) })
-			setAwake(false); S.status('🤫 Shhh… sneak to the honey…'); sneaking = true
+			setAwake(false); S.status('🤫 シーッ… そーっと ハチミツへ…'); sneaking = true
 			await S.wait(h)
-			setAwake(true); sfx.roar(); S.banner('FREEZE!', '#ff4d6d'); S.status('🐻 The bear woke up!')
+			setAwake(true); sfx.roar(); S.banner('ストップ！', '#ff4d6d'); S.status('🐻 クマが おきた！')
 			live().forEach((b) => { if (!vs.includes(b)) { b.frozen = true; b.c.userData.mode = 'idle' } })
-			const lines = vs.map((b) => { b.frozen = true; const a = act(); a[2](b); return `${b.team.name} ${a[1]}` })
+			const lines = vs.map((b) => { b.frozen = true; const a = act(); a[2](b); return `${jn(b.team)}${a[1]}` })
 			await S.wait(0.8)
-			S.status(`👀 ${lines.length > 3 ? lines.slice(0, 3).join(', ') + ' and more' : lines.join(', ')}!`)
+			S.status(`👀 ${lines.length > 3 ? lines.slice(0, 3).join('、') + ' など' : lines.join('、')}！`)
 			await S.wait(1.2)
-			sneaking = false; S.banner(vs.length > 1 ? `${vs.length} CAUGHT!` : 'CAUGHT!', '#ffd23f'); sfx.roar(); S.shake = 0.7
+			sneaking = false; S.banner(vs.length > 1 ? `${vs.length}チーム みつかった！` : 'みつかった！', '#ffd23f'); sfx.roar(); S.shake = 0.7
 			for (let k = 0; k < 40; k++) S.puff(v3(0, 4, bz + 3), '#ffffff', v3(rand(-5, 5), rand(-3, 3), rand(10, 26)), { size: 0.16, life: 0.8, grow: 0.5 })
 			await Promise.all(vs.map((b) => { b.out = true; S.out(b.team); b.c.userData.pose = false; return new Promise((res) => S.ragdoll(b.c, v3(rand(-5, 5), rand(8, 13), rand(8, 14)), { life: 1.4, then: res })) }))
 			setAwake(false); sneaking = true
 		}
 		sneaking = false
 		const w = live()[0]; const u = w.c.userData; const from = w.c.position.clone(); const to = v3(pot.position.x - 1.6, 0, pot.position.z + 0.6)
-		u.mode = 'run'; u.pose = false; u.body.rotation.x = 0; w.c.rotation.y = Math.atan2(to.x - from.x, to.z - from.z); S.status(`🍯 ${w.team.name} sneaks up to the honey…`)
+		u.mode = 'run'; u.pose = false; u.body.rotation.x = 0; w.c.rotation.y = Math.atan2(to.x - from.x, to.z - from.z); S.status(`🍯 ${jn(w.team)}が ハチミツに とうちゃく…`)
 		await S.anim(Math.min(2.6, 0.6 + from.distanceTo(to) / 12), (k) => w.c.position.lerpVectors(from, to, k))
-		w.c.rotation.y = 0; u.mode = 'cheer'; S.banner('HONEY!', '#ffd23f'); sfx.coin(); S.confetti(w.c.position.clone().setY(2))
+		w.c.rotation.y = 0; u.mode = 'cheer'; S.banner('ハチミツ！', '#ffd23f'); sfx.coin(); S.confetti(w.c.position.clone().setY(2))
 		await S.wait(2.2)
 	}
 }

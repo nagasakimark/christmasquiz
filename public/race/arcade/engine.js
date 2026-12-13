@@ -46,7 +46,11 @@ export function readTeams () {
 	})
 }
 let TEST = false; let OWNED = new Set()
+// team names for the Japanese messages: colour names in hiragana/katakana, anything else as typed
+const JCOL = { red: 'あか', blue: 'あお', green: 'みどり', yellow: 'きいろ', orange: 'オレンジ', purple: 'むらさき', pink: 'ピンク', brown: 'ちゃいろ', gray: 'はいいろ', grey: 'はいいろ', 'light blue': 'みずいろ', white: 'しろ', black: 'くろ', gold: 'きんいろ', silver: 'ぎんいろ' }
+export function jn (team) { const k = String(team.name || '').trim().toLowerCase(); return JCOL[k] ? `${JCOL[k]}チーム` : team.name }
 // hats are prizes: the first time a team wins a game, it unlocks one
+export const HAT_JA = { santa: 'サンタぼうし 🎅', party: 'パーティーぼうし 🎉', crown: 'おうかん 👑', beanie: 'ニットぼう 🧶', top: 'シルクハット 🎩', bow: 'おおきな リボン 🎀', cap: 'キャップ 🧢', antlers: 'トナカイの ツノ 🦌', propeller: 'プロペラぼうし 🚁', flower: 'おはな 🌸', wizard: 'まほうつかいの ぼうし 🧙', cowboy: 'カウボーイハット 🤠', chef: 'コックさんの ぼうし 👨‍🍳', halo: 'てんしの わ 😇' }
 export const HAT_NAMES = { santa: 'Santa Hat 🎅', party: 'Party Hat 🎉', crown: 'Crown 👑', beanie: 'Bobble Hat 🧶', top: 'Top Hat 🎩', bow: 'Big Bow 🎀', cap: 'Cap 🧢', antlers: 'Reindeer Antlers 🦌', propeller: 'Propeller Hat 🚁', flower: 'Flower 🌸', wizard: 'Wizard Hat 🧙', cowboy: 'Cowboy Hat 🤠', chef: 'Chef Hat 👨‍🍳', halo: 'Halo 😇' }
 // finishing order, winner first: a weighted draw without replacement
 export function drawOrder (teams) {
@@ -467,16 +471,16 @@ export class Stage {
 		c.classList.add('out'); c.querySelector('i').textContent = ORD[pos]; c.parentNode.appendChild(c)
 		this.tagOf(team)?.d.classList.add('out')
 		const left = this.teams.length - this.places.length - this.outs.length
-		this.status(msg || `${team.name} is out! ${left} left`)
+		this.status(msg || `${jn(team)}が アウト！ のこり ${left}チーム`)
 	}
 	alive () { return this.teams.filter((t) => !this.places.includes(t) && !this.outs.includes(t)) }
 	order () { const outs = this.planned ? [...this.outs].sort((a, b) => this.planned.indexOf(a) - this.planned.indexOf(b)) : [...this.outs].reverse(); return [...this.places, ...this.alive(), ...outs] }
 	status (txt) { const s = this.el.querySelector('.status'); s.textContent = txt; s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop') }
 	banner (txt, color = '#ffd23f') { const b = this.el.querySelector('.banner'); b.textContent = txt; b.style.setProperty('--c', color); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show') }
-	async countdown (msg = 'Ready…') {
+	async countdown (msg = 'よーい…') {
 		const c = this.el.querySelector('.count'); this.status(msg)
 		for (const n of ['3', '2', '1']) { c.textContent = n; c.className = 'count show'; sfx.beep(); await this.wait(0.8) }
-		c.textContent = 'GO!'; c.className = 'count show go'; sfx.go(); await this.wait(0.6); c.className = 'count'
+		c.textContent = 'ゴー！'; c.className = 'count show go'; sfx.go(); await this.wait(0.6); c.className = 'count'
 	}
 	// first win: a new hat drops onto the winner's head
 	async unlockHat (win) {
@@ -485,7 +489,7 @@ export class Stage {
 		const kind = pick(free); win.hat = kind; OWNED.add(kind)
 		if (TEST) { try { const th = JSON.parse(localStorage.getItem('arcadeTestHats') || '{}'); th[win.id] = kind; localStorage.setItem('arcadeTestHats', JSON.stringify(th)) } catch (e) {} }
 		const c = this.chars.find((x) => x.userData.team === win && x.visible !== false && x.userData.hatSlot)
-		this.banner('NEW HAT!', '#ffd23f'); this.status(`🎁 ${win.name} unlocked the ${HAT_NAMES[kind]}!`); sfx.coin()
+		this.banner('あたらしい ぼうし！', '#ffd23f'); this.status(`🎁 ${jn(win)}が「${HAT_JA[kind]}」を ゲット！`); sfx.coin()
 		if (c) {
 			const u = c.userData; const sl = u.hatSlot; const h = hat(kind, win); h.scale.setScalar(sl.s); sl.p.add(h); u.hat = h
 			const head = v3(); c.getWorldPosition(head); this.lockCam = true; this.fit([head.clone().add(v3(-2, 0, -1)), head.clone().add(v3(2, 3, 1))], { pitch: 0.95, min: 8, rate: 3, force: true })
@@ -504,13 +508,13 @@ export class Stage {
 	}
 	async finish (msg) {
 		const order = this.order(); const win = order[0]; const rank = this.ranks(order)
-		this.status(msg || `🏆 ${win.name} wins!`)
+		this.status(msg || `🏆 ${jn(win)}の かち！`)
 		sfx.fanfare(); setTimeout(() => sfx.cheer(), 600)
 		const prize = await this.unlockHat(win)
 		try { if (window.parent && window.parent !== window && window.parent.raceFinished) window.parent.raceFinished(order.map((t) => t.id), { hat: prize, team: win.id, ranks: Object.fromEntries(order.map((t, i) => [t.id, rank[i]])) }) } catch (e) {}
 		await this.wait(1.6)
 		const r = this.el.querySelector('.results')
-		r.innerHTML = `<div class="rbox"><div class="rh">🏆 ${win.name} wins!</div><ol>${order.map((t, i) => `<li style="--c:${t.color}"><b>${rank[i] <= 3 ? ['🥇', '🥈', '🥉'][rank[i] - 1] : ORD[rank[i] - 1]}</b><span>${t.full}${rank.filter((x) => x === rank[i]).length > 1 ? ' <small>(tie)</small>' : ''}</span></li>`).join('')}</ol></div>`
+		r.innerHTML = `<div class="rbox"><div class="rh">🏆 ${jn(win)}の かち！</div><ol>${order.map((t, i) => `<li style="--c:${t.color}"><b>${rank[i] <= 3 ? ['🥇', '🥈', '🥉'][rank[i] - 1] : ORD[rank[i] - 1]}</b><span>${t.full}${rank.filter((x) => x === rank[i]).length > 1 ? ' <small>(おなじ)</small>' : ''}</span></li>`).join('')}</ol></div>`
 		r.hidden = false
 	}
 }
@@ -524,13 +528,14 @@ export function rounds (list, { multi = 0.25, max = 3 } = {}) {
 	return out
 }
 const GROUPS = []
-export const MULTI = ['', '', 'DOUBLE', 'TRIPLE', 'QUAD', 'MEGA']
+export const MULTI = ['', '', 'ダブル', 'トリプル', '4れんぞく', 'メガ']
 // points spread over a disc (sunflower)
 export function disc (n, r) { return Array.from({ length: n }, (_, i) => { const d = r * Math.sqrt((i + 0.5) / n); const a = i * 2.39996; return v3(Math.cos(a) * d, 0, Math.sin(a) * d) }) }
 
 // start a game module
 export async function play (game) {
 	const teams = readTeams()
+	try { await Promise.all([document.fonts.load("20px 'Luckiest Guy'", 'あア'), document.fonts.load("700 20px 'Fredoka'", 'あア')]) } catch (e) {}
 	await document.fonts?.ready
 	const S = new Stage({ title: game.title, emoji: game.emoji, teams })
 	const order = drawOrder(teams)

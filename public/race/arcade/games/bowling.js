@@ -1,5 +1,5 @@
 // Bowling: everyone lines up like pins. Don't get in the ball's way.
-import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, grp, plane, glow, sfx, victims, rounds, MULTI, PAL } from '../engine.js'
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, grp, plane, glow, sfx, victims, rounds, MULTI, PAL, jn } from '../engine.js'
 
 export default {
 	title: 'Bowling', emoji: '🎳',
@@ -28,22 +28,22 @@ export default {
 			const rest = shuffle(spots.filter((p) => !taken.has(p) && !inCol.includes(p))); const spare = inCol.filter((p) => !taken.has(p))
 			a.filter((b) => !vs.includes(b)).forEach((b) => { const p = rest.shift() || spare.shift(); assign.set(b, p) })
 			// anyone left in the doomed column (not a victim) would be hit too: keep them off it
-			S.status('🎳 Everybody find a spot…')
+			S.status('🎳 みんな ならんで…')
 			await Promise.all(a.map((b) => { const p = assign.get(b); b.c.userData.mode = 'run'; b.c.rotation.y = Math.atan2(p.x - b.c.position.x, p.z - b.c.position.z); return S.hop(b.c, p, 1, 0.5).then(() => { b.c.userData.mode = 'idle'; b.c.rotation.y = 0 }) }))
-			S.status('🎳 Here comes the ball…'); sfx.rocket()
+			S.status('🎳 ボールが くるよ…'); sfx.rocket()
 			const ball = grp(colX + rand(-0.3, 0.3), 1.2, 11, S.scene); sph(1.2, '#3a8bff', 0, 0, 0, ball); [[-0.3, 0.4], [0.3, 0.4], [0, 0]].forEach(([x, y]) => sph(0.17, '#1b1b2a', x, y, 1.12, ball))
 			a.forEach((b) => { b.c.userData.mode = 'scared' })
 			ball.scale.setScalar(0.1); await S.anim(0.55, (k) => { ball.scale.setScalar(0.1 + 0.9 * k); ball.rotation.x -= 0.12 })
 			const hit = new Set()
 			await S.anim(2, (k) => {
 				ball.position.z = 11 - k * 34; ball.position.x += (colX - ball.position.x) * 0.1; ball.rotation.x -= 0.22
-				for (const v of vs) if (!hit.has(v) && Math.hypot(v.c.position.x - ball.position.x, v.c.position.z - ball.position.z) < 1.7) { hit.add(v); if (hit.size === 1) S.banner(vs.length > 1 ? `${MULTI[vs.length]} STRIKE!` : 'STRIKE!', '#ffd23f'); sfx.splat(); S.shake = 0.4; v.out = true; S.out(v.team); S.ragdoll(v.c, v3((v.c.position.x - ball.position.x) * 6 + rand(-3, 3), rand(9, 13), -rand(5, 10)), { life: 1.7 }) }
+				for (const v of vs) if (!hit.has(v) && Math.hypot(v.c.position.x - ball.position.x, v.c.position.z - ball.position.z) < 1.7) { hit.add(v); if (hit.size === 1) S.banner(vs.length > 1 ? `${MULTI[vs.length]} ストライク！` : 'ストライク！', '#ffd23f'); sfx.splat(); S.shake = 0.4; v.out = true; S.out(v.team); S.ragdoll(v.c, v3((v.c.position.x - ball.position.x) * 6 + rand(-3, 3), rand(9, 13), -rand(5, 10)), { life: 1.7 }) }
 			})
 			for (const v of vs) if (!hit.has(v)) { v.out = true; S.out(v.team); S.ragdoll(v.c, v3(rand(-3, 3), 10, -8), { life: 1.7 }) }
 			S.scene.remove(ball); live().forEach((b) => { b.c.userData.mode = 'idle' })
 			await S.wait(0.8)
 		}
-		const w = live()[0]; w.c.userData.mode = 'cheer'; S.confetti(w.c.position.clone().setY(2)); S.status(`🏆 ${w.team.name} is the last pin standing!`)
+		const w = live()[0]; w.c.userData.mode = 'cheer'; S.confetti(w.c.position.clone().setY(2)); S.status(`🏆 ${jn(w.team)}が さいごまで たってた！`)
 		await S.wait(2.2)
 	}
 }

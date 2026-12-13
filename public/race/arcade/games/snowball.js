@@ -1,7 +1,7 @@
 // Snowball Escape: run from the giant snowball. Anyone who trips gets rolled up.
-import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, grp, plane, pine, rock, eye, sfx, victims, rounds, MULTI, PAL } from '../engine.js'
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, grp, plane, pine, rock, eye, sfx, victims, rounds, MULTI, PAL, jn } from '../engine.js'
 
-const TRIPS = ['tripped on a stick', 'stubbed a toe on a rock', 'slipped on the ice', 'stopped to wave', 'was running too slowly']
+const TRIPS = ['が えだで ころんだ', 'が いしに つまずいた', 'が こおりで すべった', 'が てを ふってた', 'が ゆっくり すぎた']
 export default {
 	title: 'Snowball Escape', emoji: '☃️',
 	async run (S, teams, order) {
@@ -42,28 +42,28 @@ export default {
 		const frame = () => { const pts = [v3(ball.position.x - r0 * 0.8, r0 * 1.6, -14), v3(ball.position.x + r0 * 0.8, r0 * 1.6, -14)]; for (const b of live()) if (!b.busy) pts.push(b.c.position.clone().add(v3(-1, 0, 1.2)), b.c.position.clone().add(v3(1, 2.8, 0))); S.fit(pts, { pitch: 0.3, pad: 1.0, min: 10, rate: 2 }) }
 		frame(); S.snapCam(S.camPos.clone(), S.camLook.clone())
 		S.tick(frame)
-		S.status('❄️ Run!'); sfx.thud(); await S.wait(1.5)
+		S.status('❄️ にげて！'); sfx.thud(); await S.wait(1.5)
 		let phew = false
 		for (const group of rounds(victims(order), { multi: 0.25, max: 3 })) {
-			S.status('❄️ Run! The snowball is getting closer!'); sfx.thud()
+			S.status('❄️ にげて！ ゆきだまが ちかづいてる！'); sfx.thud()
 			await S.wait(rand(1.6, 2.4))
 			if (!phew && Math.random() < 0.3 && live().length > 2) {
-				phew = true; const o = pick(live().filter((b) => !group.includes(b.team))); o.busy = true; o.c.userData.mode = 'scared'; S.status(`😅 ${o.team.name} ${pick(['wobbles', 'slips', 'trips'])}…`); sfx.thud()
-				await S.anim(0.45, (k) => { o.c.rotation.x = Math.sin(k * Math.PI) * 1.1 }); o.c.rotation.x = 0; S.banner('PHEW!', '#4cd964'); S.status(`🍀 ${o.team.name} got away!`); sfx.boing(); await S.hop(o.c, o.c.position.clone(), 2.4, 0.55); o.busy = false; await S.wait(0.6)
+				phew = true; const o = pick(live().filter((b) => !group.includes(b.team))); o.busy = true; o.c.userData.mode = 'scared'; S.status(`😅 ${jn(o.team)}が ${pick(['ふらふら', 'ツルッ', 'よろよろ'])}…`); sfx.thud()
+				await S.anim(0.45, (k) => { o.c.rotation.x = Math.sin(k * Math.PI) * 1.1 }); o.c.rotation.x = 0; S.banner('セーフ！', '#4cd964'); S.status(`🍀 ${jn(o.team)}は にげきった！`); sfx.boing(); await S.hop(o.c, o.c.position.clone(), 2.4, 0.55); o.busy = false; await S.wait(0.6)
 			}
 			const vs = group.map((tm) => B.find((b) => b.team === tm))
 			const why = pick(TRIPS)
-			S.status(vs.length > 1 ? `⚠️ ${vs.map((v) => v.team.name).join(', ')} fell behind!` : `⚠️ ${vs[0].team.name} ${why}!`); sfx.thud()
+			S.status(vs.length > 1 ? `⚠️ ${vs.map((v) => jn(v.team)).join('、')}が おくれた！` : `⚠️ ${jn(vs[0].team)}${why}！`); sfx.thud()
 			const from = new Map(vs.map((v) => [v, v.c.position.clone()])); vs.forEach((v) => { v.busy = true; v.c.userData.mode = 'scared' })
 			await S.anim(0.6, (k) => vs.forEach((v, i) => { const o = from.get(v); const x = ball.position.x + (vs.length > 1 ? (i / (vs.length - 1) - 0.5) * Math.min(r0 * 1.5, vs.length * 1.5) : 0); v.c.position.set(o.x + (x - o.x) * k, Math.sin(k * Math.PI) * 0.8, o.z + (backZ - (i % 2) * 0.9 - o.z) * k); v.c.rotation.x = k * 1.4 }))
 			const z0 = ball.position.z; const z1 = backZ - r0 * 0.75
 			await S.anim(0.6, (k) => { ball.position.z = z0 + (z1 - z0) * k })
-			S.banner(vs.length > 2 ? `SPLAT x${vs.length}!` : vs.length > 1 ? 'DOUBLE SPLAT!' : 'SPLAT!', '#3a8bff'); sfx.splat(); sfx.boom(); S.shake = 0.5
+			S.banner(vs.length > 2 ? `べちゃっ ×${vs.length}！` : vs.length > 1 ? 'ダブル べちゃっ！' : 'べちゃっ！', '#3a8bff'); sfx.splat(); sfx.boom(); S.shake = 0.5
 			roll.updateMatrixWorld(true)
 			vs.forEach((v) => { v.out = true; S.out(v.team); S.burst(v.c.position.clone().setY(1), '#ffffff', 16, 7, { size: 0.3 }); roll.attach(v.c); const p = v.c.position.clone().setLength(r0 * 0.9); v.c.position.copy(p); v.c.quaternion.setFromUnitVectors(v3(0, 1, 0), p.clone().normalize()); v.c.userData.mode = 'rag'; S.untag(v.team) })
 			await S.anim(0.9, (k) => { ball.position.z = z1 + (-14 - z1) * k })
 		}
-		const w = live()[0]; w.busy = true; w.c.userData.mode = 'cheer'; w.c.rotation.set(0, 0, 0); S.status(`🏆 ${w.team.name} escaped the snowball!`); S.confetti(w.c.position.clone().setY(2))
+		const w = live()[0]; w.busy = true; w.c.userData.mode = 'cheer'; w.c.rotation.set(0, 0, 0); S.status(`🏆 ${jn(w.team)}が ゆきだまから にげきった！`); S.confetti(w.c.position.clone().setY(2))
 		await S.wait(2.4)
 	}
 }

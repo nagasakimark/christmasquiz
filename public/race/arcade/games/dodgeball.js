@@ -1,5 +1,5 @@
 // Dodgeball: two ball-throwing monsters. Get hit and you're out.
-import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, torus, capsule, grp, plane, eye, sfx, victims, rounds, disc, MULTI, PAL } from '../engine.js'
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, torus, capsule, grp, plane, eye, sfx, victims, rounds, disc, MULTI, PAL, jn } from '../engine.js'
 import { crowd } from '../lanerace.js'
 
 export default {
@@ -26,11 +26,11 @@ export default {
 		let wt = 0; S.tick((dt) => { if ((wt -= dt) > 0) return; wt = rand(0.2, 0.5); const a = live().filter((b) => !b.busy); if (!a.length) return; const b = pick(a); const p = pick(disc(30, R - 1.2)); b.busy = true; b.c.userData.mode = 'run'; b.c.rotation.y = Math.atan2(p.x - b.c.position.x, p.z - b.c.position.z); const from = b.c.position.clone(); const d = from.distanceTo(p); S.anim(d / 4, (k) => b.c.position.lerpVectors(from, p, k)).then(() => { b.busy = false; b.c.userData.mode = 'idle'; b.c.rotation.y = 0 }) })
 		S.tick(() => S.jostle(live().map((b) => b.c)))
 		S.fit([v3(-R - 2, 0, -R), v3(R + 2, 0, R), v3(0, 3, 0)], { pitch: 0.62, pad: 1.0, min: 10, snap: true })
-		S.status('🏐 Watch out for incoming balls!'); await S.wait(1.5)
+		S.status('🏐 ボールに きをつけて！'); await S.wait(1.5)
 		for (const group of rounds(victims(order), { multi: 0.35, max: 5 })) {
 			await S.wait(rand(1, 1.8))
 			const vs = group.map((tm) => B.find((b) => b.team === tm))
-			S.status(vs.length > 1 ? `🏐 ${vs.length} balls incoming!` : '🏐 Incoming!')
+			S.status(vs.length > 1 ? `🏐 ボールが ${vs.length}こ くる！` : '🏐 ボールが くる！')
 			throwers.forEach((th) => S.anim(0.4, (k) => { th.position.y = Math.sin(k * Math.PI) * 1.2 }))
 			await S.wait(0.5)
 			let hits = 0
@@ -40,13 +40,13 @@ export default {
 				const th = throwers[k % 2]; const b = grp(th.position.x, 3, (k - 1) * 0.8, S.scene); sph(0.7, ['#ff4d6d', '#3a8bff', '#ffb703', '#7ad0ff', '#fff27a'][k % 5], 0, 0, 0, b); torus(0.7, 0.07, '#ffffff', 0, 0, 0, b)
 				sfx.whoosh(); const from = b.position.clone()
 				await S.anim(0.6, (q) => { const to = v.c.position.clone().add(v3(0, 1, 0)); b.position.lerpVectors(from, to, q); b.position.y += Math.sin(q * Math.PI) * 4; b.rotation.z += 0.5 })
-				hits++; S.banner(['BONK!', 'DOUBLE!', 'TRIPLE!', 'QUAD!', 'MEGA!'][hits - 1] || 'BONK!', '#ff4d6d'); sfx.splat(); sfx.boing(); S.shake = 0.4
+				hits++; S.banner(['ゴツン！', 'ダブル！', 'トリプル！', '4れんぞく！', 'メガ！'][hits - 1] || 'ゴツン！', '#ff4d6d'); sfx.splat(); sfx.boing(); S.shake = 0.4
 				v.out = true; S.out(v.team)
 				const dir = v.c.position.clone().sub(from).setY(0).normalize()
 				await new Promise((res) => { S.ragdoll(v.c, dir.clone().multiplyScalar(11).setY(9), { life: 1.8, then: res }); const bv = v3(-dir.x * 4, 8, rand(-5, 5)); let life = 1.8; S.tick((dt) => { if ((life -= dt) < 0) { b.visible = false; return } bv.y -= 22 * dt; b.position.addScaledVector(bv, dt); if (b.position.y < 0.7 && bv.y < 0) { bv.y *= -0.7; sfx.thud() } }) })
 			}))
 		}
-		const w = live()[0]; w.c.userData.mode = 'cheer'; S.confetti(w.c.position.clone().setY(2)); S.status(`🏆 ${w.team.name} dodged them all!`)
+		const w = live()[0]; w.c.userData.mode = 'cheer'; S.confetti(w.c.position.clone().setY(2)); S.status(`🏆 ${jn(w.team)}が ぜんぶ よけた！`)
 		await S.wait(2.2)
 	}
 }

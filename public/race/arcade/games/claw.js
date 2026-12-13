@@ -1,5 +1,5 @@
 // Claw Machine: the claw picks beans out one by one (sometimes it slips). The last bean left wins.
-import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, eye, glow, sfx, victims, rounds, disc, MULTI, PAL } from '../engine.js'
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, eye, glow, sfx, victims, rounds, disc, MULTI, PAL, jn } from '../engine.js'
 
 export default {
 	title: 'Claw Machine', emoji: '🕹️',
@@ -39,14 +39,14 @@ export default {
 		let hopT = 1
 		S.tick((dt) => { const a = alive().filter((b) => !b.busy && !b.locked); if (a.length < 2 || (hopT -= dt) > 0) return; hopT = Math.max(0.15, 1.6 / a.length); const free = spots(Math.ceil(n * 1.3) + 3).filter((p) => alive().every((o) => Math.hypot(o.c.position.x - p.x, o.c.position.z - p.z) > 1.2)); if (!free.length) return; const b = pick(a); const to = pick(free); b.busy = true; b.c.userData.mode = 'cheer'; b.c.rotation.y = Math.atan2(to.x - b.c.position.x, to.z - b.c.position.z); S.hop(b.c, to, 2.4, 0.55).then(() => { b.busy = false; b.c.userData.mode = 'idle'; b.c.rotation.y = 0 }) })
 		S.fit([v3(-HW, 0, -HD), v3(HW, 0, HD + 1), v3(0, H * 0.8, 0)], { pitch: 0.36, pad: 1.0, min: 12, snap: true })
-		S.status('🕹️ The claw is hunting…'); await S.wait(1)
+		S.status('🕹️ クレーンが さがしてる…'); await S.wait(1)
 		let slipped = false
 		for (const group of rounds(victims(order), { multi: 0.25, max: 3 })) {
 			const vs = group.map((tm) => B.find((b) => b.team === tm))
 			// the chosen ones gather in a little row, the claw comes over
 			const cx = clamp(vs[0].c.position.x, -HW + 2.5, HW - 5); const cz = clamp(vs[0].c.position.z, -HD + 1.5, HD - 4); const off = (k) => (k - (vs.length - 1) / 2) * 1.25
 			vs.forEach((v, k) => { v.locked = true; v.c.userData.mode = 'cheer'; S.hop(v.c, v3(cx + off(k), 0, cz), 1.8, 0.5).then(() => { v.c.userData.mode = 'idle'; v.c.rotation.y = 0 }) })
-			S.status('🕹️ The claw is hunting…'); open(true); sfx.claw()
+			S.status('🕹️ クレーンが さがしてる…'); open(true); sfx.claw()
 			await S.anim(0.3, (k) => claw.scale.setScalar(1 + (vs.length - 1) * 0.45 * k))
 			const decoy = v3(rand(-HW + 2, HW - 2), 8.5, rand(-HD + 1, HD - 1)); await moveClaw(decoy, 0.9)
 			sfx.claw(); await moveClaw(v3(cx, 8.5, cz), 0.9)
@@ -55,20 +55,20 @@ export default {
 			sfx.whoosh(); open(false); sfx.tick(0)
 			let held = true; vs.forEach((v) => { v.c.userData.mode = 'fly' })
 			const follow = S.tick(() => { if (held) vs.forEach((v, k) => v.c.position.set(claw.position.x + off(k), claw.position.y - 2.4 * claw.scale.y, claw.position.z)) })
-			if (vs.length > 1) S.banner(['', '', 'TWO AT ONCE!', 'THREE AT ONCE!', 'FOUR AT ONCE!'][vs.length], '#ffd23f')
+			if (vs.length > 1) S.banner(['', '', '2チーム いっしょ！', '3チーム いっしょ！', '4チーム いっしょ！'][vs.length], '#ffd23f')
 			// sometimes it slips, and has to try again
 			if (vs.length === 1 && !slipped && Math.random() < 0.35) {
-				await moveClaw(v3(cx, 6, cz), 0.7); slipped = true; held = false; open(true); S.banner('SLIPPED!', '#7af6ff'); sfx.boing()
+				await moveClaw(v3(cx, 6, cz), 0.7); slipped = true; held = false; open(true); S.banner('おちた！', '#7af6ff'); sfx.boing()
 				const v = vs[0]; v.c.userData.mode = 'cheer'; await S.hop(v.c, v3(cx, 0, cz), 0.5, 0.6); v.c.userData.mode = 'idle'
-				S.status('Second try…'); await moveClaw(v3(cx, 2.5, cz), 0.7); open(false); held = true; v.c.userData.mode = 'fly'
+				S.status('もう いっかい…'); await moveClaw(v3(cx, 2.5, cz), 0.7); open(false); held = true; v.c.userData.mode = 'fly'
 			}
 			await moveClaw(v3(cx, 8.5, cz), 0.8)
 			await moveClaw(v3(chute.x, 8.5, chute.z), 1)
 			held = false; follow(); open(true)
-			vs.forEach((v, k) => { v.out = true; S.out(v.team, `🎁 The claw picked ${v.team.name}!`); const from = v.c.position.clone(); S.anim(0.7, (q) => { v.c.position.set(chute.x + off(k) * 0.3, from.y + (-4 - from.y) * q * q, chute.z) }).then(() => { v.c.visible = false; sfx.pop() }) })
+			vs.forEach((v, k) => { v.out = true; S.out(v.team, `🎁 クレーンが ${jn(v.team)}を つかまえた！`); const from = v.c.position.clone(); S.anim(0.7, (q) => { v.c.position.set(chute.x + off(k) * 0.3, from.y + (-4 - from.y) * q * q, chute.z) }).then(() => { v.c.visible = false; sfx.pop() }) })
 			await S.wait(0.8); await S.anim(0.3, (k) => claw.scale.setScalar(claw.scale.x + (1 - claw.scale.x) * k))
 		}
-		const w = alive()[0]; w.c.userData.mode = 'cheer'; S.confetti(w.c.position.clone().setY(2)); S.status(`🏆 ${w.team.name} is the last one in the machine!`)
+		const w = alive()[0]; w.c.userData.mode = 'cheer'; S.confetti(w.c.position.clone().setY(2)); S.status(`🏆 ${jn(w.team)}が さいごまで のこった！`)
 		await S.wait(2.2)
 	}
 }
