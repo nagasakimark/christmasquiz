@@ -83,13 +83,22 @@ export default {
 			await shuffleBeans(); await S.wait(0.4)
 			S.status('🐈 ネコが だれかを みてる…'); sfx.meow()
 			const vs = group.map((tm) => B.find((b) => b.team === tm))
-			// once in a while: a fake-out and a paw lick
-			if (!fake && alive().length > 2 && (Math.random() < 0.25 || alive().length === 4)) {
+			// once in a while (and on every near-miss round): a fake-out and a paw lick, or a swat someone jumps over
+			if (!vs.length && fake) {
+				const o = pick(alive()); const s = o.c.position.x < 0 ? -1 : 1; const p = paws[s < 0 ? 0 : 1]
+				await movePaw(p, v3(o.c.position.x + s * 2.9, 1.5, o.c.position.z - 0.2), 0.8, 1.5); o.c.userData.mode = 'scared'; o.busy = true; S.status(`😼 ${jn(o.team)}…`); await S.wait(0.7); sfx.whoosh()
+				const from = p.paw.clone(); const end = v3(o.c.position.x - s * 2.6, 1.1, o.c.position.z)
+				S.hop(o.c, o.c.position.clone(), 3.2, 0.6); await S.anim(0.3, (k) => { p.paw.lerpVectors(from, end, k) })
+				S.banner('セーフ！', '#4cd964'); S.status(`🍀 ${jn(o.team)}が ジャンプで よけた！`); sfx.boing(); await S.wait(0.4); o.busy = false; o.c.userData.mode = 'idle'
+				await movePaw(p, p.rest, 0.7, 2); await S.wait(0.6); continue
+			}
+			if (!fake && alive().length > 1 && (!vs.length || Math.random() < 0.25 || alive().length === 4)) {
 				fake = true; const o = pick(alive().filter((b) => !vs.includes(b))); const s = o.c.position.x < 0 ? -1 : 1; const p = paws[s < 0 ? 0 : 1]
 				await movePaw(p, v3(o.c.position.x + s * 2.2, 1.8, o.c.position.z), 1, 1.5); o.c.userData.mode = 'scared'; S.status(`😿 ${jn(o.team)}かな？`)
 				await S.wait(0.7); S.banner('うそだよ〜！', '#ff9ec0'); o.c.userData.mode = 'idle'; sfx.purr()
 				await movePaw(p, v3(s * 0.5, 3.4, back - 0.1), 0.6, 1); licking = true; S.status('👅 ペロペロ… ゴロゴロ…'); await S.wait(1.2); licking = false; sfx.meow()
 				await movePaw(p, p.rest, 0.4)
+				if (!vs.length) { await S.wait(0.5); continue }
 			}
 			const s = vs.reduce((a, b) => a + b.c.position.x, 0) / vs.length < 0 ? -1 : 1; const p = paws[s < 0 ? 0 : 1]
 			vs.sort((a, b) => (b.c.position.x - a.c.position.x) * s)

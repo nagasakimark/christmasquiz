@@ -37,7 +37,6 @@ export const ARCADE = [
 	arcade('lava', 'Lava Tiles', '🟪', 'knockout'),
 	arcade('snowball', 'Snowball Escape', '☃️', 'knockout'),
 	arcade('dodgeball', 'Dodgeball', '🏐', 'knockout'),
-	arcade('bowling', 'Bowling', '🎳', 'knockout'),
 	arcade('bear', 'Sleepy Bear', '🐻', 'knockout'),
 	arcade('sumo', 'Bumper Sumo', '🚗', 'knockout')
 ]

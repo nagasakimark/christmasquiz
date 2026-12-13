@@ -26,7 +26,8 @@ export default {
 			const extra = shuffle(free.filter((t) => !t.who)).slice(0, Math.max(0, Math.min(3, spare - 3)))
 			// a lucky escape: someone on a doomed tile jumps clear, and a victim takes the drop instead
 			let dodger = null
-			if (!clear && alive().length > 3 && Math.random() < 0.35) { dodger = pick(alive().filter((b) => !vs.includes(b))); clear = true }
+			if (!vs.length) dodger = pick(alive())
+			else if (!clear && alive().length > 3 && Math.random() < 0.35) { dodger = pick(alive().filter((b) => !vs.includes(b))); clear = true }
 			S.status('🌋 ゆかが ゆれてる… ジャンプ！')
 			let ticks = 0
 			await S.anim(alive().length > 12 ? 0.8 : 1.3, (k) => { free.forEach((t) => { t.g.position.x = t.home.x + Math.sin(k * 80 + t.i) * 0.05 }); [...vs.map((v) => v.tile), ...extra, dodger?.tile].filter(Boolean).forEach((t) => { t.m.material = (Math.floor(k * 10) % 2) ? mat2(t.col) : mat2('#ffffff') }); if (k * 7 > ticks) { ticks++; sfx.tick(ticks) } })
@@ -35,7 +36,7 @@ export default {
 			if (dodger) { const safe = tiles.filter((t) => !t.gone && !t.who && !doomed.includes(t)); if (safe.length) { const was = dodger.tile; was.m.material = mat2(was.col); jump(dodger, pick(safe)); S.status(`😅 ${jn(dodger.team)}が ジャンプで セーフ！`) } }
 			// some others hop to new tiles too
 			shuffle(alive().filter((b) => !vs.includes(b) && b !== dodger)).slice(0, Math.ceil(alive().length * 0.4)).forEach((b) => { const opts = tiles.filter((t) => !t.gone && !t.who && !doomed.includes(t) && t.home.distanceTo(b.tile.home) < G * 2.3); if (opts.length) jump(b, pick(opts)) })
-			if (vs.length > 1) S.banner(`${MULTI[vs.length]} おちる！`, '#ff6a1a'); else S.banner('おちる！', '#ff6a1a')
+			if (vs.length > 1) S.banner(`${MULTI[vs.length]} おちる！`, '#ff6a1a'); else if (vs.length) S.banner('おちる！', '#ff6a1a'); else S.banner('セーフ！', '#4cd964')
 			sfx.boom(); S.shake = 0.4
 			vs.forEach((v) => { v.dead = true; v.c.userData.mode = 'scared'; S.out(v.team) })
 			await Promise.all(doomed.map((t, i) => { t.gone = true; const who = vs.find((v) => v.tile === t); S.burst(t.home.clone(), '#ff9f1c', 10, 4); return S.anim(1.15, (k) => { t.g.position.y = -9 * k * k; t.g.rotation.x = k * (i ? 1.4 : 0.35); if (who) { who.c.position.set(t.home.x, t.g.position.y, t.home.z); who.c.rotation.z = Math.sin(k * 14) * 0.25 } }).then(() => { t.g.visible = false; if (who) { who.c.visible = false; sfx.splash(); S.burst(v3(t.home.x, -7.6, t.home.z), '#ffc400', 24, 8) } }) }))

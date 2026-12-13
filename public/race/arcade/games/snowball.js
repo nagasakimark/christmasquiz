@@ -47,6 +47,12 @@ export default {
 		for (const group of rounds(victims(order), { multi: 0.25, max: 3 })) {
 			S.status('❄️ にげて！ ゆきだまが ちかづいてる！'); sfx.thud()
 			await S.wait(rand(1.6, 2.4))
+			if (!group.length) {
+				const o = pick(live()); o.busy = true; o.c.userData.mode = 'scared'; S.status(`😅 ${jn(o.team)}が ${pick(['ふらふら', 'ツルッ', 'よろよろ'])}…`); sfx.thud()
+				const z0 = ball.position.z; await Promise.all([S.anim(0.45, (k) => { o.c.rotation.x = Math.sin(k * Math.PI) * 1.1 }), S.anim(0.5, (k) => { ball.position.z = z0 + (backZ - r0 * 1.6 - z0) * Math.sin(k * Math.PI / 2) })]); o.c.rotation.x = 0
+				S.banner('セーフ！', '#4cd964'); S.status(`🍀 ${jn(o.team)}は にげきった！`); sfx.boing(); await S.hop(o.c, o.c.position.clone(), 2.4, 0.55); o.busy = false; o.c.userData.mode = 'run'
+				const z1 = ball.position.z; await S.anim(0.7, (k) => { ball.position.z = z1 + (z0 - z1) * k }); continue
+			}
 			if (!phew && Math.random() < 0.3 && live().length > 2) {
 				phew = true; const o = pick(live().filter((b) => !group.includes(b.team))); o.busy = true; o.c.userData.mode = 'scared'; S.status(`😅 ${jn(o.team)}が ${pick(['ふらふら', 'ツルッ', 'よろよろ'])}…`); sfx.thud()
 				await S.anim(0.45, (k) => { o.c.rotation.x = Math.sin(k * Math.PI) * 1.1 }); o.c.rotation.x = 0; S.banner('セーフ！', '#4cd964'); S.status(`🍀 ${jn(o.team)}は にげきった！`); sfx.boing(); await S.hop(o.c, o.c.position.clone(), 2.4, 0.55); o.busy = false; await S.wait(0.6)

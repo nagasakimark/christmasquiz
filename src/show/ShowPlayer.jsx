@@ -217,13 +217,14 @@ export default function ShowPlayer () {
 		setPhase('results'); sfx.whoosh()
 	}
 	const allGames = ARCADE.map(raceKey)
-	const gamesLeft = raceBag.length ? raceBag : allGames
+	const bagNow = raceBag.filter((k) => allGames.includes(k)) // games removed since the show was saved drop out
+	const gamesLeft = bagNow.length ? bagNow : allGames
 	const dealGame = () => {
 		// a fresh round of the wheel: everything is back in, but not the game we just played
-		let bag = raceBag.length ? raceBag : allGames.filter((k) => k !== lastGame)
+		let bag = bagNow.length ? bagNow : allGames.filter((k) => k !== lastGame)
 		if (!bag.length) bag = allGames
 		const key = bag[Math.floor(Math.random() * bag.length)]
-		setRaceBag((raceBag.length ? raceBag : allGames).filter((k) => k !== key))
+		setRaceBag((bagNow.length ? bagNow : allGames).filter((k) => k !== key))
 		return ARCADE.find((g) => raceKey(g) === key)
 	}
 	const raceDone = useRef(false)

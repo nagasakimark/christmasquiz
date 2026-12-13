@@ -521,10 +521,14 @@ export class Stage {
 
 // ---------- knock-out plans: last place goes first; sometimes several at once ----------
 export function victims (order) { return [...order].reverse().slice(0, order.length - 1) }
-export function rounds (list, { multi = 0.25, max = 3 } = {}) {
+export function rounds (list, { multi = 0.25, max = 3, minRounds = 4 } = {}) {
 	const out = []; let i = 0
 	while (i < list.length) { let k = 1; const left = list.length - i; if (left > 2 && Math.random() < multi) k = Math.random() < 0.3 && left > 3 && max >= 3 ? 3 : 2; out.push(list.slice(i, i + k)); i += k }
 	GROUPS.push(...out.filter((g) => g.length > 1)) // knocked out in the same round = a shared place
+	// few teams: add near-miss rounds (empty groups) so a game with 2 or 3 teams still builds up instead of ending at once.
+	// The first round is always a near miss, the last is always a real one.
+	const misses = Math.max(0, minRounds - out.length)
+	for (let k = 0; k < misses; k++) out.splice(k === 0 ? 0 : 1 + Math.floor(Math.random() * (out.length - 1)), 0, [])
 	return out
 }
 const GROUPS = []

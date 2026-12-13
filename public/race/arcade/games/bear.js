@@ -54,6 +54,7 @@ export default {
 			await S.wait(h)
 			setAwake(true); sfx.roar(); S.banner('ストップ！', '#ff4d6d'); S.status('🐻 クマが おきた！')
 			live().forEach((b) => { if (!vs.includes(b)) { b.frozen = true; b.c.userData.mode = 'idle' } })
+			if (!vs.length) { await S.wait(1.2); S.banner('セーフ！', '#4cd964'); S.status('😮‍💨 みんな ピタッと とまった！'); sfx.boing(); await S.wait(1.2); setAwake(false); sneaking = true; continue }
 			const lines = vs.map((b) => { b.frozen = true; const a = act(); a[2](b); return `${jn(b.team)}${a[1]}` })
 			await S.wait(0.8)
 			S.status(`👀 ${lines.length > 3 ? lines.slice(0, 3).join('、') + ' など' : lines.join('、')}！`)

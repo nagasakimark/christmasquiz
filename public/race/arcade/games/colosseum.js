@@ -32,9 +32,10 @@ export default {
 		const draw = (f) => { const b = f.bar.firstChild; b.style.width = Math.max(0, f.hp) + '%'; b.style.background = f.hp > 50 ? '#4cd964' : f.hp > 25 ? '#ffd60a' : '#ff3b30' }
 		F.forEach(draw)
 		const live = () => F.filter((f) => !f.out)
-		const plan = rounds(victims(order), { multi: 0.15, max: 2 }); let targets = []
+		const plan = rounds(victims(order), { multi: 0.15, max: 2, minRounds: 0 }); let targets = []
+		const extra = Math.max(0, 6 - n); let waitT = 0 // few fighters: a longer fight before each knock-out
 		const nextRound = () => { targets = (plan.shift() || []).map((tm) => F.find((f) => f.team === tm)); targets.forEach((v) => { v.floor = 0; const atk = shuffle(live().filter((f) => !targets.includes(f))).slice(0, 2); atk.forEach((a) => { a.foe = v; a.mind = rand(5, 8) }) }) }
-		nextRound()
+		waitT = 1 + extra * 2.2
 		const potions = []; let potT = 3; let lion = null; const lionAt = n > 2 && Math.random() < 0.5 ? rand(6, 12) : 1e9
 		let t = 0; let fight = false; let done = false
 		const hit = (v, dmg, from) => {
@@ -45,7 +46,7 @@ export default {
 				v.out = true; v.bar.style.visibility = 'hidden'; v.stick.visible = false
 				S.out(v.team, `💫 ${jn(v.team)}が ダウン！ のこり ${live().length}チーム`); S.banner('K.O.!', '#ff4d6d'); S.shake = 0.35; sfx.boing()
 				S.ragdoll(v.c, d.multiplyScalar(10).setY(11), { life: 2.2 })
-				targets = targets.filter((x) => x !== v); if (!targets.length && live().length > 1) nextRound()
+				targets = targets.filter((x) => x !== v); if (!targets.length && live().length > 1) waitT = extra * 1.2
 			}
 		}
 		S.fit(F.map((f) => f.c.position), { pitch: 0.75, pad: 1.25, min: 14, snap: true })
@@ -55,6 +56,7 @@ export default {
 			const off = S.tick((dt) => {
 				if (!fight || done) return
 				t += dt; const alive = live()
+				if (!targets.length && (waitT -= dt) <= 0 && alive.length > 1) nextRound()
 				// potions now and then
 				if (potions.length < Math.max(1, Math.ceil(n / 12)) && (potT -= dt) < 0) {
 					potT = rand(3.5, 6); const a = rand(Math.PI * 2); const r = Math.sqrt(Math.random()) * (R - 2); const g = grp(Math.cos(a) * r, 0, Math.sin(a) * r, S.scene)
@@ -83,13 +85,13 @@ export default {
 					const c = f.c; const p = c.position; f.cool -= dt; p.addScaledVector(f.k, dt); f.k.multiplyScalar(Math.max(0, 1 - dt * 6))
 					if (!f.foe || f.foe.out || (f.mind -= dt) < 0) { const others = alive.filter((o) => o !== f); f.foe = targets.length && !targets.includes(f) && Math.random() < 0.6 ? pick(targets) : pick(others); f.mind = rand(4, 8) }
 					let goal = f.foe?.c.position; let pot = null
-					if (f.hp < 55) for (const q of potions) if (!pot || q.position.distanceTo(p) < pot.position.distanceTo(p)) pot = q
+					if (f.hp < 55 && !(targets.includes(f) && f.drank >= 1)) for (const q of potions) if (!pot || q.position.distanceTo(p) < pot.position.distanceTo(p)) pot = q
 					if (pot) goal = pot.position
 					// steady movement: smoothed velocity, a gap between stop and start distances, and gentle turning (no snapping back and forth)
 					f.v = f.v || v3(); let want = 0; let wx = 0; let wz = 0
 					if (goal) {
 						const dx = goal.x - p.x; const dz = goal.z - p.z; const L = Math.hypot(dx, dz) || 1
-						const stop = pot ? 0.05 : 1.9; const go = pot ? 0.3 : 2.5
+						const stop = pot ? 0.05 : 1.9; const go = pot ? 0.3 : 2.6
 						if (f.moving ? L > stop : L > go) { f.moving = true; want = pot ? 4.2 : 3.5; wx = dx / L; wz = dz / L } else f.moving = false
 						if (L > 0.6) f.face = Math.atan2(dx, dz)
 					}
@@ -97,9 +99,9 @@ export default {
 					p.x += f.v.x * dt; p.z += f.v.z * dt
 					const sp = Math.hypot(f.v.x, f.v.z); c.userData.mode = sp > (c.userData.mode === 'run' ? 0.8 : 1.6) ? 'run' : 'idle'
 					if (f.face !== undefined) { let da = f.face - c.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); c.rotation.y += da * Math.min(1, dt * 8) }
-					for (const q of potions) if (Math.hypot(q.position.x - p.x, q.position.z - p.z) < 1.1 && f.hp < 90) { f.hp = Math.min(targets.includes(f) ? 60 : 100, f.hp + 45); draw(f); S.scene.remove(q); potions.splice(potions.indexOf(q), 1); S.banner('かいふく！', '#4cd964'); sfx.coin(); S.burst(p.clone().setY(1), '#4cd964', 14, 4); break }
-					if (f.foe && !f.swing && f.cool <= 0 && f.foe.c.position.distanceTo(p) < 2.3) { f.swing = 0.001; f.pending = f.foe; f.cool = rand(0.7, 1.3); sfx.whoosh() }
-					if (f.swing) { f.swing += dt * 2.6; if (f.pending && f.swing > 0.6) { if (!f.pending.out && f.pending.c.position.distanceTo(p) < 2.7) hit(f.pending, (5 + rand(5)) * (1 + t / 40) * (targets.includes(f.pending) ? 1.6 : 1), p); f.pending = null } if (f.swing >= 1) f.swing = 0 }
+					for (const q of potions) if (Math.hypot(q.position.x - p.x, q.position.z - p.z) < 1.1 && f.hp < 90) { if (targets.includes(f)) f.drank = (f.drank || 0) + 1; f.hp = Math.min(targets.includes(f) ? 60 : 100, f.hp + 45); draw(f); S.scene.remove(q); potions.splice(potions.indexOf(q), 1); S.banner('かいふく！', '#4cd964'); sfx.coin(); S.burst(p.clone().setY(1), '#4cd964', 14, 4); break }
+					if (f.foe && !f.swing && f.cool <= 0 && f.foe.c.position.distanceTo(p) < 2.75) { f.swing = 0.001; f.pending = f.foe; f.cool = rand(0.7, 1.3); sfx.whoosh() }
+					if (f.swing) { f.swing += dt * 2.6; if (f.pending && f.swing > 0.6) { if (!f.pending.out && f.pending.c.position.distanceTo(p) < 3.1) hit(f.pending, (5 + rand(5)) * (1 + t / 40) * (targets.includes(f.pending) ? 1.6 : 1), p); f.pending = null } if (f.swing >= 1) f.swing = 0 }
 					const s = f.swing; f.stick.rotation.x = s ? (s < 0.4 ? -0.35 - s * 3.4 : s < 0.65 ? -1.7 + (s - 0.4) * 14 : 1.8 - (s - 0.65) * 6) : -0.35
 					const h = Math.hypot(p.x, p.z); if (h > R - 0.9) { p.x *= (R - 0.9) / h; p.z *= (R - 0.9) / h }
 				}

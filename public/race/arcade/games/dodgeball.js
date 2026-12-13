@@ -30,6 +30,15 @@ export default {
 		for (const group of rounds(victims(order), { multi: 0.35, max: 5 })) {
 			await S.wait(rand(1, 1.8))
 			const vs = group.map((tm) => B.find((b) => b.team === tm))
+			if (!vs.length) {
+				const v = pick(live()); const th = pick(throwers); S.status('🏐 ボールが くる！'); S.anim(0.4, (k) => { th.position.y = Math.sin(k * Math.PI) * 1.2 }); await S.wait(0.5)
+				const b = grp(th.position.x, 3, 0, S.scene); sph(0.7, pick(['#ff4d6d', '#3a8bff', '#ffb703']), 0, 0, 0, b); torus(0.7, 0.07, '#ffffff', 0, 0, 0, b); sfx.whoosh(); v.busy = true; v.c.userData.mode = 'scared'
+				const from = b.position.clone(); const aim = v.c.position.clone().add(v3(0, 1, 0)); const past = aim.clone().add(aim.clone().sub(from).setY(0).normalize().multiplyScalar(14)).setY(-1)
+				S.hop(v.c, v.c.position.clone(), 3.4, 0.7)
+				await S.anim(0.6, (q) => { b.position.lerpVectors(from, aim, q); b.position.y += Math.sin(q * Math.PI) * 4; b.rotation.z += 0.5 })
+				S.banner('よけた！', '#4cd964'); S.status(`🍀 ${jn(v.team)}が ジャンプで よけた！`); sfx.boing()
+				await S.anim(0.6, (q) => { b.position.lerpVectors(aim, past, q) }); S.scene.remove(b); v.busy = false; v.c.userData.mode = 'idle'; continue
+			}
 			S.status(vs.length > 1 ? `🏐 ボールが ${vs.length}こ くる！` : '🏐 ボールが くる！')
 			throwers.forEach((th) => S.anim(0.4, (k) => { th.position.y = Math.sin(k * Math.PI) * 1.2 }))
 			await S.wait(0.5)

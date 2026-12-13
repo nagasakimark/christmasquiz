@@ -26,15 +26,16 @@ export default {
 		let go = false; let t = 0; let victimsNow = []
 		S.fit([v3(-R0, 0, -R0), v3(R0, 2.5, R0)], { pitch: 0.75, pad: 1.0, min: 10, snap: true })
 		await S.countdown('🚗 バンパーカー じゅんび…'); go = true; S.banner('ドン！', '#ffd23f'); sfx.boing(); S.status('みんなを リングから おとせ！')
-		const plan = rounds(victims(order), { multi: 0.2, max: 2 })
+		const plan = rounds(victims(order), { multi: 0.2, max: 2, minRounds: 0 })
+		const extra = Math.max(0, 6 - n) // few cars: longer bumping between falls
 		const nextVictims = () => { victimsNow = (plan.shift() || []).map((tm) => C.find((x) => x.team === tm)); victimsNow.forEach((v) => { const hunters = shuffle(live().filter((x) => !victimsNow.includes(x))).slice(0, 2); hunters.forEach((h) => { h.foe = v; h.think = rand(3, 5); h.boost = 0.6; sfx.whoosh() }) }) }
-		let roundT = rand(2.5, 4)
+		let roundT = rand(2.5, 4) + extra * 1.8
 		await new Promise((resolve) => {
 			const off = S.tick((dt) => {
 				if (!go) return
 				t += dt; const a = live()
 				R = Math.max(R0 * 0.45, R0 - Math.max(0, t - 6) * R0 * 0.012); ring.scale.set(R, 1, R)
-				if (!victimsNow.length && (roundT -= dt) < 0 && a.length > 1) { nextVictims(); roundT = rand(2, 3.5) }
+				if (!victimsNow.length && (roundT -= dt) < 0 && a.length > 1) { nextVictims(); roundT = rand(2, 3.5) + extra * 1.2 }
 				const P = 1 + t / 30
 				for (const m of a) {
 					const p = m.c.position; m.hit -= dt; m.boost -= dt

@@ -42,7 +42,8 @@ export default {
 		S.status('🕹️ クレーンが さがしてる…'); await S.wait(1)
 		let slipped = false
 		for (const group of rounds(victims(order), { multi: 0.25, max: 3 })) {
-			const vs = group.map((tm) => B.find((b) => b.team === tm))
+			const miss = !group.length
+			const vs = miss ? [pick(alive())] : group.map((tm) => B.find((b) => b.team === tm))
 			// the chosen ones gather in a little row, the claw comes over
 			const cx = clamp(vs[0].c.position.x, -HW + 2.5, HW - 5); const cz = clamp(vs[0].c.position.z, -HD + 1.5, HD - 4); const off = (k) => (k - (vs.length - 1) / 2) * 1.25
 			vs.forEach((v, k) => { v.locked = true; v.c.userData.mode = 'cheer'; S.hop(v.c, v3(cx + off(k), 0, cz), 1.8, 0.5).then(() => { v.c.userData.mode = 'idle'; v.c.rotation.y = 0 }) })
@@ -57,6 +58,11 @@ export default {
 			const follow = S.tick(() => { if (held) vs.forEach((v, k) => v.c.position.set(claw.position.x + off(k), claw.position.y - 2.4 * claw.scale.y, claw.position.z)) })
 			if (vs.length > 1) S.banner(['', '', '2チーム いっしょ！', '3チーム いっしょ！', '4チーム いっしょ！'][vs.length], '#ffd23f')
 			// sometimes it slips, and has to try again
+			if (miss) {
+				await moveClaw(v3(cx, 6, cz), 0.7); held = false; follow(); open(true); S.banner('おちた！', '#7af6ff'); sfx.boing()
+				const v = vs[0]; v.c.userData.mode = 'cheer'; await S.hop(v.c, v3(cx, 0, cz), 0.5, 0.6); S.status(`🍀 ${jn(v.team)}は セーフ！`); v.c.userData.mode = 'idle'; v.locked = false
+				await moveClaw(v3(cx, 8.5, cz), 0.6); await S.anim(0.3, (k) => claw.scale.setScalar(claw.scale.x + (1 - claw.scale.x) * k)); await S.wait(0.5); continue
+			}
 			if (vs.length === 1 && !slipped && Math.random() < 0.35) {
 				await moveClaw(v3(cx, 6, cz), 0.7); slipped = true; held = false; open(true); S.banner('おちた！', '#7af6ff'); sfx.boing()
 				const v = vs[0]; v.c.userData.mode = 'cheer'; await S.hop(v.c, v3(cx, 0, cz), 0.5, 0.6); v.c.userData.mode = 'idle'
