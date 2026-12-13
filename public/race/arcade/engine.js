@@ -166,7 +166,7 @@ export function fuse (root, skip = []) {
 	root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert()
 	const skipSet = new Set(skip.filter(Boolean)); const geos2 = []; const done = []
 	root.traverse((m) => {
-		if (!m.isMesh || m.children.length || m.isInstancedMesh || Array.isArray(m.material) || m.material.map || m.material.transparent || m.material.vertexColors || !m.material.isMeshStandardMaterial || m === root) return
+		if (!m.isMesh || m.children.length || m.isInstancedMesh || m.isSkinnedMesh || Array.isArray(m.material) || m.material.map || m.material.transparent || m.material.vertexColors || !m.material.isMeshStandardMaterial || m === root) return
 		for (let p = m; p && p !== root; p = p.parent) if (skipSet.has(p)) return
 		const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
 		for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k)
@@ -222,26 +222,55 @@ function dudeGeo (k) {
 		const p = b64(d.p, Int16Array); const pos = new Float32Array(p.length); for (let i = 0; i < p.length; i++) pos[i] = p[i] / 4096
 		const n = b64(d.n, Int8Array); const nor = new Float32Array(n.length); for (let i = 0; i < n.length; i++) nor[i] = n[i] / 127
 		g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(new THREE.BufferAttribute(b64(d.i, Uint16Array), 1))
+		if (d.si) { g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Uint16Array.from(b64(d.si, Uint8Array)), 4)); const w = b64(d.sw, Uint8Array); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(Float32Array.from(w, (x) => x / 255), 4)) }
 		g.computeBoundingSphere(); return g
 	})
 }
 export const DUDE_FACE = '#fffbe6'; export const DUDE_EYE = '#2b1b26'
 export const DUDE_TOP = 1.85 // top of the head
-// a joint (arm, leg or eye) of the dude: a group at its pivot holding that part
+// an eye of the dude: a group at its centre (so it can blink)
 function dudeJoint (p, k, c) { const [x, y, z] = DUDE[k].o; const g = grp(x, y, z, p); mesh(dudeGeo(k), c, 0, 0, 0, g); return g }
-// all the parts on `body`; returns the eyes, arms and legs for the animator
-export function dudeParts (body, color, { legs = true } = {}) {
-	mesh(dudeGeo('body'), color, 0, 0, 0, body); mesh(dudeGeo('face'), DUDE_FACE, 0, 0, 0, body)
+// The body, arms and legs are one skinned mesh (as in Mark's model), so nothing can come apart: the shoulders and hips
+// are weighted between the body and the limb bones and stretch as the limbs swing.
+// The animator turns each limb's `ctrl` (a plain object, like the old limb groups, measured from hanging straight down);
+// bendLimbs() turns the bones to match. Each arm has a shoulder bone and an upper-arm bone that share the turn, which
+// keeps the shoulder round instead of pinched.
+const ARM_SHARE = [0.65, 0.35]
+function dudeSkin (body, color) {
+	const B = DUDE.bones; const root = new THREE.Bone(); body.add(root); const bones = [root]; const chains = []
+	for (const k of ['armL', 'armR']) {
+		const [p0, p1] = B[k]; const b0 = new THREE.Bone(); b0.position.set(...p0); body.add(b0)
+		const b1 = new THREE.Bone(); b1.position.set(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]); b0.add(b1); bones.push(b0, b1)
+		chains.push({ ctrl: new THREE.Object3D(), bones: [b0, b1], down: k === 'armL' ? Math.PI / 2 : -Math.PI / 2 })
+	}
+	for (const k of ['legL', 'legR']) { const b = new THREE.Bone(); b.position.set(...B[k]); body.add(b); bones.push(b); chains.push({ ctrl: new THREE.Object3D(), bones: [b], down: 0 }) }
+	const m = new THREE.SkinnedMesh(dudeGeo('body'), mat(color)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; body.add(m)
+	body.updateWorldMatrix(true, true); m.bind(new THREE.Skeleton(bones))
+	return chains
+}
+export function bendLimbs (chains) {
+	for (const ch of chains) {
+		const r = ch.ctrl.rotation
+		if (ch.bones.length === 1) { ch.bones[0].rotation.copy(r); ch.bones[0].scale.setScalar(ch.hide ? 0.01 : 1); continue }
+		ch.bones.forEach((b, i) => { const k = ARM_SHARE[i]; b.rotation.set(r.x * k, r.y * k, (r.z + ch.down) * k) })
+	}
+}
+// all the parts on `body`; returns the eyes, arms and legs for the animator (arms and legs are the bend controls).
+// `arms` is the arms' resting pose [x, z] (left arm; the right one mirrors it). With legs: false the legs are tucked away.
+export function dudeParts (body, color, { legs = true, arms: ap = [0, 0.45] } = {}) {
+	const chains = dudeSkin(body, color); mesh(dudeGeo('face'), DUDE_FACE, 0, 0, 0, body)
 	const eyes = ['eyeL', 'eyeR'].map((k) => { const e = dudeJoint(body, k, DUDE_EYE); e.userData.s = 1; return e })
-	const arms = ['armL', 'armR'].map((k, i) => { const a = dudeJoint(body, k, color); a.rotation.z = (i ? 1 : -1) * 0.45; return a })
-	const lg = legs ? ['legL', 'legR'].map((k) => dudeJoint(body, k, color)) : []
-	return { eyes, arms, legs: lg }
+	chains[0].ctrl.rotation.set(ap[0], 0, -ap[1]); chains[1].ctrl.rotation.set(ap[0], 0, ap[1])
+	if (!legs) { chains[2].hide = chains[3].hide = true }
+	bendLimbs(chains)
+	const c = chains.map((ch) => ch.ctrl)
+	return { eyes, arms: c.slice(0, 2), legs: legs ? c.slice(2) : [], chains }
 }
 // a bean: root > body (bob, squash, lean). Faces +z. userData drives the animator.
 export function bean (team, { hatKind = null, k = 0, scale = 1, legs = true } = {}) {
 	const root = new THREE.Group(); const body = grp(0, 0, 0, root)
 	const u = { team, name: team.name, color: team.color, body, legs: [], arms: [], eyes: [], mode: 'idle', seed: rand(9), kind: 'bean', wobX: 0, wobZ: 0 }
-	const parts = dudeParts(body, team.color, { legs }); u.eyes = parts.eyes; u.arms = parts.arms; u.legs = parts.legs
+	const parts = dudeParts(body, team.color, { legs }); u.eyes = parts.eyes; u.arms = parts.arms; u.legs = parts.legs; u.chains = parts.chains
 	const hk = hatKind || team.hat; const hy = DUDE_TOP - 0.07; const hs = 0.9
 	const h = hk ? hat(hk, team, k) : null; if (h) { h.position.y = hy; h.scale.setScalar(hs); body.add(h) } u.hat = h; u.hatSlot = { p: body, y: hy, s: hs }
 	fuse(body, [...u.eyes, ...u.legs, ...u.arms, h])
@@ -249,7 +278,8 @@ export function bean (team, { hatKind = null, k = 0, scale = 1, legs = true } = 
 	return root
 }
 // animate every character from its mode (called once a frame)
-export function animate (c, t) {
+export function animate (c, t) { pose(c, t); if (c.userData.chains) bendLimbs(c.userData.chains) }
+function pose (c, t) {
 	const u = c.userData; if (u.rigid || !u.body) return
 	const n = t + u.seed; const b = u.body
 	if (u.hat?.userData?.spin) u.hat.userData.spin.rotation.y += 0.35

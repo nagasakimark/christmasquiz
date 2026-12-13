@@ -9,8 +9,7 @@ const RIDER = 0.56 // dude size inside the rider group
 function rider (team, body, y, z, s = 1) {
 	const r = grp(0, y - 0.2, z, body); r.scale.setScalar(s)
 	const d = grp(0, 0, 0, r); d.scale.setScalar(RIDER)
-	const { eyes: e, arms } = dudeParts(d, team.color, { legs: false })
-	arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * 0.35; a.rotation.x = -1.1 })
+	const { eyes: e, arms } = dudeParts(d, team.color, { legs: false, arms: [-1.1, 0.35] })
 	const hy = (DUDE_TOP - 0.07) * RIDER
 	const h = put(teamHat(team), r, hy, 0.62)
 	fuse(d, [...e, ...arms])
