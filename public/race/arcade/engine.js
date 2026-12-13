@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js'
 import { mergeGeometries } from './BufferGeometryUtils.js'
 import { RoomEnvironment } from './RoomEnvironment.js'
+import { DUDE } from './beandude.js'
 export { THREE }
 
 // ---------- little helpers ----------
@@ -213,19 +214,36 @@ export { eye }
 // limb that swings from its top
 function limb (p, x, y, z, len, c, r = 0.13) { const g = grp(x, y, z, p); capsule(r, len, c, 0, -len / 2, 0, g); return g }
 export { limb }
+// Mark's Bean Dude, built from the parts in beandude.js (decoded once, shared by every character)
+const b64 = (str, T) => { const bin = atob(str); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer) }
+function dudeGeo (k) {
+	return geo('dude:' + k, () => {
+		const d = DUDE[k]; const g = new THREE.BufferGeometry()
+		const p = b64(d.p, Int16Array); const pos = new Float32Array(p.length); for (let i = 0; i < p.length; i++) pos[i] = p[i] / 4096
+		const n = b64(d.n, Int8Array); const nor = new Float32Array(n.length); for (let i = 0; i < n.length; i++) nor[i] = n[i] / 127
+		g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(new THREE.BufferAttribute(b64(d.i, Uint16Array), 1))
+		g.computeBoundingSphere(); return g
+	})
+}
+export const DUDE_FACE = '#fffbe6'; export const DUDE_EYE = '#2b1b26'
+export const DUDE_TOP = 1.85 // top of the head
+// a joint (arm, leg or eye) of the dude: a group at its pivot holding that part
+function dudeJoint (p, k, c) { const [x, y, z] = DUDE[k].o; const g = grp(x, y, z, p); mesh(dudeGeo(k), c, 0, 0, 0, g); return g }
+// all the parts on `body`; returns the eyes, arms and legs for the animator
+export function dudeParts (body, color, { legs = true } = {}) {
+	mesh(dudeGeo('body'), color, 0, 0, 0, body); mesh(dudeGeo('face'), DUDE_FACE, 0, 0, 0, body)
+	const eyes = ['eyeL', 'eyeR'].map((k) => { const e = dudeJoint(body, k, DUDE_EYE); e.userData.s = 1; return e })
+	const arms = ['armL', 'armR'].map((k, i) => { const a = dudeJoint(body, k, color); a.rotation.z = (i ? 1 : -1) * 0.45; return a })
+	const lg = legs ? ['legL', 'legR'].map((k) => dudeJoint(body, k, color)) : []
+	return { eyes, arms, legs: lg }
+}
 // a bean: root > body (bob, squash, lean). Faces +z. userData drives the animator.
 export function bean (team, { hatKind = null, k = 0, scale = 1, legs = true } = {}) {
 	const root = new THREE.Group(); const body = grp(0, 0, 0, root)
 	const u = { team, name: team.name, color: team.color, body, legs: [], arms: [], eyes: [], mode: 'idle', seed: rand(9), kind: 'bean', wobX: 0, wobZ: 0 }
-	capsule(0.6, 0.42, team.color, 0, 1.02, 0, body)
-	const belly = sph(1, shade(team.color, 0.55), 0, 0.68, 0.32, body); belly.scale.set(0.4, 0.36, 0.3)
-	u.eyes.push(eye(body, -0.25, 1.34, 0.5, 1.2), eye(body, 0.25, 1.34, 0.5, 1.2))
-	torus(0.11, 0.032, '#3a1626', 0, 1.1, 0.6, body, Math.PI).rotation.z = Math.PI
-	;[-0.37, 0.37].forEach((x) => { const ch = sph(0.1, '#ff8fab', x, 1.12, 0.48, body); ch.scale.set(0.1, 0.07, 0.04) })
-	if (legs) [-1, 1].forEach((s) => u.legs.push(limb(body, s * 0.22, 0.45, 0, 0.28, LEG, 0.15)))
-	;[-1, 1].forEach((s) => { const a = limb(body, s * 0.52, 1.12, 0, 0.34, team.color, 0.12); a.rotation.z = s * 0.45; u.arms.push(a) })
-	const hk = hatKind || team.hat
-	const h = hk ? hat(hk, team, k) : null; if (h) { h.position.y = 1.78; body.add(h) } u.hat = h; u.hatSlot = { p: body, y: 1.78, s: 1 }
+	const parts = dudeParts(body, team.color, { legs }); u.eyes = parts.eyes; u.arms = parts.arms; u.legs = parts.legs
+	const hk = hatKind || team.hat; const hy = DUDE_TOP - 0.07; const hs = 0.9
+	const h = hk ? hat(hk, team, k) : null; if (h) { h.position.y = hy; h.scale.setScalar(hs); body.add(h) } u.hat = h; u.hatSlot = { p: body, y: hy, s: hs }
 	fuse(body, [...u.eyes, ...u.legs, ...u.arms, h])
 	root.scale.setScalar(scale); root.userData = u
 	return root

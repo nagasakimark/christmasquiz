@@ -1,18 +1,20 @@
 // Animals and vehicles for the races. Each is a character for the animator (body, legs, arms, eyes), with the team colour where it shows most.
-import { THREE, sph, box, cyl, cone, torus, capsule, grp, shade, rand, fuse, eye, limb, hat, bean } from './engine.js'
+import { THREE, sph, box, cyl, cone, torus, capsule, grp, shade, rand, fuse, eye, limb, hat, bean, dudeParts, DUDE_TOP } from './engine.js'
 
 function base (team, kind) { const root = new THREE.Group(); const body = grp(0, 0, 0, root); root.userData = { team, name: team.name, color: team.color, body, legs: [], arms: [], eyes: [], mode: 'idle', seed: rand(9), kind, wobX: 0, wobZ: 0 }; return root }
 const teamHat = (team) => (team.hat ? hat(team.hat, team) : null)
 const put = (h, p, y, s = 1) => { if (h) { h.position.y = y; h.scale.setScalar(s); p.add(h) } return h }
-// a little team-coloured rider: body capsule, eyes, arms and a hat
+// a little team-coloured rider: Mark's Bean Dude sitting down (no legs), arms out to the reins, and a hat
+const RIDER = 0.56 // dude size inside the rider group
 function rider (team, body, y, z, s = 1) {
-	const r = grp(0, y, z, body); r.scale.setScalar(s)
-	capsule(0.34, 0.28, team.color, 0, 0.3, 0, r)
-	const e = [eye(r, -0.14, 0.52, 0.28, 0.85), eye(r, 0.14, 0.52, 0.28, 0.85)]
-	const arms = [-1, 1].map((k) => { const a = limb(r, k * 0.3, 0.42, 0.05, 0.22, team.color, 0.08); a.rotation.z = k * 0.6; a.rotation.x = -0.9; return a })
-	const h = put(teamHat(team), r, 0.86, 0.85)
-	fuse(r, [...e, ...arms, h])
-	return { r, e, arms, h }
+	const r = grp(0, y - 0.2, z, body); r.scale.setScalar(s)
+	const d = grp(0, 0, 0, r); d.scale.setScalar(RIDER)
+	const { eyes: e, arms } = dudeParts(d, team.color, { legs: false })
+	arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * 0.35; a.rotation.x = -1.1 })
+	const hy = (DUDE_TOP - 0.07) * RIDER
+	const h = put(teamHat(team), r, hy, 0.62)
+	fuse(d, [...e, ...arms])
+	return { r, e, arms, h, hy }
 }
 export function pig (team, i = 0) {
 	const root = base(team, 'pig'); const u = root.userData; const b = u.body
@@ -25,7 +27,7 @@ export function pig (team, i = 0) {
 	torus(0.16, 0.05, dark, 0, 1, -1.02, b, 5)
 	box(0.95, 0.12, 0.85, team.color, 0, 1.38, -0.15, b, 0.05); box(0.97, 0.05, 0.87, '#ffffff', 0, 1.31, -0.15, b, 0.02)
 	;[[-0.35, 0.4], [0.35, 0.4], [-0.35, -0.55], [0.35, -0.55]].forEach(([x, z]) => u.legs.push(limb(b, x, 0.55, z, 0.22, pink, 0.17)))
-	const rd = rider(team, b, 1.42, -0.15, 0.95); u.rider = rd; u.hat = rd.h; u.hatSlot = { p: rd.r, y: 0.86, s: 0.85 }
+	const rd = rider(team, b, 1.42, -0.15, 0.95); u.rider = rd; u.hat = rd.h; u.hatSlot = { p: rd.r, y: rd.hy, s: 0.62 }
 	fuse(b, [...u.eyes, ...u.legs, rd.r])
 	return root
 }
@@ -41,7 +43,7 @@ export function horse (team, i = 0) {
 	for (let k = 0; k < 4; k++) sph(0.2 - k * 0.025, mane, 0, 1.12 - k * 0.2, -0.92 - k * 0.14, b)
 	box(0.9, 0.12, 0.68, team.color, 0, 1.46, -0.15, b, 0.05); box(0.92, 0.05, 0.7, '#ffffff', 0, 1.4, -0.15, b, 0.02)
 	;[[-0.27, 0.4], [0.27, 0.4], [-0.27, -0.55], [0.27, -0.55]].forEach(([x, z]) => { const l = limb(b, x, 0.72, z, 0.4, coat, 0.15); cyl(0.17, 0.19, 0.17, '#5a3a22', 0, -0.62, 0, l); u.legs.push(l) })
-	const rd = rider(team, b, 1.5, -0.2, 0.9); u.rider = rd; u.hat = rd.h; u.hatSlot = { p: rd.r, y: 0.86, s: 0.85 }
+	const rd = rider(team, b, 1.5, -0.2, 0.9); u.rider = rd; u.hat = rd.h; u.hatSlot = { p: rd.r, y: rd.hy, s: 0.62 }
 	fuse(b, [...u.eyes, ...u.legs, rd.r])
 	return root
 }
