@@ -137,6 +137,8 @@ sfx.chime = () => { [1568, 1976, 2349, 3136].forEach((f, i) => tone(f, 0.5, { ty
 sfx.bang = () => { noise(0.35, { freq: 2500, to: 300, type: 'lowpass', vol: 1 }); tone(140, 0.25, { type: 'square', to: 50, vol: 0.25 }) }
 sfx.hoho = () => { [0, 0.32, 0.64].forEach((d) => { tone(150, 0.26, { type: 'sawtooth', to: 120, vol: 0.09, delay: d }); noise(0.2, { freq: 500, type: 'lowpass', vol: 0.12, delay: d }) }) }
 sfx.icecrack = () => { for (let i = 0; i < 5; i++) noise(0.04, { freq: 3000 + i * 600, type: 'bandpass', q: 3, vol: 0.4, delay: i * 0.035 }); tone(1200, 0.2, { type: 'triangle', to: 300, vol: 0.08 }) }
+sfx.chug = () => { noise(0.16, { freq: 700, to: 180, type: 'lowpass', vol: 0.22 }) }
+sfx.whistle = () => { tone(880, 0.9, { type: 'sine', vol: 0.12 }); tone(1110, 0.9, { type: 'sine', vol: 0.1 }); tone(1320, 0.9, { type: 'triangle', vol: 0.05 }) }
 sfx.tick = (k = 0) => tone(450 + k * 90, 0.07, { type: 'triangle', vol: 0.12 })
 export function sfxVolume (v) { if (master) master.gain.value = v }
 
@@ -313,6 +315,8 @@ export function bean (team, { hatKind = null, k = 0, scale = 1, legs = true } = 
 // animate every character from its mode (called once a frame)
 export function animate (c, t) {
 	pose(c, t); const u = c.userData
+	// a game can pose the arms directly: u.armPose = [[x, z] or null for each arm]
+	if (u.armPose) u.armPose.forEach((p, i) => { if (p && u.arms[i]) u.arms[i].rotation.set(p[0], 0, p[1]) })
 	const hs = u.holds ? (u.holds = u.holds.filter((h) => h.prop.parent === h.parent)).filter((h) => h.prop.visible && u.mode !== 'rag') : []
 	for (const h of hs) { const [x, z] = h.pose(h.prop); u.arms[h.side].rotation.set(x, 0, z) }
 	if (u.chains) bendLimbs(u.chains)
