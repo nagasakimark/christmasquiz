@@ -138,7 +138,7 @@ export default {
 		const catchEdge = (p) => {
 			const s = Math.sign(p.b.position.z) || 1; const hx = clamp(p.b.position.x, -L / 2 + 0.4, L / 2 - 0.4)
 			const con = new CANNON.PointToPointConstraint(roofBody, V(hx, 0.3, s * W / 2), p.b, V(0, 0.95, 0), 400); world.addConstraint(con)
-			const lethal = isV(p); p.hang = { con, s, x: hx, t: 0, until: lethal ? 4.5 : rand(1.3, 2.6), lethal }; p.hungOnce = true; p.stun = 99; tally.hangs++; p.b.velocity.scale(0.35, p.b.velocity)
+			const lethal = isV(p); p.hang = { con, s, x: hx, t: 0, until: lethal ? 4.5 : rand(1.3, 2.6), lethal }; if (lethal) p.hungOnce = true; p.stun = 99; tally.hangs++; p.b.velocity.scale(0.35, p.b.velocity)
 			p.c.userData.armPose = ARMS.hang; sfx.boing(); S.status(`😱 ${jn(p.team)}が ぶらさがってる！`)
 			if (lethal) { const st = live().filter((o) => o !== p && !isV(o) && !o.hang && !o.grab).sort((a, b) => dist(a, p) - dist(b, p))[0]; if (st) st.stomp = p }
 		}
@@ -241,7 +241,8 @@ export default {
 				// over the side: catch the edge (or not, if it's your turn to go)
 				const z = Math.abs(p.b.position.z)
 				if (!p.hang && !p.heldBy.length && z > W / 2 + 0.05 && p.b.position.y > ROOF - 1.4 && p.b.position.y < ROOF + 3) {
-					if (!isV(p) || (!p.hungOnce && Math.random() < 0.45)) catchEdge(p)
+					if (!isV(p)) catchEdge(p)
+					else if (!p.hungOnce && !p.edgeTry) { p.edgeTry = true; if (Math.random() < 0.7) catchEdge(p) } // one go at grabbing the edge
 				}
 				if (p.hang) {
 					const hg = p.hang; hg.t += dt
