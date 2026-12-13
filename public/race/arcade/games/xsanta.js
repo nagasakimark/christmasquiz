@@ -39,8 +39,10 @@ export default {
 		box(0.45, 2.2, 0.3, '#ffffff', 0, 4.6, 0.45, bear, 0.12); cyl(1.75, 1.75, 0.3, '#ffffff', 0, 2.6, -0.9, bear, 28).scale.z = 0.7
 		;[-1, 1].forEach((s) => {
 			// thighs along the seat, shins and boots down in front of it
-			const th = capsule(0.62, 1.6, RED, s * 0.95, 2.95, 0.55, bear); th.rotation.x = Math.PI / 2
-			capsule(0.56, 1.1, RED, s * 0.95, 1.55, 1.95, bear); cyl(0.62, 0.62, 0.3, '#ffffff', s * 0.95, 0.95, 2.0, bear, 16)
+			// one even width all the way: thigh and shin meet in a round knee of the same size
+			const th = capsule(0.6, 2.45, RED, s * 0.95, 2.95, 0.725, bear); th.rotation.x = Math.PI / 2
+			sph(0.6, RED, s * 0.95, 2.95, 1.95, bear)
+			capsule(0.6, 1.95, RED, s * 0.95, 1.975, 1.95, bear); cyl(0.66, 0.66, 0.3, '#ffffff', s * 0.95, 0.95, 1.95, bear, 16)
 			box(1.2, 0.8, 1.8, '#1b1b2a', s * 0.95, 0.4, 2.3, bear, 0.35)
 			// arms resting on the armrests, mittens on the ends
 			const up = capsule(0.5, 1.1, RED, s * 2.45, 4.55, -0.7, bear); up.rotation.z = s * 0.75

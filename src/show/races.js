@@ -21,7 +21,28 @@ export const RACES = [
 
 // our own 3D arcade games: one page, many games (public/race/arcade)
 const arcade = (game, name, emoji, kind) => ({ dir: 'arcade', game, name, emoji, kind, arcade: true })
+// the Christmas versions are the ones on the wheel; the originals stay here (and in public/race/arcade) for later
 export const ARCADE = [
+	arcade('xreindeer', 'Reindeer Race', '🦌', 'race'),
+	arcade('xpenguin', 'Penguin Slide', '🐧', 'race'),
+	arcade('xsledge', 'Sledge Run', '🛷', 'race'),
+	arcade('xelf', 'Workshop Crossing', '🚂', 'race'),
+	arcade('xtoyrun', 'Toy Factory Run', '🎁', 'race'),
+	arcade('xsleigh', 'Sleigh Flight', '🛷', 'race'),
+	arcade('xpresent', 'Present Pop', '🎁', 'pick'),
+	arcade('xcatapult', 'Snowy Catapult', '☃️', 'pick'),
+	arcade('xpinata', 'Christmas Piñata', '🪅', 'pick'),
+	arcade('xgrabber', "Santa's Toy Grabber", '🧸', 'pick'),
+	arcade('xcat', 'Christmas Cat', '🐈', 'knockout'),
+	arcade('xcanes', 'Candy Cane Battle', '🍭', 'knockout'),
+	arcade('xice', 'Thin Ice', '🧊', 'knockout'),
+	arcade('xsnowball', 'Snowball Village', '🏘️', 'knockout'),
+	arcade('xsnowfight', 'Snowball Fight', '❄️', 'knockout'),
+	arcade('xsanta', "Don't Wake Santa", '🎅', 'knockout'),
+	arcade('xsleds', 'Bumper Sleds', '⛸️', 'knockout'),
+	arcade('xexpress', 'Christmas Express', '🚂', 'knockout')
+]
+export const ARCADE_CLASSIC = [
 	arcade('pig', 'Pig Derby', '🐷', 'race'),
 	arcade('duck', 'Duck River', '🦆', 'race'),
 	arcade('horse', 'Horse Race', '🏇', 'race'),
