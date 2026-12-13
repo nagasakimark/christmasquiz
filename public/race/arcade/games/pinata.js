@@ -1,5 +1,5 @@
 // Piñata: everyone takes a swing. Hardest hit wins the candy.
-import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, flatDisc, tree, cloud, balloon, bunting, eye, sfx, PAL, jn } from '../engine.js'
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, flatDisc, tree, cloud, balloon, bunting, eye, sfx, PAL, jn, hold } from '../engine.js'
 
 export default {
 	title: 'Piñata', emoji: '🪅',
@@ -58,6 +58,7 @@ export default {
 			// a striped bat in hand
 			const bat = grp(0.6, 1.15, 0.25, u.body); const stick = grp(0, 0, 0, bat); capsule(0.17, 0.9, '#ffd23f', 0, 0.5, 0, stick); for (const y of [0.25, 0.55, 0.85]) torus(0.18, 0.06, '#ff3b81', 0, y, 0, stick).rotation.x = Math.PI / 2
 			bat.rotation.z = 0.5
+			hold(c, bat, 1, (b) => [-0.35, 1.4 + (b.rotation.z + 1.2) * 0.32]) // the arm follows the bat round
 			u.mode = 'run'; c.rotation.y = Math.PI / 2; await S.hop(c, v3(-3.7, 0, -0.6), 1.5, 0.7); u.mode = 'idle'; c.rotation.y = 1.1
 			// wind up: the harder the hit, the longer the wind-up
 			await S.anim(0.5 + K * 0.5, (q) => { bat.rotation.z = 0.5 + q * (1.4 + K) ; u.wobZ = Math.sin(q * 20) * 0.1 * K })

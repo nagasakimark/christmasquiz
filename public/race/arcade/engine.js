@@ -236,23 +236,27 @@ function dudeJoint (p, k, c) { const [x, y, z] = DUDE[k].o; const g = grp(x, y, 
 // bendLimbs() turns the bones to match. Each arm has a shoulder bone and an upper-arm bone that share the turn, which
 // keeps the shoulder round instead of pinched.
 const ARM_SHARE = [0.65, 0.35]
+const HAND = 0.72 // from the upper-arm bone to the middle of the hand
 function dudeSkin (body, color) {
 	const B = DUDE.bones; const root = new THREE.Bone(); body.add(root); const bones = [root]; const chains = []
 	for (const k of ['armL', 'armR']) {
 		const [p0, p1] = B[k]; const b0 = new THREE.Bone(); b0.position.set(...p0); body.add(b0)
 		const b1 = new THREE.Bone(); b1.position.set(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]); b0.add(b1); bones.push(b0, b1)
-		chains.push({ ctrl: new THREE.Object3D(), bones: [b0, b1], down: k === 'armL' ? Math.PI / 2 : -Math.PI / 2 })
+		const hand = new THREE.Object3D(); hand.position.set(k === 'armL' ? -HAND : HAND, 0, 0); b1.add(hand)
+		chains.push({ ctrl: new THREE.Object3D(), bones: [b0, b1], down: k === 'armL' ? Math.PI / 2 : -Math.PI / 2, hand })
 	}
 	for (const k of ['legL', 'legR']) { const b = new THREE.Bone(); b.position.set(...B[k]); body.add(b); bones.push(b); chains.push({ ctrl: new THREE.Object3D(), bones: [b], down: 0 }) }
 	const m = new THREE.SkinnedMesh(dudeGeo('body'), mat(color)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; body.add(m)
 	body.updateWorldMatrix(true, true); m.bind(new THREE.Skeleton(bones))
 	return chains
 }
+const _q = new THREE.Quaternion(); const _qz = new THREE.Quaternion(); const _zAxis = new THREE.Vector3(0, 0, 1)
 export function bendLimbs (chains) {
 	for (const ch of chains) {
 		const r = ch.ctrl.rotation
 		if (ch.bones.length === 1) { ch.bones[0].rotation.copy(r); ch.bones[0].scale.setScalar(ch.hide ? 0.01 : 1); continue }
-		ch.bones.forEach((b, i) => { const k = ARM_SHARE[i]; b.rotation.set(r.x * k, r.y * k, (r.z + ch.down) * k) })
+		// the whole turn (the pose, after the arm comes down from the model's T-pose) as one rotation, shared between the bones
+		_q.setFromEuler(r).multiply(_qz.setFromAxisAngle(_zAxis, ch.down)); ch.bones.forEach((b, i) => { b.quaternion.identity().slerp(_q, ARM_SHARE[i]) })
 	}
 }
 // all the parts on `body`; returns the eyes, arms and legs for the animator (arms and legs are the bend controls).
@@ -264,13 +268,13 @@ export function dudeParts (body, color, { legs = true, arms: ap = [0, 0.45] } = 
 	if (!legs) { chains[2].hide = chains[3].hide = true }
 	bendLimbs(chains)
 	const c = chains.map((ch) => ch.ctrl)
-	return { eyes, arms: c.slice(0, 2), legs: legs ? c.slice(2) : [], chains }
+	return { eyes, arms: c.slice(0, 2), legs: legs ? c.slice(2) : [], chains, hands: [chains[0].hand, chains[1].hand] }
 }
 // a bean: root > body (bob, squash, lean). Faces +z. userData drives the animator.
 export function bean (team, { hatKind = null, k = 0, scale = 1, legs = true } = {}) {
 	const root = new THREE.Group(); const body = grp(0, 0, 0, root)
 	const u = { team, name: team.name, color: team.color, body, legs: [], arms: [], eyes: [], mode: 'idle', seed: rand(9), kind: 'bean', wobX: 0, wobZ: 0 }
-	const parts = dudeParts(body, team.color, { legs }); u.eyes = parts.eyes; u.arms = parts.arms; u.legs = parts.legs; u.chains = parts.chains
+	const parts = dudeParts(body, team.color, { legs }); u.eyes = parts.eyes; u.arms = parts.arms; u.legs = parts.legs; u.chains = parts.chains; u.hands = parts.hands
 	const hk = hatKind || team.hat; const hy = DUDE_TOP - 0.07; const hs = 0.9
 	const h = hk ? hat(hk, team, k) : null; if (h) { h.position.y = hy; h.scale.setScalar(hs); body.add(h) } u.hat = h; u.hatSlot = { p: body, y: hy, s: hs }
 	fuse(body, [...u.eyes, ...u.legs, ...u.arms, h])
@@ -278,7 +282,18 @@ export function bean (team, { hatKind = null, k = 0, scale = 1, legs = true } = 
 	return root
 }
 // animate every character from its mode (called once a frame)
-export function animate (c, t) { pose(c, t); if (c.userData.chains) bendLimbs(c.userData.chains) }
+export function animate (c, t) {
+	pose(c, t); const u = c.userData
+	const hs = u.holds ? (u.holds = u.holds.filter((h) => h.prop.parent === h.parent)).filter((h) => h.prop.visible && u.mode !== 'rag') : []
+	for (const h of hs) { const [x, z] = h.pose(h.prop); u.arms[h.side].rotation.set(x, 0, z) }
+	if (u.chains) bendLimbs(u.chains)
+	if (hs.length) { u.body.updateWorldMatrix(true, true); for (const h of hs) { h.hand.getWorldPosition(_hand); h.prop.position.copy(h.parent.worldToLocal(_hand)) } }
+}
+// put a prop (a group on the character's body, its origin at the grip) in a hand: every frame the grip goes to the
+// hand, and the arm is posed from the prop by pose(prop) -> [arm x, arm z] (measured as for the animator).
+// side 1 is the arm on +x. The prop's own rotation is still the game's; removing the prop from the body lets go.
+const _hand = new THREE.Vector3()
+export function hold (c, prop, side, pose) { const u = c.userData; if (!u.hands) return; (u.holds ||= []).push({ prop, side, pose, hand: u.hands[side], parent: prop.parent }) }
 function pose (c, t) {
 	const u = c.userData; if (u.rigid || !u.body) return
 	const n = t + u.seed; const b = u.body

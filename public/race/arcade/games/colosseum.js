@@ -1,5 +1,5 @@
 // Colosseum: silly weapons, health bars, potions, and sometimes a lion.
-import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, flatDisc, eye, sfx, victims, rounds, disc, PAL, jn } from '../engine.js'
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, flatDisc, eye, sfx, victims, rounds, disc, PAL, jn, hold } from '../engine.js'
 import { crowd } from '../lanerace.js'
 
 export default {
@@ -28,7 +28,9 @@ export default {
 		const pos = shuffle(disc(n, R - 1.5))
 		const F = teams.map((team, i) => {
 			const c = S.char(team); c.position.copy(pos[i]); c.rotation.y = Math.atan2(-c.position.x, -c.position.z)
-			const stick = grp(0.65, 0.9, 0.15, c.userData.body); capsule(0.12, 1.4, '#a97142', 0, 0.8, 0, stick); sph(0.26, PAL[(i + 3) % PAL.length], 0, 1.65, 0, stick); stick.rotation.x = -0.35; stick.rotation.z = -0.2
+			const stick = grp(0.65, 0.9, 0.15, c.userData.body); capsule(0.12, 1.4, '#a97142', 0, 0.5, 0, stick); sph(0.26, PAL[(i + 3) % PAL.length], 0, 1.35, 0, stick); stick.rotation.x = -0.35; stick.rotation.z = -0.2
+			// held in the hand: the arm lifts for the wind-up and comes down with the hit
+			hold(c, stick, 1, (st) => { const sx = st.rotation.x; return [sx < -0.35 ? -0.6 + (sx + 0.35) * 1.33 : -0.6 - (sx + 0.35) * 0.28, 0.25] })
 			const tg = S.tagOf(team); const bar = document.createElement('i'); bar.className = 'hp'; bar.innerHTML = '<b></b>'; tg.d.appendChild(bar)
 			return { team, c, stick, bar, hp: 100, cool: rand(0.5, 1.5), swing: 0, k: v3(), foe: null, mind: 0, out: false, floor: 12 }
 		})
