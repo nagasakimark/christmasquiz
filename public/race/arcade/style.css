@@ -15,7 +15,7 @@ canvas { display: block; position: fixed; inset: 0; }
 #hud .chip.out { opacity: .55; filter: grayscale(.55); }
 #hud .chip.out span { text-decoration: line-through; text-decoration-thickness: .12em; }
 @keyframes chipPop { from { transform: scale(1.35); } to { transform: scale(1); } }
-#hud .status { position: absolute; left: 50%; bottom: calc(var(--u) * 1.6); transform: translateX(-50%); padding: .35em 1.2em; border-radius: 99em; background: #2a2150; color: #fff; font: 700 calc(var(--u) * 2.3) 'Fredoka', sans-serif; white-space: nowrap; box-shadow: 0 .15em 0 rgba(0,0,0,.3); }
+#hud .status { position: absolute; left: 50%; bottom: calc(var(--u) * 1); transform: translateX(-50%); padding: .3em 1.1em; border-radius: 99em; background: rgba(42,33,80,.86); color: #fff; font: 700 calc(var(--u) * 2.3) 'Fredoka', sans-serif; white-space: nowrap; box-shadow: 0 .15em 0 rgba(0,0,0,.3); }
 #hud .status:empty { display: none; }
 #hud .status.pop { animation: stPop .35s cubic-bezier(.2,1.8,.4,1); }
 @keyframes stPop { from { transform: translateX(-50%) scale(1.15); } to { transform: translateX(-50%) scale(1); } }

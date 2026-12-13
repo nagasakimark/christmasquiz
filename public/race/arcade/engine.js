@@ -369,10 +369,13 @@ export class Stage {
 		const dir = v3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
 		const f = dir.clone().negate(); const r = v3().crossVectors(f, v3(0, 1, 0)).normalize(); const up = v3().crossVectors(r, f)
 		const tv = Math.tan(this.camera.fov * Math.PI / 360); const th = tv * this.camera.aspect
+		// keep the players in the clear band between the top bar and the message at the bottom
+		const B = 0.14; const T = 0.07; const tvc = tv * (1 - B - T)
 		let d = min
-		for (const p of pts) { const q = p.clone().sub(c); const x = Math.abs(q.dot(r)) * pad; const y = Math.abs(q.dot(up)) * pad; const z = q.dot(f); d = Math.max(d, x / th - z, y / tv - z) }
-		const pos = c.clone().addScaledVector(dir, d)
-		snap ? this.snapCam(pos, c) : this.cam(pos, c, rate)
+		for (const p of pts) { const q = p.clone().sub(c); const x = Math.abs(q.dot(r)) * pad; const y = Math.abs(q.dot(up)) * pad; const z = q.dot(f); d = Math.max(d, x / th - z, y / tvc - z) }
+		const sh = up.clone().multiplyScalar(-d * tv * (B - T)) // aim a little low, so the group sits a little high
+		const pos = c.clone().addScaledVector(dir, d).add(sh); const look = c.clone().add(sh)
+		snap ? this.snapCam(pos, look) : this.cam(pos, look, rate)
 	}
 	add (...o) { o.forEach((x) => this.scene.add(x)); return o[0] }
 	deco (...o) { if (!this.decoG) { this.decoG = new THREE.Group(); this.scene.add(this.decoG) } o.forEach((x) => this.decoG.add(x)); this.decoDirty = true; return o[0] }
