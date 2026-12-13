@@ -99,7 +99,7 @@ export default function CoverShapeEditor ({ imageFile, shapes, onChange }) {
 							<button type="button" onClick={reroll} className="rr-link">🎲 New wrapping</button>
 							<button type="button" onClick={remove} className="rr-link !text-th-badl">Remove this present</button>
 						</>}
-						<span className="cs-tip">{selShape ? 'Drag it to move · drag a yellow dot to reshape · drag a ＋ to add a corner' : 'Click a present to select it.'}</span>
+						<span className="cs-tip">{selShape ? 'Drag it to move · drag a yellow dot to reshape · drag a ＋ to add a corner' : shapes.length ? 'Click a present to select it.' : 'No presents yet, so students will see the whole picture. Add a present, or draw your own shape.'}</span>
 					</>}
 			</div>
 			<div ref={boxRef} className="relative w-full select-none rounded overflow-hidden border border-gray-600 bg-black touch-none" onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={click} style={{ cursor: draft ? 'crosshair' : 'default' }}>

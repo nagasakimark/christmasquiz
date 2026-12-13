@@ -257,3 +257,11 @@ body.in-editor [aria-hidden="true"] > .th-particle, body.in-editor .th-corner { 
 .ff-foot .ff-prev { margin: 0; flex: 1; }
 .ed .ed-ans { flex-wrap: wrap; }
 .ed .ed-ans .ff { flex: 1 1 12rem; }
+/* movie question: 1. frame from the clip, 2. presents */
+.q-frame { gap: 14px; }
+.q-stepline { display: flex; gap: 12px; align-items: flex-start; }
+.q-stepline .n { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #d62839; color: #fff; font-weight: 800; display: grid; place-items: center; box-shadow: 0 2px 0 #8f1424; }
+.q-stepline b { display: block; font-size: 16px; } .q-stepline small { display: block; color: rgb(58 31 20 / .7); font-size: 14px; }
+.q-stepline.dim { opacity: .55; }
+.q-stepline.sep { border-top: 2px dashed rgb(120 70 30 / .25); padding-top: 12px; }
+.q-wait { font-size: 14px; color: rgb(58 31 20 / .6); margin: 0 0 0 42px; }

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 
 // Lets the teacher scrub the movie's clip and grab the current frame as a JPEG File.
-export default function FramePicker ({ video, onPick, label = '🎞 Pick a frame from the video' }) {
-	const [open, setOpen] = useState(false)
+// inline: the player is shown straight away (no open button), with Cancel if onCancel is given.
+export default function FramePicker ({ video, onPick, label = '🎞 Pick a frame from the video', inline = false, onCancel = null }) {
+	const [isOpen, setOpen] = useState(false)
+	const open = inline || isOpen
 	const [url, setUrl] = useState(null)
 	const videoRef = useRef(null)
 
@@ -44,25 +46,29 @@ export default function FramePicker ({ video, onPick, label = '🎞 Pick a frame
 		c.toBlob((b) => {
 			if (!b) return
 			onPick(new File([b], `frame_${v.currentTime.toFixed(2)}s.jpg`, { type: 'image/jpeg' }))
-			setOpen(false)
+			if (!inline) setOpen(false)
 		}, 'image/jpeg', 0.92)
 	}
 
 	const btn = 'px-3 py-1 rounded text-xs font-bold bg-th-panel2 hover:bg-white/20 text-th-ink'
 	return (
 		<div className="mt-2">
-			<button type="button" onClick={() => setOpen(!open)} className="text-sm text-th-soft hover:underline font-bold">
-				{open ? 'Close video' : label}
-			</button>
+			{!inline && (
+				<button type="button" onClick={() => setOpen(!open)} className="text-sm text-th-soft hover:underline font-bold">
+					{open ? 'Close video' : label}
+				</button>
+			)}
 			{open && url && (
 				<div className="mt-2 bg-black/30 p-2 rounded-lg">
-					<video ref={videoRef} src={url} controls preload="auto" className="w-full rounded max-h-64 bg-black" />
+					<video ref={videoRef} src={url} controls preload="auto" className={`w-full rounded bg-black ${inline ? 'max-h-80' : 'max-h-64'}`} />
 					<div className="flex flex-wrap gap-2 mt-2">
 						<button type="button" onClick={() => step(-1)} className={btn}>◀◀ 1s</button>
 						<button type="button" onClick={() => step(-0.04)} className={btn}>◀ Frame</button>
 						<button type="button" onClick={() => step(0.04)} className={btn}>Frame ▶</button>
 						<button type="button" onClick={() => step(1)} className={btn}>1s ▶▶</button>
-						<button type="button" onClick={grab} className="px-3 py-1 rounded text-xs font-black bg-th-ok hover:bg-th-okl text-th-onok ml-auto">Use this frame</button>
+						<span className="ml-auto" />
+						{onCancel && <button type="button" onClick={onCancel} className={btn}>Cancel</button>}
+						<button type="button" onClick={grab} className={inline ? 'q-btn on' : 'px-3 py-1 rounded text-xs font-black bg-th-ok hover:bg-th-okl text-th-onok'}>✔ Use this frame</button>
 					</div>
 				</div>
 			)}

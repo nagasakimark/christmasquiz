@@ -1,3 +1,4 @@
+import { kindOn } from '@/helpers/features'
 // The Christmas quiz file.
 // quiz.json = { type: 'christmas-quiz', version: 2, title, theme, items: [ ...rounds ] }
 // Each round ("item") is one of:
@@ -26,7 +27,7 @@ export function normalizeQuiz (quizData) {
 	return {
 		title: quizData.title || 'The Christmas Quiz',
 		theme: quizData.theme,
-		items: items.map((it) => (it.kind === 'standing' && it.words ? { ...it, questions: [{ id: it.id }] } : it)).filter((it) => KINDS[it.kind] && Array.isArray(it.questions) && it.questions.length)
+		items: items.map((it) => (it.kind === 'standing' && it.words ? { ...it, questions: [{ id: it.id }] } : it)).filter((it) => KINDS[it.kind] && kindOn(it.kind) && Array.isArray(it.questions) && it.questions.length)
 	}
 }
 

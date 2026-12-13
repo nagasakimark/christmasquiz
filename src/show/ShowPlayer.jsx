@@ -16,6 +16,7 @@ import { keepFile, keptFile, saveGame, savedGame } from './save'
 import { sfx, soundOn, setSoundOn } from './sfx'
 import Roulette from './Roulette'
 import { bgm } from './bgm'
+import { ROUND_KINDS } from '@/helpers/features'
 
 const TEAM_COLORS = ['#e0283f', '#2b6fd6', '#1fa463', '#f08a00', '#8e3bd1', '#e6b400', '#e83fb0', '#12b5d6', '#8a5a3c', '#5f6f86']
 const TEAM_NAMES = ['Red', 'Blue', 'Green', 'Orange', 'Purple', 'Yellow', 'Pink', 'Light Blue', 'Brown', 'Gray']
@@ -25,7 +26,7 @@ const SESSION = 'cqSession'
 const MODES = [
 	['order', '📋 In my order', 'Rounds play one after another, from the top of the list below to the bottom. Use ▲ ▼ to change the order. There are no presents to pick.'],
 	['turns', '🔁 Presents, types take turns', 'Each round is a present. Only one type is shown at a time, and the types take turns (for example Movie, then Trivia, then Music). The class picks which present of that type to open.'],
-	['board', '🎁 Any present', 'Each round is a present, and they are all on screen together. The class picks any present, in any order. Each present shows what type it is.'],
+	['board', '🎁 Any present', 'Each round is a present, and they are all on screen together. The class picks any present, in any order.'],
 	['mystery', '❓ Mystery mix', 'Like Any present, but the presents are shuffled and only numbered, so nobody knows what is inside until it is opened.']
 ]
 const SPLITS = [
@@ -324,6 +325,7 @@ export default function ShowPlayer () {
 		</div>
 	)
 	const kind = item ? KINDS[item.kind] : null
+	const kindsIn = quiz ? new Set(quiz.items.map((it) => it.kind)).size : 0 // round types in this quiz
 	// quiet Christmas music for the transitions and while students think; never over songs, clips or races
 	const songItem = item && ['music', 'standing'].includes(item.kind)
 	const musicPhase = ['setup', 'opening', 'board', 'intro', 'rules', 'poster', 'mark', 'standings', 'final'].includes(phase) || (['question', 'results', 'gifts'].includes(phase) && !songItem) || (phase === 'racing' && (race?.dir === 'beyblade' || race?.arcade))
@@ -363,7 +365,7 @@ export default function ShowPlayer () {
 						<img src={bp('/img/present.webp')} alt="" style={{ height: '13vh' }} />
 						<div className="h">Open your quiz</div>
 						<label className="btn big red">📂 Choose quiz file (.zip)<input type="file" accept=".zip" hidden onChange={onFile} /></label>
-						<button className="btn ghost sm" onClick={onDemo}>▶ Try the demo quiz</button>
+						{ROUND_KINDS.some((k) => k !== 'movie') && <button className="btn ghost sm" onClick={onDemo}>▶ Try the demo quiz</button>}
 						{loadErr && <div style={{ color: '#ffb3bd', fontWeight: 700 }}>{loadErr}</div>}
 					</div>
 					{saved && <button className="btn green sm carry a-zoom" onClick={resume}>↩ Carry on the last game: {saved.quiz.title}</button>}
@@ -399,10 +401,10 @@ export default function ShowPlayer () {
 						<div className="panel card a-right">
 							<div className="h">📋 Rounds</div>
 							<div className="seg">
-								{MODES.map(([m, l, text]) => <button key={m} className={mode === m ? 'on' : ''} aria-describedby="mode-help" {...hover(text)} onClick={() => setMode(m)}>{l}</button>)}
+								{MODES.filter(([m]) => m !== 'turns' || kindsIn > 1).map(([m, l, text]) => <button key={m} className={mode === m ? 'on' : ''} aria-describedby="mode-help" {...hover(text)} onClick={() => setMode(m)}>{l}</button>)}
 							</div>
 							<div className="mode-help-at">{hint && <p role="tooltip" id="mode-help" className="mode-help">{hint}</p>}</div>
-							<div className="seg" style={{ alignItems: 'center' }}>
+							{kindsIn > 1 && <div className="seg" style={{ alignItems: 'center' }}>
 								<span className="small">{mode === 'turns' ? 'Turn order (tap to include, ◀ moves earlier):' : 'Include:'}</span>
 								{turnOrder.filter((k) => quiz.items.some((it) => it.kind === k)).map((k, pos, list) => (
 									<span key={k} style={{ display: 'inline-flex', gap: 2 }}>
@@ -410,8 +412,8 @@ export default function ShowPlayer () {
 										<button className={off[k] ? '' : 'on'} onClick={() => setOff((o) => ({ ...o, [k]: !o[k] }))}>{KINDS[k].emoji} {KINDS[k].label}</button>
 									</span>
 								))}
-							</div>
-							{mode === 'mystery' && (
+							</div>}
+							{mode === 'mystery' && quiz.items.some((it) => it.kind === 'trivia' || it.kind === 'tf') && (
 								<div className="seg">
 									{SPLITS.map(([v, l, text]) => <button key={l} className={single === v ? 'on' : ''} aria-describedby="mode-help" {...hover(text)} onClick={() => setSingle(v)}>{l}</button>)}
 								</div>

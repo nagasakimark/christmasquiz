@@ -203,7 +203,12 @@ export function validate (movies) {
 		if (!m.video) add('error', i, null, 'Needs a video clip.')
 		if (!m.poster) add('error', i, null, 'Needs a poster (the picture shown when the answer is revealed).')
 		if (!m.coveredImageBlurred && !m.coveredImage) add('error', i, null, 'Needs a cover image, or switch to the blurred poster.')
-		m.questions.forEach((q, j) => checkQ(i, j, q))
+		m.questions.forEach((q, j) => {
+			checkQ(i, j, q)
+			// the usual movie question: a frame from the clip with presents hiding the answer
+			if (!q.image) add('warn', i, j, 'No picture yet. Choose a frame from the clip for this question.')
+			else if (!(q.coverShapes && q.coverShapes.length) && !q.coverShape) add('warn', i, j, 'No presents on the picture, so students will see all of it.')
+		})
 	})
 	return out
 }

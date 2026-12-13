@@ -10,6 +10,7 @@ import ThemePicker from '@/themes/ThemePicker'
 import { useTheme } from '@/themes/useTheme'
 import { isTheme } from '@/themes/themes'
 import { MusicCard, MusicQuestions, SongPicker } from './MusicEditor'
+import { kindOn, onlyMovies } from '@/helpers/features'
 import {
 	MAX_MOVIES, newMovie, newQuestion, newTrivia, newTf, toStanding, newTfQuestion, titleFromFilename, formatBytes, grabFrame,
 	loadQuizForEditing, validate, buildQuizZip, saveDraft, loadDraft, clearDraft
@@ -91,7 +92,7 @@ function StepGuide ({ n, title, steps, children }) {
 function StepStart ({ title, setTitle, theme, setTheme, draft, onResume, onOpen, onNew, busy }) {
 	return (
 		<div className="grid gap-5">
-			<StepGuide n={1} title="Let's make a quiz!" steps={['Name your quiz', 'Add rounds', 'Write questions', 'Save the file']}>You can mix movie clips, songs, trivia and True or False rounds. Start a new quiz below, or open one you saved before.</StepGuide>
+			<StepGuide n={1} title="Let's make a quiz!" steps={['Name your quiz', 'Add rounds', 'Write questions', 'Save the file']}>{onlyMovies ? 'Each round is a movie clip. Students answer questions about a picture from the clip, with presents hiding the answer.' : 'You can mix movie clips, songs, trivia and True or False rounds.'} Start a new quiz below, or open one you saved before.</StepGuide>
 			<div className={card}>
 				<label className={label} htmlFor="quiz-title">Quiz name</label>
 				<input id="quiz-title" className={input} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. The Big Christmas Quiz 2026" />
@@ -119,7 +120,7 @@ function StepStart ({ title, setTitle, theme, setTheme, draft, onResume, onOpen,
 					<div className="ic">↩️</div>
 					<div className="font-bold text-xl">Continue where I left off</div>
 					<div className="text-white/60">
-						{draft ? `${draft.title || 'Untitled quiz'} · ${draft.movies.length} round${draft.movies.length === 1 ? '' : 's'} · saved ${new Date(draft.savedAt).toLocaleString()}` : 'No automatic draft yet'}
+						{draft ? `${draft.title || 'Untitled quiz'} · ${draft.movies.filter((m) => kindOn(m.kind)).length} round${draft.movies.filter((m) => kindOn(m.kind)).length === 1 ? '' : 's'} · saved ${new Date(draft.savedAt).toLocaleString()}` : 'No automatic draft yet'}
 					</div>
 				</button>
 			</div>
@@ -210,8 +211,8 @@ function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, addTf, pic
 	const tile = `${card} ed-tile text-left ${full ? 'opacity-50 pointer-events-none' : ''}`
 	return (
 		<div className="grid gap-4">
-			<StepGuide n={2} title="Add your rounds" steps={['Click a round type to add it', 'Give it a name', 'Drag ⋮⋮ to put rounds in order']}>A round is one movie clip, one song, or one set of questions. You write the questions in the next step.</StepGuide>
-			<div className="grid sm:grid-cols-3 gap-4">
+			<StepGuide n={2} title="Add your rounds" steps={onlyMovies ? ['Add your movie clips', 'Check each movie\'s name', 'Drag ⋮⋮ to put rounds in order'] : ['Click a round type to add it', 'Give it a name', 'Drag ⋮⋮ to put rounds in order']}>{onlyMovies ? 'One movie clip is one round. You write the questions in the next step.' : 'A round is one movie clip, one song, or one set of questions. You write the questions in the next step.'}</StepGuide>
+			<div className={`grid gap-4 ${onlyMovies ? '' : 'sm:grid-cols-3'}`}>
 				<div
 					onDragOver={(e) => { e.preventDefault(); setOver(true) }}
 					onDragLeave={() => setOver(false)}
@@ -224,30 +225,30 @@ function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, addTf, pic
 					<div className="text-sm text-white/60">{preparing ? 'Getting posters ready…' : 'Drop video clips here or click. One clip = one round.'}</div>
 					<input ref={pick} type="file" accept="video/*" multiple className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
 				</div>
-				<button type="button" onClick={pickSong} className={tile} style={{ '--k': '#1fa463' }}>
+				{kindOn('music') && <button type="button" onClick={pickSong} className={tile} style={{ '--k': '#1fa463' }}>
 					<div className="ic">🎵</div>
 					<div className="font-bold text-lg">A song</div>
 					<div className="text-sm text-white/60">Upload a video with subtitles. Karaoke lyrics, students fill in missing words.</div>
-				</button>
-				<button type="button" onClick={addTrivia} className={tile} style={{ '--k': '#2b6fd6' }}>
+				</button>}
+				{kindOn('trivia') && <button type="button" onClick={addTrivia} className={tile} style={{ '--k': '#2b6fd6' }}>
 					<div className="ic">❓</div>
 					<div className="font-bold text-lg">Trivia round</div>
 					<div className="text-sm text-white/60">Quiz questions on a topic, with optional pictures.</div>
-				</button>
-				<button type="button" onClick={addTf} className={tile} style={{ '--k': '#8a3fb0' }}>
+				</button>}
+				{kindOn('tf') && <button type="button" onClick={addTf} className={tile} style={{ '--k': '#8a3fb0' }}>
 					<div className="ic">⭕</div>
 					<div className="font-bold text-lg">True or False</div>
 					<div className="text-sm text-white/60">Students decide if each sentence is true or false.</div>
-				</button>
-				<button type="button" onClick={pickStanding} className={tile} style={{ '--k': '#0e8a8a' }}>
+				</button>}
+				{kindOn('standing') && <button type="button" onClick={pickStanding} className={tile} style={{ '--k': '#0e8a8a' }}>
 					<div className="ic">🧍</div>
 					<div className="font-bold text-lg">Last one standing</div>
 					<div className="text-sm text-white/60">Teams sit down when their word is sung. Last team standing wins.</div>
-				</button>
+				</button>}
 			</div>
 			{full && <p className="font-bold">Maximum {MAX_MOVIES} rounds.</p>}
 
-			{movies.length === 0 && <div className={`${card} ed-empty`}><div className="big">🎁</div><div className="font-semibold text-lg">No rounds yet</div><div>Pick a round type above to get started.</div></div>}
+			{movies.length === 0 && <div className={`${card} ed-empty`}><div className="big">🎁</div><div className="font-semibold text-lg">No rounds yet</div><div>{onlyMovies ? 'Add a movie clip above to get started.' : 'Pick a round type above to get started.'}</div></div>}
 			{movies.length > 0 && <h2 className="ed-title text-2xl text-th-primary -mb-1">Your running order</h2>}
 			{movies.map((m, i) => {
 				const problems = issues.filter((x) => x.level === 'error' && x.movie === i && x.question === null && !x.text.startsWith('Needs at least one question'))
@@ -262,8 +263,40 @@ function StepMovies ({ movies, issues, addFiles, addBlank, addTrivia, addTf, pic
 }
 
 // ---------- step 3: questions ----------
+// A movie question: a frame from the clip (step 1), with presents covering the answer (step 2).
+// This is the normal way to make a question, so both steps are always open.
+const firstPresent = () => [newShape(rectPoly(30, 25, 40, 40))]
+function MovieFrame ({ q, movie, shapes, patch }) {
+	const [picking, setPicking] = useState(!q.image)
+	const picInput = useRef(null)
+	const use = (f) => { patch({ image: f, coverShapes: shapes.length ? shapes : firstPresent(), coverShape: null }); setPicking(false) }
+	return (
+		<div className="q-pic q-frame">
+			<div className="q-stepline"><span className="n">1</span><span><b>🎞 Choose a frame from the clip</b><small>{movie.video ? 'Play the clip or step through it, then press “Use this frame”. Students will see this picture.' : 'This movie has no clip yet, so upload a picture instead (or add the clip on the Rounds page).'}</small></span></div>
+			{q.image && !picking && (
+				<div className="q-pic-body">
+					<div className="q-pic-thumb"><Thumb file={q.image} className="w-full h-full" /></div>
+					<div className="q-pic-actions">
+						{movie.video && <button type="button" className="q-btn" onClick={() => setPicking(true)}>🎞 Choose a different frame</button>}
+						<button type="button" className="q-btn" onClick={() => picInput.current.click()}>⬆ Use my own picture</button>
+					</div>
+				</div>
+			)}
+			{(picking || !q.image) && (movie.video
+				? <FramePicker video={movie.video} inline onPick={use} onCancel={q.image ? () => setPicking(false) : null} />
+				: <div className="q-pic-actions"><button type="button" className="q-btn on" onClick={() => picInput.current.click()}>⬆ Upload a picture</button></div>)}
+			<input ref={picInput} type="file" accept="image/*" className="hidden" onChange={(e) => { if (e.target.files[0]) use(e.target.files[0]); e.target.value = '' }} />
+			<div className={`q-stepline sep ${q.image ? '' : 'dim'}`}><span className="n">2</span><span><b>🎁 Hide the answer with presents</b><small>Put presents over the part of the picture that gives the answer away. They open when you reveal the answer.</small></span></div>
+			{q.image
+				? <CoverShapeEditor imageFile={q.image} shapes={shapes} onChange={(sh) => patch({ coverShapes: sh, coverShape: null })} />
+				: <p className="q-wait">Choose a frame first, then put presents on it here.</p>}
+		</div>
+	)
+}
+
 function QuestionCard ({ q, j, movie, patch, remove, duplicate }) {
 	const [showPic, setShowPic] = useState(!!q.image)
+	const [hide, setHide] = useState(() => (q.coverShapes || shapesOf(q)).length > 0)
 	const shapes = q.coverShapes || shapesOf(q)
 	const picInput = useRef(null)
 	const setAnswer = (k, v) => patch({ answers: q.answers.map((a, n) => (n === k ? v : a)) })
@@ -303,7 +336,8 @@ function QuestionCard ({ q, j, movie, patch, remove, duplicate }) {
 			</div>
 
 			<div className="mt-5">
-				{!showPic
+				{(movie.kind || 'movie') === 'movie' && <MovieFrame q={q} movie={movie} shapes={shapes} patch={patch} />}
+				{(movie.kind || 'movie') !== 'movie' && (!showPic
 					? <button type="button" onClick={() => setShowPic(true)} className="q-addpic">🖼 Add a picture clue <span>(optional)</span></button>
 					: (
 						<div className="q-pic">
@@ -323,15 +357,15 @@ function QuestionCard ({ q, j, movie, patch, remove, duplicate }) {
 							{q.image && (
 								<div className="q-cover">
 									<label className="q-switch">
-										<input type="checkbox" checked={shapes.length > 0} onChange={(e) => patch({ coverShapes: e.target.checked ? [newShape(rectPoly(30, 25, 40, 40))] : [], coverShape: null })} />
+										<input type="checkbox" checked={hide} onChange={(e) => { setHide(e.target.checked); patch({ coverShapes: e.target.checked ? (shapes.length ? shapes : firstPresent()) : [], coverShape: null }) }} />
 										<span className="track" />
 										<span><b>🎁 Hide part of the picture with presents</b><small>Students can&apos;t see the covered part until you reveal the answer.</small></span>
 									</label>
-									{shapes.length > 0 && <CoverShapeEditor imageFile={q.image} shapes={shapes} onChange={(sh) => patch({ coverShapes: sh, coverShape: null })} />}
+									{hide && <CoverShapeEditor imageFile={q.image} shapes={shapes} onChange={(sh) => patch({ coverShapes: sh, coverShape: null })} />}
 								</div>
 							)}
 						</div>
-					)}
+					))}
 			</div>
 		</div>
 	)
@@ -436,6 +470,9 @@ export default function QuizMaker () {
 	const [step, setStep] = useState(0)
 	const [title, setTitle] = useState('')
 	const [movies, setMovies] = useState([])
+	// rounds of a kind that is switched off (see helpers/features): not shown, but saved back unchanged
+	const [hidden, setHidden] = useState([])
+	const split = (list) => { setMovies(list.filter((m) => kindOn(m.kind))); setHidden(list.filter((m) => !kindOn(m.kind))) }
 	const [active, setActive] = useState(0)
 	const [draft, setDraft] = useState(null)
 	const [opening, setOpening] = useState(false)
@@ -459,11 +496,11 @@ export default function QuizMaker () {
 	useEffect(() => {
 		if (!dirty.current) return
 		const t = setTimeout(async () => {
-			await saveDraft({ title, theme, movies })
+			await saveDraft({ title, theme, movies: [...movies, ...hidden] })
 			setDraftSavedAt(Date.now())
 		}, 1500)
 		return () => clearTimeout(t)
-	}, [title, theme, movies])
+	}, [title, theme, movies, hidden])
 
 	const touch = useCallback((fn) => { dirty.current = true; setSavedName(''); fn() }, [])
 	const patchMovie = (i, p) => touch(() => setMovies((ms) => ms.map((m, n) => (n === i ? { ...m, ...p } : m))))
@@ -489,7 +526,7 @@ export default function QuizMaker () {
 		try {
 			const q = await loadQuizForEditing(file)
 			dirty.current = true
-			setMovies(q.movies)
+			split(q.movies)
 			setTitle(q.title)
 			if (isTheme(q.theme)) setTheme(q.theme)
 			setActive(0)
@@ -502,7 +539,7 @@ export default function QuizMaker () {
 
 	const resume = () => {
 		dirty.current = true
-		setMovies(draft.movies)
+		split(draft.movies)
 		setTitle(draft.title || '')
 		if (isTheme(draft.theme)) setTheme(draft.theme)
 		setStep(1)
@@ -511,7 +548,7 @@ export default function QuizMaker () {
 	const save = async () => {
 		setSaving(true)
 		try {
-			const blob = await buildQuizZip({ title, theme, movies, compress, onProgress: (t, p) => setProgress(`${t} ${Math.round(p * 100)}%`) })
+			const blob = await buildQuizZip({ title, theme, movies: [...movies, ...hidden], compress, onProgress: (t, p) => setProgress(`${t} ${Math.round(p * 100)}%`) })
 			const slug = (title || 'christmas-quiz').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'christmas-quiz'
 			const a = document.createElement('a')
 			a.href = URL.createObjectURL(blob)
