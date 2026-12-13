@@ -19,13 +19,14 @@ export default {
 		for (let k = 0; k <= 30; k++) {
 			const a = Math.PI * 0.8 + k / 30 * Math.PI * 1.4; const s = Math.sin(a); const c = Math.cos(a); const w = (R + 1) * Math.PI * 1.4 / 30
 			const put = (m, d) => { m.position.x = c * d; m.position.z = s * d; m.rotation.y = -a + Math.PI / 2; S.deco(m) }
-			if (Math.abs(a - Math.PI * 1.5) > 1.6 / R) put(box(w + 0.1, 2, 0.8, k % 2 ? '#ffffff' : '#f2f6ff', 0, 1, 0), R + 0.4)
+			if (Math.abs(a - Math.PI * 1.5) > 3.4 / R) put(box(w + 0.1, 2, 0.8, k % 2 ? '#ffffff' : '#f2f6ff', 0, 1, 0), R + 0.4)
 			for (let j = 0; j < 2; j++) put(box(w * ((R + 2 + j * 1.9) / R) + 0.2, 2.2 + j * 1.4, 1.9, j ? '#b8243a' : '#1a8a52', 0, (2.2 + j * 1.4) / 2, 0), R + 2 + j * 1.9)
 			if (k % 3 === 1) put(box(1.4, 2.6, 0.12, k % 2 ? RED : GREEN, 0, 3.4, 0), R + 5.2)
 		}
 		// the lion's gate at the back: a dark doorway with a portcullis that lifts
 		const gate = grp(0, 0, -R - 0.45, S.scene); box(3.4, 3.2, 0.9, '#c98b55', 0, 1.6, 0.15, gate, 0.15); box(2.4, 2.5, 0.95, '#2a1a10', 0, 1.25, 0.2, gate, 0.05); box(3.6, 0.35, 1, '#ffffff', 0, 3.3, 0.15, gate, 0.15); ;[-1, 1].forEach((s) => { const p = canePost(3.4, 0.14); p.position.set(s * 1.85, 0, 0.7); gate.add(p) })
 		const bars = grp(0, 0, 0.75, gate); for (let i = -2; i <= 2; i++) cyl(0.06, 0.06, 2.5, '#5a5a66', i * 0.48, 1.25, 0, bars, 6); box(2.4, 0.12, 0.12, '#5a5a66', 0, 2.35, 0, bars, 0.03); box(2.4, 0.12, 0.12, '#5a5a66', 0, 1.1, 0, bars, 0.03)
+		gate.scale.setScalar(1.8) // tall enough for the snowman to come through
 		const fans = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.28, 0.25, 4, 10), new THREE.MeshStandardMaterial({ roughness: 0.5 }), 120); const fb = []
 		for (let i = 0; i < 120; i++) { const a = Math.PI * 0.8 + rand(Math.PI * 1.4); const j = i % 2; const d = R + 2 + j * 1.9; fb.push([Math.cos(a) * d, 2.7 + j * 1.4, Math.sin(a) * d, rand(6)]); fans.setColorAt(i, new THREE.Color(pick([RED, GREEN, GOLD, '#ffffff', '#3a8bff']))) }
 		S.add(fans); const mm = new THREE.Matrix4(); S.tick((dt, t) => { fb.forEach(([x, y, z, ph], i) => { mm.makeTranslation(x, y + Math.max(0, Math.sin(t * 6 + ph)) * 0.3, z); fans.setMatrixAt(i, mm) }); fans.instanceMatrix.needsUpdate = true })
@@ -70,7 +71,7 @@ export default {
 				// potions now and then
 				if (potions.length < Math.max(1, Math.ceil(n / 12)) && (potT -= dt) < 0) {
 					potT = rand(3.5, 6); const a = rand(Math.PI * 2); const r = Math.sqrt(Math.random()) * (R - 2); const g = grp(Math.cos(a) * r, 0, Math.sin(a) * r, S.scene)
-					cyl(0.45, 0.4, 0.9, RED, 0, 0.5, 0, g, 18); cyl(0.4, 0.4, 0.05, '#6b3a1e', 0, 0.93, 0, g, 18); sph(0.36, '#ffffff', 0, 1.0, 0, g).scale.y = 0.6; sph(0.07, '#ff6fd0', 0.1, 1.2, 0.05, g); const hd = torus(0.22, 0.07, RED, 0.48, 0.55, 0, g); void hd; box(0.5, 0.12, 0.05, '#ffffff', 0, 0.5, 0.42, g, 0.02); const ring = torus(0.9, 0.08, GREEN, 0, 0.1, 0, g); ring.rotation.x = Math.PI / 2
+					cyl(0.45, 0.4, 0.9, RED, 0, 0.5, 0, g, 18); cyl(0.4, 0.4, 0.05, '#6b3a1e', 0, 0.93, 0, g, 18); sph(0.36, '#ffffff', 0, 1.0, 0, g).scale.y = 0.2; sph(0.07, '#ff6fd0', 0.1, 1.2, 0.05, g); const hd = torus(0.22, 0.07, RED, 0.48, 0.55, 0, g); void hd; box(0.5, 0.12, 0.05, '#ffffff', 0, 0.5, 0.42, g, 0.02); const ring = torus(0.9, 0.08, GREEN, 0, 0.1, 0, g); ring.rotation.x = Math.PI / 2
 					potions.push(g); S.status('☕ ホットココアが でた！ げんき かいふく！'); sfx.coin()
 				}
 				potions.forEach((p) => { p.rotation.y += dt * 2; p.scale.setScalar(1.1 + Math.sin(t * 5) * 0.08) })
@@ -79,7 +80,7 @@ export default {
 					lion = { g: grp(0, 0, -R - 1.5, S.scene), time: 0, done: false }; S.anim(0.6, (k) => { bars.position.y = k * 2.3 })
 					const L = lion.g; const sm = snowman(1, '#3a8bff'); L.add(sm); [-1, 1].forEach((k) => { const br = box(0.35, 0.08, 0.06, '#2a2150', k * 0.17, 3.15, 0.42, sm, 0.02); br.rotation.z = k * 0.4 })
 					lion.legs = [sm]; lion.hop = true
-					L.scale.setScalar(1.3); S.banner('ゆきだるま!?', '#7ad0ff'); sfx.boing(); S.status('⛄ おこった ゆきだるまが きた！'); S.shake = 0.4
+					L.scale.setScalar(1.05); S.banner('ゆきだるま!?', '#7ad0ff'); sfx.boing(); S.status('⛄ おこった ゆきだるまが きた！'); S.shake = 0.4
 				}
 				if (lion) {
 					lion.time += dt; lion.legs.forEach((l) => { l.position.y = Math.abs(Math.sin(t * 9)) * 0.5; l.rotation.z = Math.sin(t * 9) * 0.12 })

@@ -334,11 +334,12 @@ function pose (c, t) {
 	u.arms.forEach((a, i) => { const m = i % 2 ? 1 : -1; a.rotation.x = run ? -sw * m * 0.9 : 0; a.rotation.z = m * (cheer ? 2.5 + Math.sin(n * 12) * 0.4 : fly || scared ? 2.1 + Math.sin(n * 25) * 0.5 : 0.45 + Math.sin(n * 3) * 0.12) })
 	if (u.kind === 'horse' || u.kind === 'pig') { if (run) u.legs.forEach((l, i) => { l.rotation.x = Math.sin(n * 14 * (u.pace || 1) + (i < 2 ? 0 : Math.PI) + (i % 2) * 0.5) * 0.95 }) }
 	const bob = cheer ? Math.abs(Math.sin(n * 7)) * 0.7 : run ? (u.kind === 'frog' ? Math.abs(Math.sin(n * 5 * (u.pace || 1))) * 1.2 : u.kind === 'horse' ? Math.abs(Math.sin(n * 7)) * 0.32 : Math.abs(Math.sin(n * 13 * (u.pace || 1))) * 0.18) : u.kind === 'duck' ? Math.sin(n * 3) * 0.07 : 0
-	b.position.y = bob; b.position.x = scared ? Math.sin(n * 40) * 0.05 : 0
+	const glide = u.kind === 'sled' // sleds slide along smoothly: no bobbing, squashing or swaying
+	b.position.y = glide ? 0 : bob; b.position.x = scared && !glide ? Math.sin(n * 40) * 0.05 : 0
 	u.wobX *= 0.9; u.wobZ *= 0.9
-	if (!u.pose) { b.rotation.x = (run ? (u.kind === 'horse' ? Math.sin(n * 14) * 0.1 : 0.16) : 0) + u.wobX * Math.cos(n * 18); b.rotation.z = u.wobZ * Math.cos(n * 18) + (run ? Math.sin(n * 13) * 0.07 : 0) }
+	if (!u.pose && glide) { b.rotation.x = 0; b.rotation.z = u.wobZ * 0.3 } else if (!u.pose) { b.rotation.x = (run ? (u.kind === 'horse' ? Math.sin(n * 14) * 0.1 : 0.16) : 0) + u.wobX * Math.cos(n * 18); b.rotation.z = u.wobZ * Math.cos(n * 18) + (run ? Math.sin(n * 13) * 0.07 : 0) }
 	const s = 1 + (u.mode === 'idle' ? Math.sin(n * 3) * 0.025 : cheer || run ? Math.sin(n * 14) * 0.05 : 0)
-	b.scale.set(2 - s, s, 2 - s)
+	if (glide) b.scale.set(1, 1, 1); else b.scale.set(2 - s, s, 2 - s)
 	const blink = n % 3.7 < 0.12
 	u.eyes.forEach((e) => { const k = e.userData.s || 1; e.scale.y = blink ? k * 0.12 : scared || fly ? k * 1.3 : k })
 }
@@ -549,23 +550,27 @@ export class Stage {
 		this.tags.forEach((t) => {
 			let vis = t.obj.visible !== false; for (let o = t.obj.parent; o && vis; o = o.parent) if (o.visible === false) vis = false
 			if (vis) { t.obj.getWorldPosition(p); p.y += t.y * (t.obj.userData.tagScale || t.obj.getWorldScale(v3()).y); p.project(this.camera); vis = p.z < 1 }
-			t.d.style.display = vis ? '' : 'none'
+			t.d.style.display = vis ? '' : 'none'; if (!vis) t.sx = null
 			if (vis) {
 				if (t.text !== t.d.textContent || !t.w) { t.text = t.d.textContent; t.w = t.d.offsetWidth; t.h = t.d.offsetHeight }
-				show.push({ t, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h, z: p.z, pri: (t.d.classList.contains('gold') ? -2 : 0) + (t.d.classList.contains('out') ? 2 : 0) })
+				show.push({ t, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h, z: p.z, pri: (t.d.classList.contains('gold') ? -2 : 0) + (t.d.classList.contains('out') ? 2 : 0), k: this.tags.indexOf(t) })
 			}
 		})
-		show.sort((a, b) => a.pri - b.pri || a.z - b.z)
+		// a steady order (not by depth, which keeps swapping while characters hop about)
+		show.sort((a, b) => a.pri - b.pri || a.k - b.k)
 		const placed = []
 		for (const s of show) {
 			const { t } = s; let dy = 0; let ok = false
-			for (const step of [0, 1, 2]) {
+			for (const step of [t.step || 0, 0, 1, 2]) {
 				const y = s.y - step * (t.h + 2); const hit = placed.some((q) => Math.abs(q.x - s.x) < (q.w + t.w) / 2 + 2 && Math.abs(q.y - y) < (q.h + t.h) / 2 + 1)
-				if (!hit) { dy = step * (t.h + 2); ok = true; break }
+				if (!hit) { dy = step * (t.h + 2); ok = true; t.step = step; break }
 			}
 			const y = s.y - dy; placed.push({ x: s.x, y, w: t.w, h: t.h })
-			t.d.style.transform = `translate(${s.x}px, ${y}px) translate(-50%, -100%)${ok ? '' : ' scale(.8)'}`
-			t.d.style.opacity = ok ? '' : '0.35'
+			// glide to a new spot (a stacked tag moving up or down) instead of snapping there, and fade rather than blink
+			if (t.sx == null || Math.hypot(t.sx - s.x, t.sy - y) > 260) { t.sx = s.x; t.sy = y } else { t.sx += (s.x - t.sx) * 0.5; t.sy += (y - t.sy) * 0.25 }
+			t.fade = (t.fade ?? 1) + ((ok ? 1 : 0.35) - (t.fade ?? 1)) * 0.2
+			t.d.style.transform = `translate(${t.sx.toFixed(1)}px, ${t.sy.toFixed(1)}px) translate(-50%, -100%) scale(${(0.8 + 0.2 * (t.fade - 0.35) / 0.65).toFixed(3)})`
+			t.d.style.opacity = t.fade > 0.98 ? '' : t.fade.toFixed(2)
 		}
 	}
 	roster () { const r = this.el.querySelector('.roster'); r.innerHTML = ''; this.teams.forEach((t) => { const d = document.createElement('div'); d.className = 'chip'; d.style.setProperty('--c', t.color); d.dataset.id = t.id; d.innerHTML = `<i></i><span>${t.name}</span>`; r.appendChild(d) }) }

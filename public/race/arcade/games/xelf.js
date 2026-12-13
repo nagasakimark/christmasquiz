@@ -1,8 +1,8 @@
-// Christmas version of Frog Dash: elves hop across Santa's workshop: toy conveyor belts, a toy train track and an icy pond.
+// Christmas version of Frog Dash: everyone hops across Santa's workshop: toy conveyor belts, a toy train track and an icy pond.
 // Every frog paces itself towards its planned finish time, waits for gaps in the traffic, and the
 // last hop onto the goal waits for the frogs planned ahead of it, so the result is always the fair draw.
 import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, grp, plane, flatDisc, tree, bush, cloud, arch, checker, fuse, sfx, PAL, jn, torus, canvasTex } from '../engine.js'
-import { elf, RED, GREEN, GOLD, SNOW, present, xtree, snowman, candyLine, wreathArch, lights, canePost, presentPile, snowfall } from '../xmas.js'
+import { RED, GREEN, GOLD, SNOW, present, xtree, snowman, candyLine, wreathArch, lights, canePost, presentPile, snowfall } from '../xmas.js'
 import { finishTimes } from '../lanerace.js'
 
 const D = 2.2 // depth of one row
@@ -10,7 +10,7 @@ const HOP = 0.36
 const FS = 0.78 // frog size
 
 export default {
-	title: 'Elf Crossing', emoji: '🧝', xmas: true,
+	title: 'Workshop Crossing', emoji: '🚂', xmas: true,
 	async run (S, teams, order) {
 		const n = teams.length; const COL = 2.1; const W = Math.max(10, n * COL + 2); const HALF = W / 2 + 16
 		S.sky('#3b3f8f', '#ffd9c2', false)
@@ -68,7 +68,7 @@ export default {
 		const T0 = 17 + NR * 0.2 + rand(-1, 1); const plan = finishTimes(order, T0)
 		const ix = shuffle([...Array(n).keys()])
 		const F = teams.map((team, i) => {
-			const c = S.char(team, { make: elf, tagY: 2.6 }); const x = colX(ix[i]); c.position.set(x, 0, zOf(0)); c.rotation.y = Math.PI; c.scale.setScalar(FS)
+			const c = S.char(team, { tagY: 2.6 }); const x = colX(ix[i]); c.position.set(x, 0, zOf(0)); c.rotation.y = Math.PI; c.scale.setScalar(FS)
 			return { team, c, x, r: 0, T: plan[team.id], next: 0, hopping: false, done: false, flat: 0, rank: order.indexOf(team) }
 		})
 		const fitCam = (snap) => {
@@ -77,7 +77,7 @@ export default {
 			S.fit(pts, { pitch: 0.72, yaw: 0.32, pad: 1.02, min: 12, snap, rate: 2 })
 		}
 		fitCam(true)
-		await S.countdown('🧝 エルフ、ならんで…')
+		await S.countdown('みんな ならんで…')
 		S.status('🚂 おもちゃに きをつけて！ ピョン ピョン！')
 
 		let t = 0; let finished = 0; let cheekies = 0

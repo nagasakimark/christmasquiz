@@ -30,11 +30,24 @@ export default {
 		// Santa, asleep in his armchair
 		const SKIN = '#ffd2b4'
 		const bear = grp(0, 0, bz, S.scene)
-		box(6.4, 3, 4, GREEN, 0, 1.5, -0.6, bear, 0.6); box(6.4, 5, 1.4, GREEN, 0, 4, -2.3, bear, 0.6); ;[-1, 1].forEach((s) => box(1.3, 3.6, 4.2, '#17804a', s * 3.4, 2.2, -0.5, bear, 0.5))
-		sph(1, RED, 0, 3.7, -0.4, bear).scale.set(2.3, 2.3, 1.9); box(4.5, 0.55, 3.9, '#1b1b2a', 0, 3.25, -0.3, bear, 0.25); box(0.9, 0.7, 0.3, GOLD, 0, 3.25, 1.58, bear, 0.1)
-		box(0.5, 2.6, 0.3, '#ffffff', 0, 4.4, 1.3, bear, 0.15)
-		;[-1, 1].forEach((s) => { const lg = capsule(0.65, 1.6, RED, s * 1.1, 2.2, 1.9, bear); lg.rotation.x = Math.PI / 2; box(1.2, 1.1, 1.6, '#1b1b2a', s * 1.1, 0.7, 3.2, bear, 0.4); const a = capsule(0.55, 1.6, RED, s * 2.4, 4, 0.6, bear); a.rotation.z = s * 0.4; a.rotation.x = 0.5; sph(0.6, '#ffffff', s * 2.75, 3.1, 1.4, bear).scale.y = 0.6 })
-		const head = grp(0, 6.5, 0.1, bear)
+		// the armchair: seat with a cushion, a tall back and two armrests
+		box(6.4, 2, 4.2, GREEN, 0, 1, -0.8, bear, 0.5); box(5, 0.4, 3.6, '#17804a', 0, 2.2, -0.6, bear, 0.2); box(6.4, 6, 1.2, GREEN, 0, 5, -2.6, bear, 0.5)
+		;[-1, 1].forEach((s) => { box(1.2, 1.9, 4.2, '#17804a', s * 3.4, 2.95, -0.7, bear, 0.45); cyl(0.25, 0.3, 0.5, '#6b3a1e', s * 2.8, 0.25, 0.9, bear, 8) })
+		// Santa sitting on the cushion: tummy, belt, coat trim
+		sph(1, RED, 0, 4.1, -0.9, bear).scale.set(2, 1.9, 1.5)
+		const belt = cyl(1.9, 1.9, 0.45, '#1b1b2a', 0, 3.4, -0.9, bear, 28); belt.scale.z = 0.76; box(0.8, 0.6, 0.2, GOLD, 0, 3.4, 0.55, bear, 0.08)
+		box(0.45, 2.2, 0.3, '#ffffff', 0, 4.6, 0.45, bear, 0.12); cyl(1.75, 1.75, 0.3, '#ffffff', 0, 2.6, -0.9, bear, 28).scale.z = 0.7
+		;[-1, 1].forEach((s) => {
+			// thighs along the seat, shins and boots down in front of it
+			const th = capsule(0.62, 1.6, RED, s * 0.95, 2.95, 0.55, bear); th.rotation.x = Math.PI / 2
+			capsule(0.56, 1.1, RED, s * 0.95, 1.55, 1.95, bear); cyl(0.62, 0.62, 0.3, '#ffffff', s * 0.95, 0.95, 2.0, bear, 16)
+			box(1.2, 0.8, 1.8, '#1b1b2a', s * 0.95, 0.4, 2.3, bear, 0.35)
+			// arms resting on the armrests, mittens on the ends
+			const up = capsule(0.5, 1.1, RED, s * 2.45, 4.55, -0.7, bear); up.rotation.z = s * 0.75
+			const fo = capsule(0.45, 1.3, RED, s * 3.2, 4.3, 0.35, bear); fo.rotation.x = Math.PI / 2
+			torus(0.45, 0.14, '#ffffff', s * 3.2, 4.3, 1.35, bear); sph(0.5, '#1b1b2a', s * 3.2, 4.3, 1.75, bear)
+		})
+		const head = grp(0, 7.15, -0.65, bear)
 		sph(1.55, SKIN, 0, 0, 0, head); sph(0.32, '#ff9a9a', 0, -0.1, 1.5, head)
 		const beard = sph(1, '#ffffff', 0, -1.2, 0.8, head); beard.scale.set(1.5, 1.5, 0.95); ;[-1, 1].forEach((s) => { const m = sph(1, '#ffffff', s * 0.55, -0.45, 1.45, head); m.scale.set(0.6, 0.28, 0.3); m.rotation.z = s * 0.25; sph(0.4, '#ff9fa8', s * 0.95, -0.15, 1.2, head).scale.z = 0.3 })
 		const closed = [-1, 1].map((s) => { const c = torus(0.28, 0.07, '#3a2316', s * 0.55, 0.35, 1.38, head, Math.PI); c.rotation.z = Math.PI; return c })
@@ -47,9 +60,9 @@ export default {
 		setAwake(false)
 		let zz = 0
 		S.tick((dt, t) => {
-			head.rotation.x = awake ? 0 : 0.3 + Math.sin(t * 1.6) * 0.04; head.rotation.z = awake ? 0 : 0.18; head.rotation.y = awake ? Math.sin(t * 5) * 0.1 : 0; head.position.y = 6.5 + (awake ? 0.4 : Math.sin(t * 1.6) * 0.1)
+			head.rotation.x = awake ? 0 : 0.3 + Math.sin(t * 1.6) * 0.04; head.rotation.z = awake ? 0 : 0.18; head.rotation.y = awake ? Math.sin(t * 5) * 0.1 : 0; head.position.y = 7.15 + (awake ? 0.4 : Math.sin(t * 1.6) * 0.1)
 			bear.scale.setScalar(1.15 * (awake ? 1.05 : 1 + Math.sin(t * 1.6) * 0.012))
-			if (!awake && (zz -= dt) < 0) { zz = 0.45; S.puff(v3(1.5, 9, bz + 1.5), '#ffffff', v3(-rand(0.6, 1.6), 1.6, 0), { size: 0.28, life: 1.8, grow: 0.25 }) }
+			if (!awake && (zz -= dt) < 0) { zz = 0.45; S.puff(v3(1.5, 10.2, bz + 0.6), '#ffffff', v3(-rand(0.6, 1.6), 1.6, 0), { size: 0.28, life: 1.8, grow: 0.25 }) }
 		})
 		// cookies and milk on a little table
 		const pot = grp(5.2, 0, bz + 3.4, S.scene); cyl(1.2, 1.2, 0.2, '#8f5c30', 0, 1.6, 0, pot, 20); cyl(0.15, 0.25, 1.5, '#8f5c30', 0, 0.75, 0, pot, 8); cyl(0.9, 0.9, 0.08, '#ffffff', 0, 1.75, 0, pot, 20)
@@ -62,7 +75,7 @@ export default {
 		const live = () => B.filter((b) => !b.out)
 		let sneaking = false
 		S.tick((dt) => { if (!sneaking) return; for (const b of live()) { const u = b.c.userData; if (b.frozen) continue; u.mode = 'run'; u.pace = 0.6; b.c.rotation.y = Math.PI; if (b.c.position.z > b.limit) b.c.position.z = Math.max(b.limit, b.c.position.z - b.pace * dt); b.c.position.x = clamp(b.c.position.x + Math.sin(b.c.position.z * 1.3 + u.seed * 7) * dt * 0.9, -W / 2 + 0.6, W / 2 - 0.6) } S.jostle(live().map((b) => b.c)) })
-		const frame = () => { const pts = [v3(-3.2, 0.5, bz + 2), v3(3.2, 0.5, bz + 2), v3(-3.4, 10.2, bz), v3(3.4, 10.2, bz)]; for (const b of live()) pts.push(b.c.position.clone().add(v3(-0.8, 0, 0.8)), b.c.position.clone().add(v3(0.8, 2.6, 0))); S.fit(pts, { pitch: 0.2, pad: 1.0, min: 10, rate: 1.5 }) }
+		const frame = () => { const pts = [v3(-3.2, 0.5, bz + 2), v3(3.2, 0.5, bz + 2), v3(-3.4, 11.4, bz), v3(3.4, 11.4, bz)]; for (const b of live()) pts.push(b.c.position.clone().add(v3(-0.8, 0, 0.8)), b.c.position.clone().add(v3(0.8, 2.6, 0))); S.fit(pts, { pitch: 0.2, pad: 1.0, min: 10, rate: 1.5 }) }
 		frame(); S.snapCam(S.camPos.clone(), S.camLook.clone()); S.tick(frame)
 		const acts = [[5, 'が まだ あるいてた', (b) => { b.frozen = false }], [2, 'が てを ふってた', (b) => { b.c.userData.mode = 'wave'; b.c.rotation.y = 0 }], [2, 'が ころんだ', (b) => { b.c.userData.mode = 'idle'; b.c.userData.pose = true; sfx.thud(); S.anim(0.4, (k) => { b.c.userData.body.rotation.x = k * k * 1.45 }) }], [1, 'が おどってた', (b) => { b.c.userData.mode = 'cheer'; S.anim(0.9, (k) => { b.c.rotation.y = Math.PI + k * Math.PI * 4 }) }], [1, 'jumped', (b) => { b.c.userData.mode = 'cheer'; S.hop(b.c, b.c.position.clone(), 2.2, 0.6) }], [1, 'sneezed', (b) => { b.c.userData.mode = 'scared'; S.burst(b.c.position.clone().setY(1.4), '#bfe9ff', 18, 4); sfx.zap() }]]
 		const act = () => { let r = Math.random() * acts.reduce((a, x) => a + x[0], 0); return acts.find((x) => (r -= x[0]) < 0) || acts[0] }

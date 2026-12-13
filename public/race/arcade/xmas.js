@@ -101,8 +101,11 @@ export function xtree (s = 1, S = null) {
 // a snowy house with lit windows and a strip of lights under the roof
 export function house (S, w = 5, h = 3.6, d = 4, wall = pick(['#e86a5a', '#f2c46b', '#8ec6e8', '#b98be0', '#f4efe6'])) {
 	const g = grp(); box(w, h, d, wall, 0, h / 2, 0, g, 0.15)
-	;[-1, 1].forEach((k) => { const r = box(w + 0.6, 0.35, d * 0.62, '#ffffff', 0, h + d * 0.2, k * d * 0.25, g, 0.12); r.rotation.x = -k * 0.75 })
-	box(0.8, 1.4, 0.8, '#8a4b3b', w * 0.3, h + d * 0.4, -d * 0.15, g, 0.05); box(0.95, 0.25, 0.95, '#ffffff', w * 0.3, h + d * 0.4 + 0.75, -d * 0.15, g, 0.08)
+	// a pitched roof: the gable (a triangle in the wall colour) under two snowy slopes that meet at the ridge
+	const rh = d * 0.42; const slope = Math.atan2(rh, d / 2); const L = Math.hypot(d / 2, rh) + 0.55
+	const gable = new THREE.Mesh(geo(`gable${w},${d},${rh}`, () => { const sh = new THREE.Shape(); sh.moveTo(-d / 2, 0); sh.lineTo(d / 2, 0); sh.lineTo(0, rh); sh.closePath(); const ge = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false }); ge.rotateY(Math.PI / 2); ge.translate(-w / 2, 0, 0); return ge }), mat(wall)); gable.position.y = h; gable.castShadow = gable.receiveShadow = true; g.add(gable)
+	;[-1, 1].forEach((k) => { const r = box(w + 0.6, 0.3, L, '#ffffff', 0, h + rh / 2 + 0.16 * Math.cos(slope), k * (d / 4 + 0.16 * Math.sin(slope)), g, 0.1); r.rotation.x = k * slope })
+	box(0.75, rh * 0.9, 0.75, '#8a4b3b', w * 0.28, h + rh * 0.75, -d * 0.2, g, 0.05); box(0.9, 0.25, 0.9, '#ffffff', w * 0.28, h + rh * 1.2 + 0.1, -d * 0.2, g, 0.08)
 	box(1, 1.9, 0.1, '#6b3a1e', 0, 0.95, d / 2 + 0.02, g, 0.05); sph(0.07, GOLD, 0.3, 0.95, d / 2 + 0.1, g)
 	;[-1, 1].forEach((k) => { const win = new THREE.Mesh(geo('win', () => new THREE.PlaneGeometry(0.9, 0.8)), glow('#ffe39a')); win.position.set(k * w * 0.3, h * 0.55, d / 2 + 0.03); g.add(win); box(1.05, 0.08, 0.06, '#ffffff', k * w * 0.3, h * 0.55, d / 2 + 0.06, g, 0.02); box(0.08, 0.95, 0.06, '#ffffff', k * w * 0.3, h * 0.55, d / 2 + 0.06, g, 0.02) })
 	const wr = torus(0.32, 0.12, GREEN, 0, 2.25, d / 2 + 0.08, g); void wr; sph(0.08, RED, 0, 2.0, d / 2 + 0.15, g)
@@ -196,24 +199,27 @@ export function elf (team) {
 	return c
 }
 const DUDE_TOP_ELF = 1.75
-// Santa's-style sleigh flying upwards, pulled by a little reindeer, with a sparkly trail (u.flame, like the rocket's flame)
+// a flying sleigh pulled by a reindeer out in front (faces +z), with a sparkly trail behind (u.flame)
 export function sleigh (team) {
-	const root = base(team, 'rocket'); const u = root.userData; const b = u.body
-	const s = grp(0, 0.2, 0, b); s.rotation.x = -0.35 // tipped up a little as it climbs
+	const root = base(team, 'sleigh'); const u = root.userData; const b = u.body
+	const s = grp(0, 0, 0, b); s.rotation.x = -0.1
 	box(1.1, 0.55, 1.5, team.color, 0, 0.45, 0, s, 0.2); box(1.12, 0.12, 1.52, GOLD, 0, 0.74, 0, s, 0.04); box(1.1, 0.9, 0.3, team.color, 0, 0.75, -0.7, s, 0.12); box(1.12, 0.1, 0.32, GOLD, 0, 1.22, -0.7, s, 0.04)
 	;[-1, 1].forEach((k) => { box(0.06, 0.06, 1.8, GOLD, k * 0.45, 0, 0.05, s, 0.02); const curl = torus(0.22, 0.05, GOLD, k * 0.45, 0.22, 0.95, s, Math.PI * 1.3); curl.rotation.y = Math.PI / 2; curl.rotation.z = -0.5; for (const z of [-0.5, 0.4]) box(0.05, 0.3, 0.05, GOLD, k * 0.45, 0.15, z, s, 0.02) })
-	const sack = sph(0.34, '#b5281f', 0, 1.45, -0.85, s); sack.scale.set(1, 1.15, 0.85); const pr = present(0.3, 0.26, 0.3, GREEN); pr.position.set(0.38, 1.25, -0.75); s.add(pr)
-	const rd = rider(team, s, 0.85, 0.25, 1); u.rider = rd; u.hat = rd.h; u.hatSlot = { p: rd.r, y: rd.hy, s: 0.62 }
-	// a little reindeer out in front (higher up)
-	const d = grp(0, 2.3, 0.35, b); sph(1, '#a8693d', 0, 0, 0, d).scale.set(0.3, 0.42, 0.3); sph(0.22, '#a8693d', 0, 0.5, 0.12, d); sph(0.06, '#ff2a2a', 0, 0.48, 0.34, d)
-	;[-1, 1].forEach((k) => { const a = cyl(0.03, 0.03, 0.3, '#c9a27a', k * 0.1, 0.75, 0.08, d, 5); a.rotation.z = -k * 0.4; u.eyes.push(eye(d, k * 0.08, 0.56, 0.3, 0.45)) })
-	for (const x of [-0.12, 0.12]) { const l = cyl(0.04, 0.04, 0.35, '#5a341c', x, -0.42, 0.12, d, 5); l.rotation.x = 0.6 }
-	const reins = cyl(0.015, 0.015, 1.9, '#5a341c', 0, 1.45, 0.3, b, 4); reins.rotation.x = 0.05
+	const sack = sph(0.34, '#b5281f', 0.25, 1.3, -0.85, s); sack.scale.set(0.34, 0.4, 0.3); const pr = present(0.3, 0.26, 0.3, GREEN); pr.position.set(-0.3, 1.2, -0.75); s.add(pr)
+	const rd = rider(team, s, 0.85, 0.15, 1); u.rider = rd; u.hat = rd.h; u.hatSlot = { p: rd.r, y: rd.hy, s: 0.62 }
+	// the reindeer, galloping through the air in front
+	const d = grp(0, 0.75, 2.5, b); const coat = '#a8693d'
+	sph(1, coat, 0, 0, 0, d).scale.set(0.32, 0.32, 0.55); const nk = capsule(0.13, 0.3, coat, 0, 0.3, 0.42, d); nk.rotation.x = 0.7
+	sph(0.2, coat, 0, 0.55, 0.62, d); sph(0.065, '#ff2a2a', 0, 0.52, 0.82, d)
+	;[-1, 1].forEach((k) => { const a = cyl(0.03, 0.03, 0.35, '#c9a27a', k * 0.1, 0.82, 0.55, d, 5); a.rotation.z = -k * 0.4; const t = cyl(0.025, 0.025, 0.15, '#c9a27a', k * 0.16, 0.88, 0.62, d, 5); t.rotation.z = -k * 1.1; u.eyes.push(eye(d, k * 0.09, 0.6, 0.79, 0.45)) })
+	u.deerLegs = [[-0.12, 0.3], [0.12, 0.3], [-0.12, -0.3], [0.12, -0.3]].map(([x, z]) => { const l = grp(x, -0.15, z, d); cyl(0.045, 0.04, 0.42, '#5a341c', 0, -0.2, 0, l, 5); return l })
+	const harness = torus(0.28, 0.05, RED, 0, 0.05, 0.25, d); harness.rotation.x = 1.3; sph(0.06, GOLD, 0, -0.18, 0.32, d)
+	;[-0.25, 0.25].forEach((x) => { const r = cyl(0.015, 0.015, 1.9, '#5a341c', x, 0.85, 1.45, b, 4); r.rotation.x = Math.PI / 2 - 0.08 })
 	u.deer = d
-	const flame = grp(0, -0.55, -0.35, root); const mats = [glow('#fff3a0'), glow('#ffd23f'), glow('#ffffff')]
-	for (let k = 0; k < 5; k++) { const sp = new THREE.Mesh(geo('spark', () => new THREE.OctahedronGeometry(0.16, 0)), mats[k % 3]); sp.position.set(rand(-0.3, 0.3), -0.3 - k * 0.3, rand(-0.2, 0.2)); flame.add(sp) }
+	const flame = grp(0, 0.35, -1.05, root); const ms = [glow('#fff3a0'), glow('#ffd23f'), glow('#ffffff')]
+	for (let k = 0; k < 6; k++) { const sp = new THREE.Mesh(geo('spark', () => new THREE.OctahedronGeometry(0.16, 0)), ms[k % 3]); sp.position.set(rand(-0.25, 0.25), rand(-0.2, 0.2), -k * 0.32); flame.add(sp) }
 	u.flame = flame
-	const h = rd.h; void h; void put; void teamHat
+	void put; void teamHat
 	fuse(b, [...u.eyes, rd.r, d, s])
 	return root
 }
