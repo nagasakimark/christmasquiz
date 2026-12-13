@@ -19,8 +19,8 @@ canvas { display: block; position: fixed; inset: 0; }
 #hud .status:empty { display: none; }
 #hud .status.pop { animation: stPop .35s cubic-bezier(.2,1.8,.4,1); }
 @keyframes stPop { from { transform: translateX(-50%) scale(1.15); } to { transform: translateX(-50%) scale(1); } }
-#hud .banner { position: absolute; left: 50%; top: 22%; transform: translate(-50%, -50%) scale(0); color: var(--c); font: 400 calc(var(--u) * 7) 'Luckiest Guy', sans-serif; letter-spacing: .03em; white-space: nowrap; -webkit-text-stroke: .1em #2a2150; paint-order: stroke fill; text-shadow: 0 .08em 0 #2a2150; opacity: 0; }
-#hud .banner.show { animation: banner 1.6s cubic-bezier(.2,1.6,.4,1) both; }
+#hud .banner { position: absolute; left: 50%; top: 15%; transform: translate(-50%, -50%) scale(0); color: var(--c); font: 400 calc(var(--u) * 5.2) 'Luckiest Guy', sans-serif; letter-spacing: .03em; white-space: nowrap; -webkit-text-stroke: .1em #2a2150; paint-order: stroke fill; text-shadow: 0 .08em 0 #2a2150; opacity: 0; }
+#hud .banner.show { animation: banner 1.25s cubic-bezier(.2,1.6,.4,1) both; }
 @keyframes banner { 0% { transform: translate(-50%, -50%) scale(0) rotate(-8deg); opacity: 1; } 15% { transform: translate(-50%, -50%) scale(1.1) rotate(3deg); } 25% { transform: translate(-50%, -50%) scale(1) rotate(-2deg); } 80% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -70%) scale(.9); } }
 #hud .count { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%) scale(0); color: #fff; font: 400 calc(var(--u) * 16) 'Luckiest Guy', sans-serif; -webkit-text-stroke: .08em #2a2150; paint-order: stroke fill; text-shadow: 0 .06em 0 #2a2150; }
 #hud .count.show { animation: count .8s cubic-bezier(.2,1.6,.4,1) both; }
@@ -39,7 +39,7 @@ canvas { display: block; position: fixed; inset: 0; }
 @keyframes fadeIn { from { opacity: 0; } }
 #hud .tag.out { opacity: .5; filter: grayscale(.7); }
 #hud .tag.score { font: 400 calc(var(--u) * 3.6) 'Luckiest Guy', sans-serif; padding: .1em .5em; }
-#hud .board { position: absolute; left: calc(var(--u) * 1.4); top: calc(var(--u) * 5.2); display: flex; flex-direction: column; gap: calc(var(--u) * .4); }
+#hud .board { display: none !important; position: absolute; left: calc(var(--u) * 1.4); top: calc(var(--u) * 5.2); display: flex; flex-direction: column; gap: calc(var(--u) * .4); }
 #hud .board div { display: flex; align-items: center; gap: .45em; padding: .12em .7em .12em .2em; border-radius: .55em; background: rgba(42,33,80,.82); color: #fff; font: 700 calc(var(--u) * 1.6) 'Fredoka', sans-serif; border-left: .35em solid var(--c); }
 #hud .board b { display: grid; place-items: center; width: 1.4em; height: 1.4em; border-radius: 50%; background: var(--c); font-size: .8em; }
 #hud .board small { opacity: .8; font-weight: 600; }
@@ -66,3 +66,4 @@ canvas { display: block; position: fixed; inset: 0; }
 #hud .ppop.on { animation: ppop 1.6s ease-out forwards; }
 @keyframes ppop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } 22% { transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -70%) scale(1); } }
 #hud .pscore h4 small { font: 700 .7em 'Fredoka', sans-serif; opacity: .85; }
+#hud .chip small { margin-left: auto; padding-left: .5em; font-size: .78em; opacity: .9; }

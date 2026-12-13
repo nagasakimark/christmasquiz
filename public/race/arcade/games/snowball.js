@@ -1,17 +1,31 @@
 // Snowball Escape: run from the giant snowball. Anyone who trips gets rolled up.
-import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, grp, plane, pine, rock, eye, sfx, victims, rounds, MULTI, PAL, jn } from '../engine.js'
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, grp, plane, pine, rock, eye, sfx, victims, rounds, MULTI, PAL, jn, cone, torus } from '../engine.js'
 
 const TRIPS = ['が えだで ころんだ', 'が いしに つまずいた', 'が こおりで すべった', 'が てを ふってた', 'が ゆっくり すぎた']
 export default {
 	title: 'Snowball Escape', emoji: '☃️',
 	async run (S, teams, order) {
 		const n = teams.length; const W = Math.max(14, Math.sqrt(n) * 3.6)
-		S.sky('#7fd0ff', '#f4fbff')
+		S.sky('#6fc3ff', '#ffe6f2')
 		S.add(plane(300, 300, '#f2f8ff', 0, 0, -20))
-		S.add(plane(W + 2, 200, '#e6f2ff', 0, 0.01, -20))
+		S.add(plane(W + 2, 200, '#d8ebff', 0, 0.01, -20))
 		const scroll = []
 		for (let k = 0; k < 34; k++) { const s = k % 2 ? 1 : -1; const p = pine(rand(1, 1.8)); p.position.set(s * (W / 2 + rand(1.5, 9)), 0, -60 + k * 2.4); S.add(p); scroll.push({ m: p, wrap: 82 }) }
 		for (let k = 0; k < 30; k++) { const m = sph(rand(0.4, 1), '#ffffff', pick([-1, 1]) * rand(W / 2 + 2, 30), 0, rand(-60, 20)); m.scale.y *= 0.4; S.add(m); scroll.push({ m, wrap: 82 }) }
+		// colour and depth: candy-cane posts with fairy lights along the path, snowmen and presents, mountains far away
+		for (let k = 0; k < 22; k++) [-1, 1].forEach((sd) => {
+			const g = grp(sd * (W / 2 + 0.6), 0, -60 + k * 3.75, S.scene); const p = cyl(0.12, 0.12, 1.6, '#ffffff', 0, 0.8, 0, g, 8)
+			for (let q = 0; q < 4; q++) { const st = torus(0.13, 0.04, '#ff3b5c', 0, 0.25 + q * 0.4, 0, g); st.rotation.x = Math.PI / 2 + 0.4 }
+			const bulb = sph(0.13, PAL[(k * 2 + (sd > 0)) % PAL.length], 0, 1.68, 0, g); bulb.material = new THREE.MeshStandardMaterial({ color: bulb.material.color, emissive: bulb.material.color, emissiveIntensity: 0.7 }); void p
+			scroll.push({ m: g, wrap: 82.5 })
+		})
+		for (let k = 0; k < 8; k++) {
+			const g = grp(pick([-1, 1]) * rand(W / 2 + 3, W / 2 + 12), 0, rand(-60, 20), S.scene)
+			if (k % 2) { sph(0.9, '#ffffff', 0, 0.8, 0, g); sph(0.62, '#ffffff', 0, 2, 0, g); sph(0.42, '#ffffff', 0, 2.9, 0, g); cone(0.1, 0.45, '#ff8a3d', 0, 2.9, 0.5, g, 8).rotation.x = Math.PI / 2; cyl(0.45, 0.45, 0.08, '#2a2150', 0, 3.25, 0, g, 16); cyl(0.3, 0.3, 0.45, '#2a2150', 0, 3.5, 0, g, 16); torus(0.45, 0.1, '#ff4d6d', 0, 2.45, 0, g).rotation.x = Math.PI / 2 }
+			else for (let q = 0; q < 3; q++) { const c = pick(PAL); box(0.8, 0.7, 0.8, c, q * 0.9 - 0.9, 0.35, rand(-0.3, 0.3), g, 0.08); box(0.82, 0.12, 0.2, '#ffffff', q * 0.9 - 0.9, 0.36, 0, g, 0.02) }
+			scroll.push({ m: g, wrap: 82 })
+		}
+		for (let k = 0; k < 9; k++) { const m = cone(rand(8, 14), rand(10, 18), k % 2 ? '#cfe3f7' : '#b9d2ee', (k - 4) * 14 + rand(-4, 4), 0, -75 - rand(0, 10), S.scene, 6); m.position.y = m.geometry.parameters.height / 2 - 1; const cap = cone(m.geometry.parameters.radius * 0.38, m.geometry.parameters.height * 0.38, '#ffffff', m.position.x, m.position.y + m.geometry.parameters.height * 0.31, m.position.z, S.scene, 6); void cap }
 		const obstacles = []
 		for (let k = 0; k < 6; k++) { const g = grp(rand(-W / 2 + 1, W / 2 - 1), 0, -50 + k * 10 + rand(-3.5, 3.5), S.scene); if (Math.random() < 0.5) { const l = cyl(0.3, 0.3, 2.6, '#8a5a3b', 0, 0.3, 0, g, 10); l.rotation.z = Math.PI / 2; l.rotation.y = rand(-0.6, 0.6); cyl(0.12, 0.12, 0.9, '#8a5a3b', 0.4, 0.6, 0, g, 6).rotation.z = -0.6 } else { const r = rock(0.8, '#9aa3bd'); r.position.y = 0.35; g.add(r); sph(0.4, '#ffffff', 0, 0.75, 0, g).scale.y = 0.4 } obstacles.push(g) }
 		S.tick((dt) => { for (const s of scroll) { s.m.position.z -= dt * 10; if (s.m.position.z < -60) s.m.position.z += s.wrap } for (const g of obstacles) { g.position.z -= dt * 10; if (g.position.z < -45) { g.position.z += 62 + rand(-5, 5); g.position.x = rand(-W / 2 + 1, W / 2 - 1) } } })

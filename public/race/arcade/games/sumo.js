@@ -1,18 +1,25 @@
 // Bumper Sumo: bump the others off the shrinking ring.
-import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, torus, capsule, grp, plane, cloud, bean, sfx, victims, rounds, disc, PAL, jn } from '../engine.js'
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, torus, capsule, grp, plane, cloud, bean, sfx, victims, rounds, disc, PAL, jn, cone } from '../engine.js'
 
 export default {
 	title: 'Bumper Sumo', emoji: '🚗',
 	async run (S, teams, order) {
 		const n = teams.length; const R0 = Math.max(7, Math.sqrt(n) * 2.6)
 		S.sky('#3aa8ff', '#d5f4ff')
-		S.add(plane(400, 400, '#2f9cf0', 0, -4, 0))
+		const water = plane(400, 400, new THREE.MeshStandardMaterial({ color: '#2f9cf0', roughness: 0.15, metalness: 0.1 }), 0, -1.6, 0); S.add(water)
+		S.add(plane(400, 400, '#1f6fc4', 0, -3, 0))
 		for (let i = 0; i < 9; i++) { const c = cloud(rand(1.8, 3)); c.position.set(rand(-40, 40), rand(12, 18), rand(-50, -18)); S.deco(c) }
-		for (let i = 0; i < 14; i++) { const a = rand(Math.PI * 2); const d = rand(R0 + 8, R0 + 25); const rk = sph(rand(1, 2.5), pick(['#ffd6a0', '#7fd66a']), Math.cos(a) * d, -3.6, Math.sin(a) * d); rk.scale.y = 0.6; S.deco(rk) }
+		// bobbing buoys and a few rubber ducks around the ring
+		const floaters = []
+		for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; const d = R0 + 3.2; const g = grp(Math.cos(a) * d, -1.6, Math.sin(a) * d, S.scene); sph(0.45, i % 2 ? '#ff4d6d' : '#ffffff', 0, 0.1, 0, g); floaters.push([g, rand(6)]) }
+		for (let i = 0; i < 5; i++) { const a = rand(Math.PI * 2); const d = rand(R0 + 6, R0 + 14); const g = grp(Math.cos(a) * d, -1.6, Math.sin(a) * d, S.scene); sph(0.7, '#ffd23f', 0, 0.3, 0, g).scale.multiply(v3(1.2, 0.8, 1)); sph(0.45, '#ffd23f', 0.6, 0.95, 0, g); cone(0.15, 0.3, '#ff8a3d', 1.05, 0.9, 0, g, 8).rotation.z = -Math.PI / 2; g.rotation.y = rand(6); floaters.push([g, rand(6)]) }
+		S.tick((dt, t) => { for (const [g, ph] of floaters) { g.position.y = -1.6 + Math.sin(t * 1.8 + ph) * 0.12; g.rotation.z = Math.sin(t * 1.3 + ph) * 0.12 } })
 		const ring = grp(0, 0, 0, S.scene)
-		cyl(1, 1, 0.8, '#ffffff', 0, -0.4, 0, ring, 48); cyl(1.001, 1.001, 0.2, '#ff4d6d', 0, -0.1, 0, ring, 48); cyl(0.995, 0.995, 0.02, '#fff3d6', 0, 0.01, 0, ring, 48)
-		const mid = torus(0.35, 0.012, '#ff4d6d', 0, 0.03, 0, ring); mid.rotation.x = Math.PI / 2
-		cyl(0.6, 0.9, 4, '#d6dbe8', 0, -2.4, 0, S.scene, 24)
+		// a clay sumo ring (dohyō) rising out of the water, with a straw rim and the two white starting lines
+		cyl(1, 1.08, 2.2, '#c99a62', 0, -1.1, 0, ring, 48); cyl(1.001, 1.001, 0.25, '#b5814b', 0, -0.2, 0, ring, 48); cyl(0.99, 0.99, 0.02, '#e9c98f', 0, 0.01, 0, ring, 48)
+		const rim = torus(0.97, 0.035, '#e8d08a', 0, 0.03, 0, ring); rim.rotation.x = Math.PI / 2
+		const mid = torus(0.35, 0.012, '#e8d08a', 0, 0.03, 0, ring); mid.rotation.x = Math.PI / 2
+		;[-1, 1].forEach((sx) => box(0.012, 0.012, 0.16, '#ffffff', sx * 0.1, 0.03, 0, ring, 0.002))
 		let R = R0; ring.scale.set(R, 1, R)
 		// bumper cars: a ring around each bean
 		const pos = shuffle(disc(n, R0 * 0.6))
@@ -70,8 +77,8 @@ export default {
 					const p = m.c.position; const r = Math.hypot(p.x, p.z)
 					if (r > R + 0.25 && victimsNow.includes(m)) {
 						m.out = true; victimsNow = victimsNow.filter((x) => x !== m); S.out(m.team, `💦 ${jn(m.team)}が おちた！ のこり ${live().length}チーム`); S.banner('バシャーン！', '#3a8bff'); S.shake = 0.3; m.b.userData.mode = 'scared'; sfx.whoosh()
-						const spin = pick([-1, 1]); const from = p.clone(); const to = v3(p.x + p.x / r * 2.5 + m.vx * 0.2, -4.4, p.z + p.z / r * 2.5 + m.vz * 0.2)
-						S.anim(0.85, (k) => { m.c.position.lerpVectors(from, to, k); m.c.position.y = from.y + (to.y - from.y) * k + Math.sin(k * Math.PI) * 2.4; m.c.rotation.z = k * spin * 2 }).then(() => { sfx.splash(); S.burst(v3(m.c.position.x, -3.6, m.c.position.z), '#bfe6ff', 30, 7, { size: 0.3 }); m.c.visible = false })
+						const spin = pick([-1, 1]); const from = p.clone(); const to = v3(p.x + p.x / r * 2.5 + m.vx * 0.2, -1.75, p.z + p.z / r * 2.5 + m.vz * 0.2)
+						S.anim(0.85, (k) => { m.c.position.lerpVectors(from, to, k); m.c.position.y = from.y + (to.y - from.y) * k + Math.sin(k * Math.PI) * 2.4; m.c.rotation.z = k * spin * 2 }).then(() => { sfx.splash(); S.burst(v3(m.c.position.x, -1.5, m.c.position.z), '#bfe6ff', 30, 7, { size: 0.3 }); m.c.rotation.z = 0; m.b.userData.mode = 'scared'; const ph = rand(6); const out = v3(m.c.position.x, 0, m.c.position.z).normalize(); S.tick((dt, tt) => { m.c.position.y = -1.75 + Math.sin(tt * 2 + ph) * 0.1; m.c.position.addScaledVector(out, dt * 0.25); m.c.rotation.y += dt * 0.4 }) })
 					}
 				}
 				const pts = []; for (const m of live()) pts.push(m.c.position.clone().add(v3(-1.4, 0, 1.4)), m.c.position.clone().add(v3(1.4, 2.2, -1))); S.fit(pts, { pitch: 0.74, pad: 1.0, min: 12, rate: 1.5 })

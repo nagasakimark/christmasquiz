@@ -41,7 +41,9 @@ export default {
 				if (row.edge !== 'near') for (let x = -HALF; x < HALF; x += 3) S.deco(box(1.4, 0.03, 0.14, '#ffffff', x, 0.03, z + D / 2, null, 0.01))
 				if (row.edge === 'near') S.deco(box(HALF * 2, 0.12, 0.25, '#d7d9e8', 0, 0.06, z + D / 2, null, 0.02))
 				if (row.edge === 'far') S.deco(box(HALF * 2, 0.12, 0.25, '#d7d9e8', 0, 0.06, z - D / 2, null, 0.02))
-				lanes[r] = makeLane(S, row, z, HALF)
+				// a zebra crossing where the frogs cross
+				for (let x = -W / 2 + 0.4; x < W / 2; x += 1.15) S.deco(box(0.6, 0.025, D * 0.86, '#f6f6f6', x, 0.035, z, null, 0.01))
+				lanes[r] = makeLane(S, row, z, HALF, W)
 			} else if (row.k === 'rail') {
 				S.add(plane(HALF * 2, D, '#a58b6f', 0, 0.01, z))
 				for (let x = -HALF; x < HALF; x += 1.2) S.deco(box(0.35, 0.1, 1.8, '#7a5a3c', x, 0.05, z, null, 0.03))
@@ -69,8 +71,8 @@ export default {
 		})
 		const fitCam = (snap) => {
 			const live = F.filter((f) => !f.done); const pts = []
-			for (const f of (live.length ? live : F)) pts.push(v3(f.x - 1.2, 0, f.c.position.z + 1.6), v3(f.x + 1.2, 2.2, f.c.position.z - D * 3.5))
-			S.fit(pts, { pitch: 0.9, pad: 1.05, min: 16, snap, rate: 2 })
+			for (const f of (live.length ? live : F)) pts.push(v3(f.x - 1, 0, f.c.position.z + 1.2), v3(f.x + 1, 2, f.c.position.z - D * 2.5))
+			S.fit(pts, { pitch: 0.72, yaw: 0.32, pad: 1.02, min: 12, snap, rate: 2 })
 		}
 		fitCam(true)
 		await S.countdown('🐸 みんな ならんで…')
@@ -140,13 +142,13 @@ export default {
 }
 
 // a road lane: cars and trucks driving one way at one speed, wrapping round
-function makeLane (S, row, z, HALF) {
+function makeLane (S, row, z, HALF, W) {
 	const speed = rand(3.8, 6.5) * row.dir; const span = HALF * 2; const cars = []
 	let x = -HALF + rand(0, 4)
 	while (x < HALF - 2) {
 		const truck = Math.random() < 0.25; const len = truck ? 3.6 : 2.2
 		const g = truck ? truckModel(len) : carModel(len); g.rotation.y = row.dir > 0 ? 0 : Math.PI; g.position.z = z; S.add(g)
-		cars.push({ g, x0: x + len / 2, len }); x += len + rand(6.5, 13)
+		cars.push({ g, x0: x + len / 2, len }); x += len + rand(9, 16)
 	}
 	const pos = (c, t) => { let p = c.x0 + speed * t + HALF; p = ((p % span) + span) % span; return p - HALF }
 	return {

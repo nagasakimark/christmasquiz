@@ -5,7 +5,7 @@ import { crowd } from '../lanerace.js'
 export default {
 	title: 'Colosseum', emoji: '⚔️',
 	async run (S, teams, order) {
-		const n = teams.length; const R = Math.max(9.5, Math.sqrt(n) * 2.7)
+		const n = teams.length; const R = Math.max(7.5, Math.sqrt(n) * 2.3)
 		S.sky('#ff9d5c', '#ffe6ad')
 		S.add(plane(300, 300, '#d9b877'))
 		S.add(flatDisc(R + 0.6, '#f6dd94', 0, 0.02, 0))
@@ -14,10 +14,13 @@ export default {
 		for (let k = 0; k <= 30; k++) {
 			const a = Math.PI * 0.8 + k / 30 * Math.PI * 1.4; const s = Math.sin(a); const c = Math.cos(a); const w = (R + 1) * Math.PI * 1.4 / 30
 			const put = (m, d) => { m.position.x = c * d; m.position.z = s * d; m.rotation.y = -a + Math.PI / 2; S.deco(m) }
-			put(box(w + 0.1, 2, 0.8, '#f0dcb8', 0, 1, 0), R + 0.4)
+			if (Math.abs(a - Math.PI * 1.5) > 1.6 / R) put(box(w + 0.1, 2, 0.8, '#f0dcb8', 0, 1, 0), R + 0.4)
 			for (let j = 0; j < 2; j++) put(box(w * ((R + 2 + j * 1.9) / R) + 0.2, 2.2 + j * 1.4, 1.9, j ? '#c4a377' : '#d9bd8e', 0, (2.2 + j * 1.4) / 2, 0), R + 2 + j * 1.9)
 			if (k % 3 === 1) put(box(1.4, 2.6, 0.12, k % 2 ? '#d62f45' : '#3a5fd6', 0, 3.4, 0), R + 5.2)
 		}
+		// the lion's gate at the back: a dark doorway with a portcullis that lifts
+		const gate = grp(0, 0, -R - 0.45, S.scene); box(3.4, 3.2, 0.9, '#8a6a48', 0, 1.6, 0.15, gate, 0.15); box(2.4, 2.5, 0.95, '#2a1a10', 0, 1.25, 0.2, gate, 0.05)
+		const bars = grp(0, 0, 0.75, gate); for (let i = -2; i <= 2; i++) cyl(0.06, 0.06, 2.5, '#5a5a66', i * 0.48, 1.25, 0, bars, 6); box(2.4, 0.12, 0.12, '#5a5a66', 0, 2.35, 0, bars, 0.03); box(2.4, 0.12, 0.12, '#5a5a66', 0, 1.1, 0, bars, 0.03)
 		const fans = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.28, 0.25, 4, 10), new THREE.MeshStandardMaterial({ roughness: 0.5 }), 120); const fb = []
 		for (let i = 0; i < 120; i++) { const a = Math.PI * 0.8 + rand(Math.PI * 1.4); const j = i % 2; const d = R + 2 + j * 1.9; fb.push([Math.cos(a) * d, 2.7 + j * 1.4, Math.sin(a) * d, rand(6)]); fans.setColorAt(i, new THREE.Color(pick(PAL))) }
 		S.add(fans); const mm = new THREE.Matrix4(); S.tick((dt, t) => { fb.forEach(([x, y, z, ph], i) => { mm.makeTranslation(x, y + Math.max(0, Math.sin(t * 6 + ph)) * 0.3, z); fans.setMatrixAt(i, mm) }); fans.instanceMatrix.needsUpdate = true })
@@ -66,7 +69,7 @@ export default {
 				potions.forEach((p) => { p.rotation.y += dt * 2; p.scale.setScalar(1.1 + Math.sin(t * 5) * 0.08) })
 				// the lion visits once
 				if (t > lionAt && !lion && alive.length > 1 && targets.length) {
-					lion = { g: grp(0, 0, -R + 1, S.scene), time: 0, done: false }
+					lion = { g: grp(0, 0, -R - 1.5, S.scene), time: 0, done: false }; S.anim(0.6, (k) => { bars.position.y = k * 2.3 })
 					const L = lion.g; const body = capsule(0.9, 1.5, '#f0b44c', 0, 1.3, -0.4, L); body.rotation.x = Math.PI / 2
 					const h = grp(0, 2, 0.9, L); for (let k = 0; k < 12; k++) sph(0.5, '#b5651d', Math.cos(k * 0.524), Math.sin(k * 0.524), -0.25, h); sph(1, '#ffd166', 0, 0, 0, h); eye(h, -0.35, 0.2, 0.85, 1.6); eye(h, 0.35, 0.2, 0.85, 1.6); sph(0.18, '#5a2d14', 0, -0.15, 1, h)
 					lion.legs = [[-0.55, 0.4], [0.55, 0.4], [-0.55, -1.2], [0.55, -1.2]].map(([x, z]) => { const l = grp(x, 1, z, L); capsule(0.26, 0.6, '#f0b44c', 0, -0.55, 0, l); return l })
@@ -75,10 +78,10 @@ export default {
 				if (lion) {
 					lion.time += dt; lion.legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 14 + i * 2) * 0.8 })
 					const prey = targets[0]; const leave = lion.done || lion.time > 10 || !prey
-					const goal = leave ? v3(0, 0, -R + 1) : prey.c.position; const d = goal.clone().sub(lion.g.position).setY(0); const L = d.length()
+					const goal = leave ? v3(0, 0, -R - 1.5) : prey.c.position; const d = goal.clone().sub(lion.g.position).setY(0); const L = d.length()
 					if (L > 0.1) { lion.g.position.addScaledVector(d.normalize(), Math.min(L, dt * 6)); lion.g.rotation.y = Math.atan2(d.x, d.z) }
 					if (!leave && L < 2.2) { lion.done = true; S.banner('ガブッ！', '#ff9f1c'); sfx.roar(); hit(prey, prey.hp, lion.g.position) }
-					if (leave && L < 0.5) { S.scene.remove(lion.g); lion = { done: true, legs: [], g: { position: v3(0, -99, 0) }, time: 0, gone: true } }
+					if (leave && L < 0.5) { S.anim(0.6, (k) => { bars.position.y = (1 - k) * 2.3 }); S.scene.remove(lion.g); lion = { done: true, legs: [], g: { position: v3(0, -99, 0) }, time: 0, gone: true } }
 					if (lion.gone) lion = null
 				}
 				for (const f of alive) {

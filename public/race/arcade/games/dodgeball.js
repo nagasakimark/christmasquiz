@@ -1,15 +1,23 @@
 // Dodgeball: two ball-throwing monsters. Get hit and you're out.
-import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, torus, capsule, grp, plane, eye, sfx, victims, rounds, disc, MULTI, PAL, jn } from '../engine.js'
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, torus, capsule, grp, plane, eye, sfx, victims, rounds, disc, MULTI, PAL, jn, bunting, sign } from '../engine.js'
 import { crowd } from '../lanerace.js'
 
 export default {
 	title: 'Dodgeball', emoji: '🏐',
 	async run (S, teams, order) {
-		const n = teams.length; const R = Math.max(8, Math.sqrt(n) * 2.4)
+		const n = teams.length; const R = Math.max(6.2, Math.sqrt(n) * 2.1)
 		S.sky('#ffe2b0', '#fff4dd', false)
 		S.add(plane(200, 200, '#d99a55'))
 		for (let x = -60; x < 60; x += 3) S.deco(box(0.08, 0.02, 120, '#c4843f', x, 0.01, 0, null, 0.01))
-		S.add(plane(2 * R + 2, 2 * R + 2, '#3a8bff', 0, 0.02, 0)); const ring = torus(R, 0.12, '#ffffff', 0, 0.04, 0, S.scene); ring.rotation.x = Math.PI / 2; ring.scale.z = 0.3
+		S.add(plane(2 * R + 2, 2 * R + 2, '#3a8bff', 0, 0.02, 0)); S.add(plane(2 * R + 1.2, 2 * R + 1.2, '#2f74e0', 0, 0.025, 0))
+		// court lines: border, centre circle
+		;[[0, R + 0.5, 2 * R + 1.1, 0.14], [0, -R - 0.5, 2 * R + 1.1, 0.14]].forEach(([x, z, w, d]) => S.deco(box(w, 0.03, d, '#ffffff', x, 0.04, z, null, 0.01)))
+		;[[R + 0.5, 0], [-R - 0.5, 0]].forEach(([x, z]) => S.deco(box(0.14, 0.03, 2 * R + 1.1, '#ffffff', x, 0.04, z, null, 0.01)))
+		const ring = torus(1.6, 0.07, '#ffffff', 0, 0.04, 0, S.scene); ring.rotation.x = Math.PI / 2; ring.scale.z = 0.3
+		// side walls with padded mats, and a festive garland
+		;[-1, 1].forEach((sx) => { S.deco(box(0.6, 6, 2 * R + 22, '#f4e3c3', sx * (R + 9), 3, -4)); for (let z = -R - 2; z < R + 4; z += 2.2) S.deco(box(0.3, 1.8, 2, z % 4.4 < 2.2 ? '#ff4d6d' : '#3a8bff', sx * (R + 8.6), 0.9, z, null, 0.12)) })
+		const bt = bunting(2 * R + 14); bt.position.set(0, 7.5, -R - 5.5); S.deco(bt)
+		const sg = sign('DODGEBALL', { w: 7, h: 1.4, bg: '#ff4d6d', fg: '#ffffff' }); sg.position.set(0, 9.4, -R - 6.4); S.add(sg)
 		box(2 * R, 0.05, 0.25, '#ff4d6d', 0, 0.04, 0, S.scene, 0.02)
 		S.deco(box(90, 22, 1, '#6fb7f0', 0, 11, -R - 7))
 		for (let x = -36; x <= 36; x += 12) { S.deco(box(6, 5, 0.3, '#ffffff', x, 13, -R - 6.4)); torus(1.1, 0.14, '#ff6f00', x, 11, -R - 5.4, S.scene).rotation.x = Math.PI / 2 }
@@ -25,7 +33,7 @@ export default {
 		// players wander around the court
 		let wt = 0; S.tick((dt) => { if ((wt -= dt) > 0) return; wt = rand(0.2, 0.5); const a = live().filter((b) => !b.busy); if (!a.length) return; const b = pick(a); const p = pick(disc(30, R - 1.2)); b.busy = true; b.c.userData.mode = 'run'; b.c.rotation.y = Math.atan2(p.x - b.c.position.x, p.z - b.c.position.z); const from = b.c.position.clone(); const d = from.distanceTo(p); S.anim(d / 4, (k) => b.c.position.lerpVectors(from, p, k)).then(() => { b.busy = false; b.c.userData.mode = 'idle'; b.c.rotation.y = 0 }) })
 		S.tick(() => S.jostle(live().map((b) => b.c)))
-		S.fit([v3(-R - 2, 0, -R), v3(R + 2, 0, R), v3(0, 3, 0)], { pitch: 0.62, pad: 1.0, min: 10, snap: true })
+		S.fit([v3(-R - 2.2, 0, -R), v3(R + 2.2, 0, R), v3(0, 3, 0)], { pitch: 0.7, pad: 0.98, min: 9, snap: true })
 		S.status('🏐 ボールに きをつけて！'); await S.wait(1.5)
 		for (const group of rounds(victims(order), { multi: 0.35, max: 5 })) {
 			await S.wait(rand(1, 1.8))

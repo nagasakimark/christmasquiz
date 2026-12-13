@@ -8,13 +8,13 @@ export default {
 		S.sky('#3a1255', '#ff7a3a', false)
 		const lava = plane(300, 300, glow('#ff6a1a'), 0, -8, 0); S.add(lava)
 		for (let i = 0; i < 60; i++) { const p = new THREE.Mesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), glow(pick(['#ff9f1c', '#ffc400', '#e63900']))); p.position.set(rand(-35, 35), -7.9 + i * 0.001, rand(-35, 25)); const s = rand(0.8, 3); const ph = rand(6); S.add(p); S.tick((dt, t) => p.scale.setScalar(s * (1 + Math.sin(t * 2 + ph) * 0.25))) }
-		for (let i = 0; i < 24; i++) { const a = i * 0.27 + 3.2; const d = half + rand(15, 22); const r = rock(rand(2, 4), '#6a3955'); r.position.set(Math.cos(a) * d, -7, Math.sin(a) * d); S.deco(r) }
+		for (let i = 0; i < 24; i++) { const a = i * 0.27 + 3.2; const d = half + rand(15, 22); const r = rock(rand(2, 4), '#6a3955'); r.position.set(Math.cos(a) * d, -8.3, Math.sin(a) * d); S.deco(r) }
 		S.tick(() => { if (Math.random() < 0.25) S.puff(v3(rand(-half - 6, half + 6), -8, rand(-half - 6, half + 4)), '#ffc400', v3(0, rand(2, 5), 0), { size: 0.2, life: 1.2, grow: 0.3 }) })
-		const tiles = []; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const home = v3(r * G - half, 0, c * G - half); const g = grp(home.x, 0, home.z, S.scene); const col = PAL[(r + c * 3) % PAL.length]; const m = box(2.25, 0.7, 2.25, col, 0, -0.35, 0, g, 0.32); box(1.5, 0.06, 1.5, '#ffffff', 0, 0.01, 0, g, 0.3).scale.setScalar(0.35); tiles.push({ g, m, col, home, who: null, i: tiles.length, gone: false }) }
+		const tiles = []; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const home = v3(r * G - half, 0, c * G - half); const g = grp(home.x, 0, home.z, S.scene); const col = PAL[(r + c * 3) % PAL.length]; const m = box(2.25, 0.7, 2.25, col, 0, -0.35, 0, g, 0.32); cyl(0.75, 1.05, 7.6, '#4a2a3f', 0, -4.5, 0, g, 10); box(1.5, 0.06, 1.5, '#ffffff', 0, 0.01, 0, g, 0.3).scale.setScalar(0.35); tiles.push({ g, m, col, home, who: null, i: tiles.length, gone: false }) }
 		S.tick((dt, t) => tiles.forEach((tl) => { if (!tl.gone) { tl.g.position.y = Math.sin(t * 2 + tl.i) * 0.07; if (tl.who && !tl.who.hop && !tl.who.dead) tl.who.c.position.y = tl.g.position.y } }))
 		const B = teams.map((team) => ({ team, c: S.char(team), tile: null, dead: false, hop: false }))
 		shuffle(tiles).slice(0, n).forEach((tl, i) => { tl.who = B[i]; B[i].tile = tl; B[i].c.position.copy(tl.home) })
-		S.fit([v3(-half - 1.3, 0, -half - 1.3), v3(half + 1.3, 2.2, half + 1.3)], { pitch: 0.88, pad: 1.05, min: 8, snap: true })
+		S.fit([v3(-half - 1.4, 0, -half - 1.4), v3(half + 1.4, 2.2, half + 1.4)], { pitch: 0.95, pad: 1.1, min: 8, snap: true })
 		const alive = () => B.filter((b) => !b.dead)
 		const jump = (b, tl) => { b.tile.who = null; tl.who = b; b.tile = tl; b.hop = true; b.c.userData.mode = 'run'; b.c.rotation.y = Math.atan2(tl.home.x - b.c.position.x, tl.home.z - b.c.position.z); return S.hop(b.c, tl.home.clone(), 2.2, 0.5).then(() => { b.hop = false; b.c.userData.mode = 'idle'; b.c.rotation.y = 0; sfx.thud() }) }
 		await S.wait(1)

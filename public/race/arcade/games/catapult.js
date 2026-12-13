@@ -20,7 +20,7 @@ export default {
 		const mill = grp(30, 0, -18); S.deco(mill); cyl(1.6, 2.4, 9, '#fff3d0', 0, 4.5, 0, mill); cone(2.2, 2.6, '#ff6f5f', 0, 10.2, 0, mill)
 		const sails = grp(30, 8.4, -15.8); S.add(sails); for (let k = 0; k < 4; k++) { const a = grp(0, 0, 0, sails); a.rotation.z = k * Math.PI / 2; box(0.9, 4.6, 0.1, '#ffffff', 0, 2.5, 0, a) } sph(0.4, '#a0663f', 0, 0, 0.1, sails); S.tick((dt) => { sails.rotation.z += dt * 1.1 })
 		// hot air balloons
-		;[[18, 15], [60, 17]].forEach(([x, y]) => { const b = grp(x, y, -24); sph(3, pick(PAL), 0, 0, 0, b).scale.y = 1.15; [-1, 1].forEach((v) => torus(2.9, 0.25, '#ffffff', 0, v, 0, b).rotation.x = Math.PI / 2); box(1.3, 1, 1.3, '#a0663f', 0, -4.6, 0, b); S.add(b); S.tick((dt, t) => { b.position.y = y + Math.sin(t + x) }) })
+		;[[18, 15], [60, 17]].forEach(([x, y]) => { const b = grp(x, y, -24); const col = pick(PAL); sph(3, col, 0, 0.4, 0, b).scale.y *= 1.1; const lo = cone(2.2, 2.6, col, 0, -2.6, 0, b, 24); lo.rotation.x = Math.PI; torus(3, 0.22, '#ffffff', 0, 0.4, 0, b).rotation.x = Math.PI / 2; torus(1.9, 0.16, '#ffffff', 0, 2.6, 0, b).rotation.x = Math.PI / 2; [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].forEach(([dx, dz]) => cyl(0.03, 0.03, 1.1, '#5a3a20', dx, -4.3, dz, b, 4)); box(1.3, 1, 1.3, '#a0663f', 0, -5.2, 0, b, 0.1); S.add(b); S.tick((dt, t) => { b.position.y = y + Math.sin(t + x) }) })
 		for (let x = -20; x < 100; x += 5) { const tr = tree(rand(1, 1.8)); tr.position.set(x + rand(-2, 2), 0, -rand(13, 22)); S.deco(tr) }
 		for (let x = -10; x < 100; x += 22) { const c = cloud(rand(1.8, 3)); c.position.set(x, rand(14, 20), -rand(25, 40)); S.deco(c) }
 		for (let x = 0; x < 95; x += 2.4) { S.deco(box(0.25, 1.2, 0.25, '#ffffff', x, 0.6, -11, null, 0.05), box(2.4, 0.18, 0.12, '#ffffff', x, 0.9, -11, null, 0.03)) }
@@ -38,15 +38,17 @@ export default {
 		const dist = {}; let d = rand(60, 66); order.forEach((tm) => { dist[tm.id] = d; d -= rand(2.8, 6.5) })
 		const results = []
 		const board = () => S.board([...results].sort((a, b) => b.d - a.d).map((r) => ({ team: r.team, note: `${r.d.toFixed(1)} m` })))
-		const camAt = (x, y, snap, rate = 3) => S.cam(v3(x - 5, y * 0.6 + 6.5, 15), v3(x + 3, y * 0.6 + 1.8, 0), snap ? 50 : rate)
-		camAt(-3, 0, true); S.snapCam(S.camPos.clone(), S.camLook.clone())
+		const camAt = (x, y, snap, rate = 3) => S.cam(v3(x - 4, y * 0.85 + 7.5, 18), v3(x + 3, y * 0.85 + 1.5, 0), snap ? 50 : rate)
+		camAt(-6, 0, true); S.snapCam(S.camPos.clone(), S.camLook.clone())
 		S.status('🏹 いちばん とおくまで とぶのは だれ？'); await S.wait(1.2)
-		const q = n > 6 ? 0.7 : 1
+		const q = n > 6 ? 0.55 : n > 4 ? 0.8 : 1
 		for (let k = 0; k < n; k++) {
 			const c = C[k]; const u = c.userData; const team = line[k]
-			S.status(`🏹 ${jn(team)}の ばん…`); camAt(-3, 0)
+			S.status(`🏹 ${jn(team)}の ばん…`); camAt(-5, 0)
 			const cp = v3(); cup.getWorldPosition(cp)
-			u.mode = 'run'; await S.hop(c, v3(cp.x, cp.y + 0.15, cp.z), 3, 0.7 * q)
+			u.mode = 'run'; const st = c.position.clone(); const foot = v3(cp.x - 1.6, 0, 0); c.rotation.y = Math.atan2(foot.x - st.x, foot.z - st.z)
+			await S.anim(0.55 * q, (k) => { c.position.lerpVectors(st, foot, k) })
+			c.rotation.y = Math.PI / 2; await S.hop(c, v3(cp.x, cp.y + 0.15, cp.z), 2.2, 0.5 * q)
 			u.mode = 'scared'; c.rotation.y = Math.PI / 2
 			const follow = S.tick(() => { cup.getWorldPosition(cp); c.position.copy(cp).add(v3(0, 0.15, 0)) })
 			await S.wait(0.5 * q)
@@ -58,10 +60,10 @@ export default {
 			const from = c.position.clone(); const D = dist[team.id]; const z = rand(-3, 3); const K = rand(12, 17); const spin = pick([-1, 1]) * rand(7, 11)
 			u.mode = 'rag'; u.pose = true; S.status('🚀 ビューン！')
 			let fx = 0
-			await S.anim(0.9 + D * 0.016, (q) => {
-				c.position.set(from.x + (D - from.x) * q, from.y * (1 - q) + Math.sin(q * Math.PI) * K, from.z + (z - from.z) * q)
-				u.body.rotation.x = q * spin; u.body.rotation.z = Math.sin(q * 9) * 0.8
-				camAt(c.position.x, c.position.y, false, 7)
+			await S.anim((0.8 + D * 0.014) * (q < 1 ? 0.85 : 1), (qq) => { const q2 = qq
+				c.position.set(from.x + (D - from.x) * q2, from.y * (1 - q2) + Math.sin(q2 * Math.PI) * K, from.z + (z - from.z) * q2)
+				u.body.rotation.x = q2 * spin; u.body.rotation.z = Math.sin(q2 * 9) * 0.8
+				camAt(c.position.x, c.position.y, false, 10)
 				if ((fx += 1) % 4 === 0) S.puff(c.position.clone().add(v3(0, 1, 0)), '#ffffff', v3(0, 0, 0), { size: 0.15, life: 0.5 })
 			})
 			S.banner(D > 52 ? 'すごい！' : D < 20 ? 'ポトッ！' : 'ドスン！', D > 52 ? '#ffd23f' : '#ff6f5f'); sfx.splat(); sfx.thud(); S.shake = 0.35

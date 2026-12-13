@@ -308,14 +308,14 @@ export class Stage {
 		this.lowQ = q.get('low') === '1'
 		this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
 		this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); this.renderer.outputColorSpace = THREE.SRGBColorSpace
-		this.renderer.shadowMap.enabled = !this.lowQ; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+		this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = this.lowQ ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap
 		document.body.prepend(this.renderer.domElement)
 		this.scene = new THREE.Scene()
 		const pm = new THREE.PMREMGenerator(this.renderer); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; this.scene.environmentIntensity = 0.38
 		this.camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 900)
 		this.hemi = new THREE.HemisphereLight('#ffffff', '#9a8f80', 1.25); this.scene.add(this.hemi)
 		const sun = this.sun = new THREE.DirectionalLight('#fff3dc', 1.9); sun.castShadow = true
-		sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04
+		sun.shadow.mapSize.set(this.lowQ ? 1024 : 2048, this.lowQ ? 1024 : 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04
 		Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 120 }); this.scene.add(sun, sun.target)
 		this.sky('#3aa8ff', '#d5f4ff')
 		this.camPos = v3(0, 8, 14); this.camLook = v3(0, 0, 0); this.camRate = 3; this.look = v3(); this.shake = 0
@@ -335,7 +335,7 @@ export class Stage {
 		else requestAnimationFrame(loop)
 		window.__stage = this
 	}
-	lower () { this.lowQ = true; this.renderer.shadowMap.enabled = false; this.scene.traverse((m) => { if (m.material) [].concat(m.material).forEach((x) => { x.needsUpdate = true }) }); this.renderer.setPixelRatio(Math.min(1, devicePixelRatio || 1) * 0.85); this.resize() }
+	lower () { this.lowQ = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.sun.shadow.mapSize.set(1024, 1024); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.scene.traverse((m) => { if (m.material) [].concat(m.material).forEach((x) => { x.needsUpdate = true }) }); this.renderer.setPixelRatio(Math.min(1, devicePixelRatio || 1) * 0.85); this.resize() }
 	sky (top, bottom, fog = true) {
 		this.scene.background = canvasTex(4, 256, (x) => { const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, top); g.addColorStop(1, bottom); x.fillStyle = g; x.fillRect(0, 0, 4, 256) })
 		this.scene.fog = fog ? new THREE.Fog(bottom, 70, 230) : null
@@ -452,16 +452,45 @@ export class Stage {
 	untag (team) { this.tags = this.tags.filter((t) => { if (t.team === team) { t.d.remove(); return false } return true }) }
 	drawTags () {
 		const p = v3(); const w = innerWidth; const h = innerHeight
+		const show = []
 		this.tags.forEach((t) => {
 			let vis = t.obj.visible !== false; for (let o = t.obj.parent; o && vis; o = o.parent) if (o.visible === false) vis = false
 			if (vis) { t.obj.getWorldPosition(p); p.y += t.y * (t.obj.userData.tagScale || t.obj.getWorldScale(v3()).y); p.project(this.camera); vis = p.z < 1 }
 			t.d.style.display = vis ? '' : 'none'
-			if (vis) t.d.style.transform = `translate(${((p.x + 1) / 2) * w}px, ${((1 - p.y) / 2) * h}px) translate(-50%, -100%)`
+			if (vis) {
+				if (t.text !== t.d.textContent || !t.w) { t.text = t.d.textContent; t.w = t.d.offsetWidth; t.h = t.d.offsetHeight }
+				show.push({ t, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h, z: p.z, pri: (t.d.classList.contains('gold') ? -2 : 0) + (t.d.classList.contains('out') ? 2 : 0) })
+			}
 		})
+		show.sort((a, b) => a.pri - b.pri || a.z - b.z)
+		const placed = []
+		for (const s of show) {
+			const { t } = s; let dy = 0; let ok = false
+			for (const step of [0, 1, 2]) {
+				const y = s.y - step * (t.h + 2); const hit = placed.some((q) => Math.abs(q.x - s.x) < (q.w + t.w) / 2 + 2 && Math.abs(q.y - y) < (q.h + t.h) / 2 + 1)
+				if (!hit) { dy = step * (t.h + 2); ok = true; break }
+			}
+			const y = s.y - dy; placed.push({ x: s.x, y, w: t.w, h: t.h })
+			t.d.style.transform = `translate(${s.x}px, ${y}px) translate(-50%, -100%)${ok ? '' : ' scale(.8)'}`
+			t.d.style.opacity = ok ? '' : '0.35'
+		}
 	}
 	roster () { const r = this.el.querySelector('.roster'); r.innerHTML = ''; this.teams.forEach((t) => { const d = document.createElement('div'); d.className = 'chip'; d.style.setProperty('--c', t.color); d.dataset.id = t.id; d.innerHTML = `<i></i><span>${t.name}</span>`; r.appendChild(d) }) }
 	chip (team) { return this.el.querySelector(`.roster .chip[data-id="${team.id}"]`) }
-	board (rows) { this.el.querySelector('.board').innerHTML = rows.slice(0, 3).map((r, i) => `<div style="--c:${r.team.color}"><b>${i + 1}</b>${r.team.name}${r.note ? ` <small>${r.note}</small>` : ''}</div>`).join('') }
+	board (rows) {
+		const live = rows.filter((r) => !this.places.includes(r.team) && !this.outs.includes(r.team))
+		const key = live.map((r) => r.team.id + (r.note || '')).join('|'); if (key === this.boardKey) return; this.boardKey = key
+		const ro = this.el.querySelector('.roster'); const before = new Map([...ro.children].map((c) => [c, c.getBoundingClientRect().top]))
+		let at = this.places.length
+		live.forEach((r, i) => {
+			const c = this.chip(r.team); if (!c) return
+			c.querySelector('i').textContent = String(this.places.length + i + 1); c.querySelector('small')?.remove()
+			if (r.note) c.insertAdjacentHTML('beforeend', `<small>${r.note}</small>`)
+			if (ro.children[at] !== c) ro.insertBefore(c, ro.children[at]); at++
+		})
+		// slide the chips to their new places
+		for (const [c, top] of before) { const d = top - c.getBoundingClientRect().top; if (d) { c.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 280, easing: 'ease-out' }) } }
+	}
 	place (team) {
 		if (this.places.includes(team) || this.outs.includes(team)) return
 		this.places.push(team); const n = this.places.length; const c = this.chip(team)
@@ -482,8 +511,29 @@ export class Stage {
 	banner (txt, color = '#ffd23f') { const b = this.el.querySelector('.banner'); b.textContent = txt; b.style.setProperty('--c', color); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show') }
 	async countdown (msg = 'よーい…') {
 		const c = this.el.querySelector('.count'); this.status(msg)
+		if (!this.flown) { this.flown = true; this.flyIn() }
 		for (const n of ['3', '2', '1']) { c.textContent = n; c.className = 'count show'; sfx.beep(); await this.wait(0.8) }
 		c.textContent = 'ゴー！'; c.className = 'count show go'; sfx.go(); await this.wait(0.6); c.className = 'count'
+	}
+	// start of game: a sweeping camera move into the opening shot
+	flyIn () {
+		const endP = this.camPos.clone(); const endL = this.camLook.clone(); const off = endP.clone().sub(endL)
+		const startOff = off.clone().multiplyScalar(1.7).applyAxisAngle(v3(0, 1, 0), pick([-0.6, 0.6])); startOff.y += off.length() * 0.35
+		this.lockCam = true; const lp = v3()
+		this.anim(2.3, (k) => {
+			const o = startOff.clone().lerp(off, k); lp.copy(endL)
+			this.camera.position.copy(lp).add(o); this.look.copy(lp); this.camera.lookAt(lp); this.camPos.copy(this.camera.position); this.camLook.copy(lp)
+		}, (k) => 1 - Math.pow(1 - k, 3)).then(() => { this.lockCam = false; this.cam(endP, endL) })
+	}
+	// end of game: the camera swings in on the winner, cheering
+	async focusWinner (win) {
+		const c = this.chars.find((x) => x.userData.team === win && x.visible !== false); if (!c) return
+		let vis = true; for (let o = c; o; o = o.parent) if (o.visible === false) vis = false
+		if (!vis) return
+		const head = v3(); c.getWorldPosition(head); const s = c.getWorldScale(v3()).y
+		this.lockCam = true; this.fit([head.clone().add(v3(-2.2 * s, 0, -1)), head.clone().add(v3(2.2 * s, 3 * s, 1))], { pitch: 0.42, min: 6, rate: 2.6, force: true })
+		c.userData.mode = 'cheer'; this.confetti(head.clone().add(v3(0, 3 * s, 0)), 50)
+		await this.wait(1.3)
 	}
 	// first win: a new hat drops onto the winner's head
 	async unlockHat (win) {
@@ -513,6 +563,7 @@ export class Stage {
 		const order = this.order(); const win = order[0]; const rank = this.ranks(order)
 		this.status(msg || `🏆 ${jn(win)}の かち！`)
 		sfx.fanfare(); setTimeout(() => sfx.cheer(), 600)
+		await this.focusWinner(win)
 		const prize = await this.unlockHat(win)
 		try { if (window.parent && window.parent !== window && window.parent.raceFinished) window.parent.raceFinished(order.map((t) => t.id), { hat: prize, team: win.id, ranks: Object.fromEntries(order.map((t, i) => [t.id, rank[i]])) }) } catch (e) {}
 		await this.wait(1.6)
