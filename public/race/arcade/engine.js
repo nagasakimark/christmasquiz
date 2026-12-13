@@ -6,6 +6,8 @@ import { mergeGeometries } from './BufferGeometryUtils.js'
 import { RoomEnvironment } from './RoomEnvironment.js'
 import { DUDE } from './beandude.js'
 export { THREE }
+// Christmas versions of the games set this (game.xmas): characters wear Christmas jumpers and the confetti turns festive
+export const XMAS = { on: false }
 
 // ---------- little helpers ----------
 export const rand = (a = 1, b = 0) => Math.min(a, b) + Math.random() * Math.abs(b - a)
@@ -129,6 +131,12 @@ sfx.splat = () => { noise(0.25, { freq: 900, to: 200, type: 'lowpass', vol: 0.7 
 sfx.hoof = () => { noise(0.05, { freq: 1100, to: 350, type: 'lowpass', vol: 0.25 }) }
 sfx.rooster = () => { tone(600, 0.15, { type: 'sawtooth', to: 900, vol: 0.06 }); tone(900, 0.45, { type: 'sawtooth', to: 700, vol: 0.06, delay: 0.16 }) }
 sfx.purr = () => { for (let i = 0; i < 12; i++) noise(0.07, { freq: 300, to: 140, type: 'lowpass', vol: 0.25, delay: i * 0.085 }) }
+// Christmas sounds
+sfx.jingle = () => { for (let i = 0; i < 4; i++) { const f = [2637, 3136, 2793, 3520][i]; tone(f, 0.18, { type: 'triangle', vol: 0.07, delay: i * 0.06 + Math.random() * 0.02 }); tone(f * 1.5, 0.1, { type: 'sine', vol: 0.03, delay: i * 0.06 }) } noise(0.12, { freq: 7000, type: 'highpass', vol: 0.06 }) }
+sfx.chime = () => { [1568, 1976, 2349, 3136].forEach((f, i) => tone(f, 0.5, { type: 'sine', vol: 0.1, delay: i * 0.09 })) }
+sfx.bang = () => { noise(0.35, { freq: 2500, to: 300, type: 'lowpass', vol: 1 }); tone(140, 0.25, { type: 'square', to: 50, vol: 0.25 }) }
+sfx.hoho = () => { [0, 0.32, 0.64].forEach((d) => { tone(150, 0.26, { type: 'sawtooth', to: 120, vol: 0.09, delay: d }); noise(0.2, { freq: 500, type: 'lowpass', vol: 0.12, delay: d }) }) }
+sfx.icecrack = () => { for (let i = 0; i < 5; i++) noise(0.04, { freq: 3000 + i * 600, type: 'bandpass', q: 3, vol: 0.4, delay: i * 0.035 }); tone(1200, 0.2, { type: 'triangle', to: 300, vol: 0.08 }) }
 sfx.tick = (k = 0) => tone(450 + k * 90, 0.07, { type: 'triangle', vol: 0.12 })
 export function sfxVolume (v) { if (master) master.gain.value = v }
 
@@ -246,11 +254,32 @@ function dudeSkin (body, color) {
 		chains.push({ ctrl: new THREE.Object3D(), bones: [b0, b1], down: k === 'armL' ? Math.PI / 2 : -Math.PI / 2, hand })
 	}
 	for (const k of ['legL', 'legR']) { const b = new THREE.Bone(); b.position.set(...B[k]); body.add(b); bones.push(b); chains.push({ ctrl: new THREE.Object3D(), bones: [b], down: 0 }) }
-	const m = new THREE.SkinnedMesh(dudeGeo('body'), mat(color)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; body.add(m)
+	const m = new THREE.SkinnedMesh(dudeGeo('body'), XMAS.on ? jumperMat(color) : mat(color)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; body.add(m)
 	body.updateWorldMatrix(true, true); m.bind(new THREE.Skeleton(bones))
 	return chains
 }
 const _q = new THREE.Quaternion(); const _qz = new THREE.Quaternion(); const _zAxis = new THREE.Vector3(0, 0, 1)
+// A Christmas jumper: the team colour with a white (or red, on light colours) zig-zag band, stripes and cuffs.
+// Drawn in the shader from the body's own (rest pose) shape, so the pattern stays crisp and moves with the body.
+function jumperMat (color) {
+	const c = new THREE.Color(color); const light = c.r * 0.3 + c.g * 0.59 + c.b * 0.11 > 0.62
+	const pc = new THREE.Color(light ? '#d92b3a' : '#ffffff'); const key = `jumper${css(color)}`
+	if (mats.has(key)) return mats.get(key)
+	const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 })
+	const v = (x) => x.toFixed(3)
+	m.onBeforeCompile = (sh) => {
+		sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vJ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvJ = position;')
+		sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vJ;').replace('#include <color_fragment>', `#include <color_fragment>
+		float a = atan(vJ.x, vJ.z) * 1.9099; float tri = abs(fract(a) - 0.5) * 2.0; float y = vJ.y; float ax = abs(vJ.x);
+		float zig = 1.0 - smoothstep(0.024, 0.036, abs(y - (0.64 + tri * 0.13)));
+		float band = max(1.0 - smoothstep(0.022, 0.034, abs(y - 0.535)), 1.0 - smoothstep(0.022, 0.034, abs(y - 0.905)));
+		float dots = (1.0 - smoothstep(0.03, 0.045, length(vec2((fract(a + 0.5) - 0.5) * 0.33, y - 0.585)))) * step(ax, 0.6);
+		float cuff = step(1.1, ax) * step(ax, 1.19);
+		diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${v(pc.r)}, ${v(pc.g)}, ${v(pc.b)}), clamp(max(max(zig, band), max(dots, cuff)), 0.0, 1.0));`)
+	}
+	m.customProgramCacheKey = () => key
+	mats.set(key, m); return m
+}
 export function bendLimbs (chains) {
 	for (const ch of chains) {
 		const r = ch.ctrl.rotation
@@ -505,7 +534,8 @@ export class Stage {
 	}
 	confetti (pos, n = 70) {
 		const g = geo('conf', () => new THREE.PlaneGeometry(0.18, 0.11)); const ps = []
-		for (let i = 0; i < n; i++) { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: pick(PAL), side: THREE.DoubleSide, transparent: true })); m.position.copy(pos); this.scene.add(m); ps.push({ m, v: v3(rand(-5, 5), rand(6, 12), rand(-5, 5)), r: v3(rand(-9, 9), rand(-9, 9), 0) }) }
+		const star = geo('cstar', () => { const sh = new THREE.Shape(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 0.07 : 0.17; const a = k / 10 * Math.PI * 2 + Math.PI / 2; sh[k ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r) } return new THREE.ShapeGeometry(sh) }); const flake = geo('cflake', () => new THREE.CircleGeometry(0.09, 10))
+		for (let i = 0; i < n; i++) { const xm = XMAS.on ? i % 3 : -1; const m = new THREE.Mesh(xm === 0 ? star : xm === 1 ? flake : g, new THREE.MeshBasicMaterial({ color: xm === 0 ? '#ffd23f' : xm === 1 ? '#ffffff' : XMAS.on ? pick(['#e8293b', '#1fa463', '#ffd23f', '#e8293b']) : pick(PAL), side: THREE.DoubleSide, transparent: true })); m.position.copy(pos); this.scene.add(m); ps.push({ m, v: v3(rand(-5, 5), rand(6, 12), rand(-5, 5)), r: v3(rand(-9, 9), rand(-9, 9), 0) }) }
 		let age = 0; const off = this.tick((dt) => { age += dt; ps.forEach((p) => { p.v.y -= 9 * dt; p.v.multiplyScalar(0.98); p.m.position.addScaledVector(p.v, dt); p.m.rotation.x += p.r.x * dt; p.m.rotation.y += p.r.y * dt; p.m.material.opacity = clamp((3 - age) / 0.6, 0, 1) }); if (age > 3) { ps.forEach((p) => { this.scene.remove(p.m); p.m.material.dispose() }); off() } })
 	}
 
@@ -656,6 +686,7 @@ export function disc (n, r) { return Array.from({ length: n }, (_, i) => { const
 // start a game module
 export async function play (game) {
 	const teams = readTeams()
+	XMAS.on = !!game.xmas
 	try { await Promise.all([document.fonts.load("20px 'Luckiest Guy'", 'あア'), document.fonts.load("700 20px 'Fredoka'", 'あア')]) } catch (e) {}
 	await document.fonts?.ready
 	const S = new Stage({ title: game.title, emoji: game.emoji, teams })

@@ -1,12 +1,12 @@
 // Animals and vehicles for the races. Each is a character for the animator (body, legs, arms, eyes), with the team colour where it shows most.
 import { THREE, sph, box, cyl, cone, torus, capsule, grp, shade, rand, fuse, eye, limb, hat, bean, dudeParts, DUDE_TOP } from './engine.js'
 
-function base (team, kind) { const root = new THREE.Group(); const body = grp(0, 0, 0, root); root.userData = { team, name: team.name, color: team.color, body, legs: [], arms: [], eyes: [], mode: 'idle', seed: rand(9), kind, wobX: 0, wobZ: 0 }; return root }
-const teamHat = (team) => (team.hat ? hat(team.hat, team) : null)
-const put = (h, p, y, s = 1) => { if (h) { h.position.y = y; h.scale.setScalar(s); p.add(h) } return h }
+export function base (team, kind) { const root = new THREE.Group(); const body = grp(0, 0, 0, root); root.userData = { team, name: team.name, color: team.color, body, legs: [], arms: [], eyes: [], mode: 'idle', seed: rand(9), kind, wobX: 0, wobZ: 0 }; return root }
+export const teamHat = (team) => (team.hat ? hat(team.hat, team) : null)
+export const put = (h, p, y, s = 1) => { if (h) { h.position.y = y; h.scale.setScalar(s); p.add(h) } return h }
 // a little team-coloured rider: Mark's Bean Dude sitting down (no legs), arms out to the reins, and a hat
 const RIDER = 0.56 // dude size inside the rider group
-function rider (team, body, y, z, s = 1) {
+export function rider (team, body, y, z, s = 1) {
 	const r = grp(0, y - 0.2, z, body); r.scale.setScalar(s)
 	const d = grp(0, 0, 0, r); d.scale.setScalar(RIDER)
 	const { eyes: e, arms } = dudeParts(d, team.color, { legs: false, arms: [-1.1, 0.35] })

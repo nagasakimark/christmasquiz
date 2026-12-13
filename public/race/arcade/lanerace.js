@@ -22,17 +22,22 @@ const CRASH = {
 }
 
 // opts: kind, length, time, make(team,i), theme, obstacles[], boost, jumpH, bob(r,t)
+// Christmas versions add: ob (more obstacle builders), crash (their messages), dress(S, L, W) (own start and finish),
+// call (a sound now and then), each(r, dt, now) (extra per-racer animation), dustAt (puff height)
 export async function laneRace (S, teams, order, opts) {
+	const OBS = { ...OB, ...(opts.ob || {}) }; const CRASHES = { ...CRASH, ...(opts.crash || {}) }
 	const n = teams.length; const L = opts.length || 90; const W = Math.max(n * LANE + 1.5, 10)
 	const laneX = (i) => (i - (n - 1) / 2) * LANE
 	const T0 = (opts.time || 18) + rand(-1, 1); const plan = finishTimes(order, T0)
 	opts.theme.decorate(S, L, W)
 	// start line and finish line with posts, arches and bunting
+	if (opts.dress) opts.dress(S, L, W); else {
 	const st = checker(W, 1.3); st.position.z = 0.6; S.add(st)
 	const fl = checker(W, 1.3); fl.position.z = -L; S.add(fl)
 	;[-1, 1].forEach((s) => { S.deco(cyl(0.3, 0.3, 6, '#ffffff', s * (W / 2 + 0.4), 3, 0.6), sph(0.55, '#ffd23f', s * (W / 2 + 0.4), 6.2, 0.6)) })
 	const a1 = arch(W, '#ff4d6d', '#ffd23f'); a1.position.z = -L; S.deco(a1)
 	for (let z = -12; z > -L; z -= 22) { const b = bunting(W + 1.4); b.position.set(0, 5.2, z); S.deco(b); [-1, 1].forEach((s) => S.deco(cyl(0.12, 0.12, 5.4, '#ffffff', s * (W / 2 + 0.7), 2.7, z, null, 8))) }
+	}
 
 	// obstacles: rows across the track, some lanes left free
 	const kinds = opts.obstacles; let bag = []
@@ -44,7 +49,7 @@ export async function laneRace (S, teams, order, opts) {
 		const used = shuffle([...Array(nb).keys()]).slice(0, Math.max(1, nb - Math.floor(Math.random() * Math.ceil(nb * 0.5))))
 		for (const c of used) {
 			const x = -W / 2 + 0.75 + cell * (c + 0.5) + rand(-cell * 0.3, cell * 0.3); const z = -(at + rand(-2.4, 2.4))
-			const w = Math.min(1.45, LANE * 0.86); const g = OB[k](w); g.position.set(x, 0, z); S.add(g)
+			const w = Math.min(1.45, LANE * 0.86); const g = OBS[k](w); g.position.set(x, 0, z); S.add(g)
 			const o = { id: obs.length, kind: k, x, at: -z, g, wob: 0 }
 			if (k === 'car') { const ph = rand(6.28); const sp = rand(0.7, 1.5); const A = Math.max(1, W / 2 - 1.1); S.tick((dt, t) => { o.x = Math.sin(t * sp + ph) * A; g.position.x = o.x; g.rotation.y = Math.cos(t * sp + ph) > 0 ? Math.PI / 2 : -Math.PI / 2 }) }
 			if (k === 'croc') { const ph = rand(6); S.tick((dt, t) => { g.userData.jaw.rotation.x = -Math.max(0, Math.sin(t * 4 + ph)) * 0.5 }) }
@@ -75,7 +80,7 @@ export async function laneRace (S, teams, order, opts) {
 	await new Promise((resolve) => {
 		const off = S.tick((dt, now) => {
 			const t = now - t0
-			if ((animalT -= dt) < 0) { animalT = rand(1.5, 3.5); ({ pig: sfx.oink, duck: sfx.quack, frog: sfx.ribbit })[opts.kind]?.() }
+			if ((animalT -= dt) < 0) { animalT = rand(1.5, 3.5); (opts.call || ({ pig: sfx.oink, duck: sfx.quack, frog: sfx.ribbit })[opts.kind])?.() }
 			for (const r of R) {
 				const u = r.c.userData
 				if (!r.place) {
@@ -98,7 +103,7 @@ export async function laneRace (S, teams, order, opts) {
 							if (!r.jump && inLane && ((pl === 'jump' && ahead <= jl) || (pl === 'steer' && ahead <= 1.6 && Math.abs(dx) < 1))) { r.jump = { a: r.d, b: o.at + jl }; r.plan[o.id] = 'done'; if (r.i % 3 === 0) sfx.boing() }
 							else if (!r.jump && inLane && ahead <= 1 && ahead > -0.2) {
 								r.plan[o.id] = 'done'; r.d = Math.max(0, o.at - 1); r.stun = r.dur = rand(0.9, 1.4); r.after = o; o.wob = 0.8
-								const [txt, word, col] = CRASH[o.kind]; S.status(`${jn(r.team)}${txt}`); S.banner(word, col); sfx.splat(); S.burst(v3(r.x, 0.8, -r.d - 0.6), col, 14, 4)
+								const [txt, word, col] = CRASHES[o.kind]; S.status(`${jn(r.team)}${txt}`); S.banner(word, col); sfx.splat(); S.burst(v3(r.x, 0.8, -r.d - 0.6), col, 14, 4)
 								break
 							}
 						}
@@ -122,6 +127,7 @@ export async function laneRace (S, teams, order, opts) {
 				if (r.jump) { u.body.rotation.x = (r.d - (r.jump.a + r.jump.b) / 2) * 0.14; u.legs.forEach((l) => { l.rotation.x = -1.1 }) }
 				r.c.position.x = r.x; r.c.position.z = -r.d - (r.place ? 1.4 + ((n - r.place) % 3) * 0.9 : 0)
 				r.c.position.y = jy * (opts.jumpH || (opts.kind === 'horse' ? 2.6 : 2.3)) + (opts.bob ? opts.bob(r, now) : 0)
+				if (opts.each) opts.each(r, dt, now)
 				if (!r.place && !r.jump && r.stun <= 0 && (r.fx -= dt) < 0) { r.fx = 0.16; S.puff(v3(r.x + rand(-0.3, 0.3), 0.2, -r.d + 0.8), opts.theme.dust || '#ffffff', v3(rand(-1, 1), rand(0.5, 2), 1), { size: 0.14, life: 0.45 }) }
 			}
 			const ranked = [...R].sort((a, b) => (a.place || 99) - (b.place || 99) || b.d - a.d)
