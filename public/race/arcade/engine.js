@@ -460,17 +460,18 @@ export class Stage {
 	cam (pos, look, rate) { this.camPos.copy(pos); this.camLook.copy(look); if (rate) this.camRate = rate }
 	snapCam (pos, look) { this.cam(pos, look); this.camera.position.copy(pos); this.look.copy(look); this.camera.lookAt(look) }
 	// frame a set of points: camera sits behind (+z) and above at `pitch` (radians)
-	fit (pts, { pitch = 0.55, yaw = 0, pad = 1.12, min = 6, rate, snap = false, lift = 0, force = false } = {}) {
+	fit (pts, { pitch = 0.55, yaw = 0, pad = 1.12, min = 6, rate, snap = false, lift = 0, force = false, right = 0 } = {}) {
 		if (!pts.length || (this.lockCam && !force)) return
 		const bb = new THREE.Box3().setFromPoints(pts); const c = bb.getCenter(v3()); c.y += lift
 		const dir = v3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
 		const f = dir.clone().negate(); const r = v3().crossVectors(f, v3(0, 1, 0)).normalize(); const up = v3().crossVectors(r, f)
-		const tv = Math.tan(this.camera.fov * Math.PI / 360); const th = tv * this.camera.aspect
+		const tv = Math.tan(this.camera.fov * Math.PI / 360); const th0 = tv * this.camera.aspect; const th = th0 * (1 - right) // right: share of the width kept clear (the team list)
 		// keep the players in the clear band between the top bar and the message at the bottom
 		const B = 0.14; const T = 0.07; const tvc = tv * (1 - B - T)
 		let d = min
 		for (const p of pts) { const q = p.clone().sub(c); const x = Math.abs(q.dot(r)) * pad; const y = Math.abs(q.dot(up)) * pad; const z = q.dot(f); d = Math.max(d, x / th - z, y / tvc - z) }
 		const sh = up.clone().multiplyScalar(-d * tv * (B - T)) // aim a little low, so the group sits a little high
+		if (right) sh.addScaledVector(r, d * th0 * right) // look a little right, so the players sit left of the team list
 		const pos = c.clone().addScaledVector(dir, d).add(sh); const look = c.clone().add(sh)
 		snap ? this.snapCam(pos, look) : this.cam(pos, look, rate)
 	}
@@ -676,6 +677,12 @@ export class Stage {
 }
 
 // ---------- knock-out plans: last place goes first; sometimes several at once ----------
+// split the knock-outs into a set number of rounds (bigger groups go out together, sharing a place)
+export function groupRounds (list, k) {
+	const out = []; let i = 0; k = Math.max(1, Math.min(k, list.length))
+	for (let j = 0; j < k; j++) { const size = Math.floor((list.length - i) / (k - j)); out.push(list.slice(i, i + size)); i += size }
+	GROUPS.push(...out.filter((g) => g.length > 1)); return out
+}
 export function victims (order) { return [...order].reverse().slice(0, order.length - 1) }
 export function rounds (list, { multi = 0.25, max = 3, minRounds = 4 } = {}) {
 	const out = []; let i = 0

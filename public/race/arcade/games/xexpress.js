@@ -4,7 +4,7 @@
 // roof edge and dangle, then climb back up or have their fingers stomped. The fair draw (who goes out, and when)
 // only steers who gets ganged up on; the physics does the rest. Last one on the roof wins.
 import * as CANNON from '../cannon-es.js'
-import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, grp, plane, canvasTex, sfx, victims, rounds, jn, glow } from '../engine.js'
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, grp, plane, canvasTex, sfx, victims, groupRounds, jn, glow } from '../engine.js'
 import { RED, GREEN, GOLD, xtree, house, snowman, presentPile, lights, canePost, snowfall } from '../xmas.js'
 
 const ROOF = 4.6 // height of the roof the characters stand on
@@ -14,7 +14,7 @@ const C2F = 0.88 // from a body's centre down to its feet
 const V = (x = 0, y = 0, z = 0) => new CANNON.Vec3(x, y, z)
 const UP = V(0, 1, 0)
 // arm poses ([x, z] per arm, measured from hanging down)
-const ARMS = { reach: [[-1.5, -0.12], [-1.5, 0.12]], lift: [[-2.5, -0.25], [-2.5, 0.25]], hang: [[-3, -0.25], [-3, 0.25]], shove: [[-1.4, -0.35], [-1.4, 0.35]] }
+const ARMS = { reach: [[-1.5, -0.12], [-1.5, 0.12]], lift: [[-2.5, -0.25], [-2.5, 0.25]], hang: [[-2.75, -0.2], [-2.75, 0.2]], shove: [[-1.4, -0.35], [-1.4, 0.35]] }
 
 export default {
 	title: 'Christmas Express', emoji: '🚂', xmas: true,
@@ -137,8 +137,9 @@ export default {
 		// catching the roof edge: a joint from the top of the head (the hands, raised) to the edge
 		const catchEdge = (p) => {
 			const s = Math.sign(p.b.position.z) || 1; const hx = clamp(p.b.position.x, -L / 2 + 0.4, L / 2 - 0.4)
-			const con = new CANNON.PointToPointConstraint(roofBody, V(hx, 0.3, s * W / 2), p.b, V(0, 0.95, 0), 400); world.addConstraint(con)
-			const lethal = isV(p); p.hang = { con, s, x: hx, t: 0, until: lethal ? 4.5 : rand(1.3, 2.6), lethal }; if (lethal) p.hungOnce = true; p.stun = 99; tally.hangs++; p.b.velocity.scale(0.35, p.b.velocity)
+			const con = new CANNON.PointToPointConstraint(roofBody, V(hx, 0.3, s * (W / 2 + 0.4)), p.b, V(0, 0.95, 0), 400); world.addConstraint(con)
+			p.spin = 0; p.b.angularVelocity.set(0, 0, 0)
+			const lethal = isV(p); p.hang = { con, s, x: hx, t: 0, until: lethal ? 2.4 : rand(1, 1.8), lethal }; if (lethal) p.hungOnce = true; p.stun = 99; tally.hangs++; p.b.velocity.scale(0.35, p.b.velocity)
 			p.c.userData.armPose = ARMS.hang; sfx.boing(); S.status(`😱 ${jn(p.team)}が ぶらさがってる！`)
 			if (lethal) { const st = live().filter((o) => o !== p && !isV(o) && !o.hang && !o.grab).sort((a, b) => dist(a, p) - dist(b, p))[0]; if (st) st.stomp = p }
 		}
@@ -156,16 +157,16 @@ export default {
 			if (p.stomp) { p.goal = onRoof(p.stomp.hang.x, p.stomp.hang.s * (W / 2 - 0.65), 0.3); return }
 			if (isV(p)) { // run from the nearest attacker (and get dizzy near the end)
 				const near = others.filter((o) => !isV(o)).sort((a, b) => dist(a, p) - dist(b, p))[0]
-				if (roundT > 10) { const s = Math.sign(p.b.position.z) || 1; p.goal = onRoof(p.b.position.x + rand(-1, 1), s * W / 2, 0.35); return }
+				if (roundT > 2.5) { const s = Math.sign(p.b.position.z) || 1; p.goal = onRoof(p.b.position.x + rand(-1, 1), s * W / 2, 0.35); return }
 				if (near && dist(near, p) < 1.4 && p.cool <= 0 && Math.random() < 0.3) { shove(p, near); return }
 				p.goal = near ? onRoof(p.b.position.x - (near.b.position.x - p.b.position.x) * 2 + rand(-1.5, 1.5), p.b.position.z - (near.b.position.z - p.b.position.z) + rand(-0.8, 0.8)) : onRoof(rand(-L / 2, L / 2), rand(-1, 1))
 				return
 			}
 			// attackers gang up on this round's targets
 			const targets = roundV.filter((v) => !v.out && !v.hang)
-			if (targets.length) { const t = targets.sort((a, b) => dist(a, p) - dist(b, p))[0]; p.foe = t; p.goal = v3(t.b.position.x, 0, t.b.position.z); return }
+			if (targets.length) { const t = targets.sort((a, b) => dist(a, p) - dist(b, p))[0]; p.foe = t; p.goal = onRoof(t.b.position.x, t.b.position.z, 0.45); return }
 			// otherwise: friendly brawling, or wandering about
-			if (Math.random() < 0.55 && others.length) { const t = pick(others); p.foe = t; p.goal = v3(t.b.position.x, 0, t.b.position.z) } else { p.foe = null; p.goal = onRoof(p.b.position.x + rand(-4, 4), rand(-1.2, 1.2)) }
+			if (Math.random() < 0.55 && others.length) { const t = pick(others); p.foe = t; p.goal = onRoof(t.b.position.x, t.b.position.z, 0.45) } else { p.foe = null; p.goal = onRoof(p.b.position.x + rand(-4, 4), rand(-1.2, 1.2)) }
 		}
 
 		// every physics step: balance, turning, walking, grabbing and swinging
@@ -184,11 +185,22 @@ export default {
 				if (grounded(p) && up.y > 0.7) { const fx = clamp((p.vx - b.velocity.x) * 12, -30, 30); const fz = clamp((p.vz - b.velocity.z) * 12, -30, 30); b.force.x += fx; b.force.z += fz }
 				else if (grounded(p)) { b.force.x -= b.velocity.x * 4; b.force.z -= b.velocity.z * 4 }
 			} else if (grounded(p) && !p.heldBy.length) { b.force.x -= b.velocity.x * 3; b.force.z -= b.velocity.z * 3 } // tumbling: slide to a stop
+			if (!isV(p) && !p.hang && !p.heldBy.length && started && Math.abs(b.position.z) > W / 2 - 0.45 && Math.abs(b.position.z) < W / 2 + 0.3 && b.position.z * b.velocity.z > 0.3 && S.time - (p.edgeT || -9) > 0.6) {
+				p.edgeT = S.time; p.teeter = Math.random() < 0.92
+				if (p.teeter) { const sg = Math.sign(b.position.z); p.goal = onRoof(b.position.x, -sg * 0.6); p.foe = null; p.think = 0.9; p.saving = { sg, t: 0 }; b.velocity.set(b.velocity.x * 0.5, Math.max(b.velocity.y, 2.2), b.velocity.z * 0.3); p.c.userData.armPose = ARMS.lift; S.wait(0.4).then(() => { if (!p.hang && !p.grab) p.c.userData.armPose = null }); if (Math.random() < 0.4) S.status(`😅 ${jn(p.team)}: あぶない〜！`) }
+			}
+			// wobbling back from the edge: a strong pull inwards until safely away from it
+			if (p.saving) { const sv = p.saving; sv.t += h; b.force.z += -sv.sg * 45 - b.velocity.z * 5; if (sv.t > 1.2 || Math.abs(b.position.z) < W / 2 - 0.8 || p.hang || p.heldBy.length || isV(p)) p.saving = null }
+			// hanging: straight down against the carriage, facing it, no twirling
+			if (p.hang) {
+				const up = b.quaternion.vmult(UP); const ax = up.cross(UP); b.torque.x += ax.x * 70 - b.angularVelocity.x * 10; b.torque.z += ax.z * 70 - b.angularVelocity.z * 10
+				const f = b.quaternion.vmult(V(0, 0, 1)); let e = Math.atan2(0, -p.hang.s) - Math.atan2(f.x, f.z); e = Math.atan2(Math.sin(e), Math.cos(e)); b.torque.y += e * 25 - b.angularVelocity.y * 8
+				b.force.x -= b.velocity.x * 3 // no swinging along the train either
+			}
 			// climbing back up: the grip slides down the body (it hauls itself up), then rolls in onto the roof
 			if (p.hang && p.hang.climb != null) {
 				const hg = p.hang; hg.climb = Math.min(1, hg.climb + h / 0.9); const up = Math.min(1, hg.climb / 0.6); const inn = Math.max(0, (hg.climb - 0.6) / 0.4)
-				hg.con.pivotB.set(0, 0.95 - 1.85 * up, 0); hg.con.pivotA.set(hg.x, 0.3, hg.s * (W / 2 - 0.75 * inn))
-				const q = b.quaternion.vmult(UP); const ax = q.cross(UP); b.torque.x += ax.x * 60 - b.angularVelocity.x * 7; b.torque.z += ax.z * 60 - b.angularVelocity.z * 7
+				hg.con.pivotB.set(0, 0.95 - 1.85 * up, 0); hg.con.pivotA.set(hg.x, 0.3, hg.s * (W / 2 + 0.4 - 1.15 * inn))
 				if (hg.climb >= 1) { world.removeConstraint(hg.con); p.hang = null; p.c.userData.armPose = null; p.stun = 0.3; tally.climbs++; S.status(`💪 ${jn(p.team)}が のぼった！ セーフ！`) }
 			}
 			const g = p.grab
@@ -238,11 +250,12 @@ export default {
 					if (v && v.hang && Math.abs(p.b.position.x - v.hang.x) < 1.1) { tally.stomps++; S.banner('ドン！', '#ffd23f'); sfx.thud(); S.shake = 0.3; S.burst(v3(v.hang.x, ROOF + 0.1, v.hang.s * W / 2), '#ffffff', 10, 3); dropHang(v, V(0, -2, v.hang.s * 2)) }
 					p.stomp = null
 				}
-				// over the side: catch the edge (or not, if it's your turn to go)
 				const z = Math.abs(p.b.position.z)
+				// near the edge: non-targets usually wobble and hop back to safety (so hanging stays a special moment)
+				// over the side: catch the edge (or not, if it's your turn to go)
 				if (!p.hang && !p.heldBy.length && z > W / 2 + 0.05 && p.b.position.y > ROOF - 1.4 && p.b.position.y < ROOF + 3) {
 					if (!isV(p)) catchEdge(p)
-					else if (!p.hungOnce && !p.edgeTry) { p.edgeTry = true; if (Math.random() < 0.7) catchEdge(p) } // one go at grabbing the edge
+					else if (!p.hungOnce && !p.edgeTry) { p.edgeTry = true; if (Math.random() < 0.35) catchEdge(p) } // one go at grabbing the edge
 				}
 				if (p.hang) {
 					const hg = p.hang; hg.t += dt
@@ -251,7 +264,7 @@ export default {
 				}
 				if (!p.hang && !p.heldBy.length && p.b.position.y < ROOF - 1.8 && z > W / 2) { if (isV(p)) knockOut(p); else catchEdge(p) }
 				// if a round drags on, the ice does the job
-				if (isV(p) && roundT > 15 && !p.hang && !p.heldBy.length && !p.out && !p.slipped) { p.slipped = true; p.hungOnce = true; tally.slips++; const s = Math.sign(p.b.position.z) || 1; p.b.velocity.set(0, 5, s * 7.5); p.stun = 2; S.banner('ツルッ！', '#7ad0ff'); S.status(`🧊 ${jn(p.team)}が こおりで すべった！`) }
+				if (isV(p) && roundT > 5 && !p.hang && !p.heldBy.length && !p.out && S.time - (p.slipT || -9) > 1.8) { p.slipT = S.time; p.hungOnce = true; tally.slips++; const s = Math.sign(p.b.position.z) || 1; p.b.velocity.set(0, 5, s * 7.5); p.stun = 2; S.banner('ツルッ！', '#7ad0ff'); S.status(`🧊 ${jn(p.team)}が こおりで すべった！`) }
 			}
 			acc += Math.min(dt, 0.25)
 			let k = 0; while (acc >= H && k < 40) { for (const p of P) control(p, H); world.step(H); acc -= H; k++ }
@@ -264,18 +277,18 @@ export default {
 			}
 			// the camera follows everyone still on the train
 			const pts = [v3(-L / 2, ROOF, -W / 2), v3(L / 2, ROOF, W / 2)]; for (const p of live()) pts.push(v3(p.b.position.x, p.b.position.y + 1, p.b.position.z), v3(p.b.position.x, p.b.position.y - 1.2, p.b.position.z))
-			S.fit(pts, { pitch: 0.78, yaw: 0.22, pad: 1.05, min: 12, rate: 2 })
+			S.fit(pts, { pitch: 0.78, yaw: 0.22, pad: 1.05, min: 12, rate: 2, right: 0.17 })
 		})
-		S.fit([v3(-L / 2, ROOF, -W / 2), v3(L / 2, ROOF + 2, W / 2)], { pitch: 0.78, yaw: 0.22, pad: 1.05, min: 12, snap: true })
+		S.fit([v3(-L / 2, ROOF, -W / 2), v3(L / 2, ROOF + 2, W / 2)], { pitch: 0.78, yaw: 0.22, pad: 1.05, min: 12, snap: true, right: 0.17 })
 
 		// ---------- the rounds ----------
 		sfx.whistle()
 		await S.countdown('🚂 クリスマス・エクスプレス！')
 		started = true; S.status('🚂 やねの うえで バトル！ おとされないでね！')
-		const plan = rounds(victims(order), { multi: 0.2, max: 2, minRounds: 0 })
-		const extra = Math.max(0, 5 - n) * 0.8
+		const plan = groupRounds(victims(order), Math.min(n - 1, 4)) // at most 4 rounds: about 30 s, whatever the team count
+		const pause = clamp((21 - plan.length * 4.5) / plan.length, 1.2, 9) // few teams: more brawling between knock-outs
 		for (const group of plan) {
-			await S.wait(rand(2.5, 4) + extra)
+			await S.wait(pause * rand(0.85, 1.15))
 			const vs = group.map((tm) => P.find((p) => p.team === tm)).filter(Boolean)
 			if (!vs.length) continue
 			roundV = vs; roundT = 0
