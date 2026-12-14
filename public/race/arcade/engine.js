@@ -455,6 +455,7 @@ function jelly (c, t) {
 	// running: a little squash on every footstep, and a sway from side to side
 	if (u.mode === 'run' && u.kind === 'bean') { const ph = Math.sin((t + u.seed) * 13 * (u.pace || 1)); if (ph * (j.ls || 0) < 0) { j.vy -= 0.9; j.vx += ph > 0 ? 0.35 : -0.35 } j.ls = ph }
 	j.x += j.vx * dt; j.z += j.vz * dt; j.y += j.vy * dt
+	if (!Number.isFinite(j.x + j.y + j.z + j.vx + j.vy + j.vz)) { j.x = j.y = j.z = j.vx = j.vy = j.vz = 0; j.px = null } // never let a bad frame spread
 	j.x = clamp(j.x, -0.3, 0.3); j.z = clamp(j.z, -0.3, 0.3); j.y = clamp(j.y, -0.12, 0.12)
 	apply(c, j)
 }
@@ -611,7 +612,7 @@ export class Stage {
 	resize () { const w = innerWidth; const h = innerHeight; this.renderer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix() }
 	tick (f) { this.ticks.add(f); return () => this.ticks.delete(f) }
 	wait (s) { return new Promise((r) => this.waits.push({ at: this.time + s, done: r })) }
-	anim (s, f, ease = (t) => t) { return new Promise((res) => { let a = 0; f(ease(0)); const off = this.tick((dt) => { a = Math.min(s, a + dt); f(ease(a / s)); if (a >= s) { off(); res() } }) }) }
+	anim (s, f, ease = (t) => t) { if (!(s > 0)) { f(ease(1)); return Promise.resolve() } return new Promise((res) => { let a = 0; f(ease(0)); const off = this.tick((dt) => { a = Math.min(s, a + dt); f(ease(a / s)); if (a >= s) { off(); res() } }) }) }
 	cam (pos, look, rate, force = false) { if (this.winCam && !force) return; this.camPos.copy(pos); this.camLook.copy(look); if (rate) this.camRate = rate }
 	snapCam (pos, look, force = false) { if (this.winCam && !force) return; this.cam(pos, look, 0, force); this.camera.position.copy(pos); this.look.copy(look); this.camera.lookAt(look) }
 	// frame a set of points: camera sits behind (+z) and above at `pitch` (radians)

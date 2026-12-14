@@ -35,7 +35,7 @@ export default {
 		const B = teams.map((team, i) => { const c = S.char(team); c.position.copy(pos[i]); return { team, c, out: false, busy: false } })
 		const live = () => B.filter((b) => !b.out)
 		// players wander around the court
-		let wt = 0; S.tick((dt) => { if ((wt -= dt) > 0) return; wt = rand(0.2, 0.5); const a = live().filter((b) => !b.busy); if (!a.length) return; const b = pick(a); const p = pick(disc(30, R - 1.2)); b.busy = true; b.c.userData.mode = 'run'; b.c.rotation.y = Math.atan2(p.x - b.c.position.x, p.z - b.c.position.z); const from = b.c.position.clone(); const d = from.distanceTo(p); S.anim(d / 4, (k) => b.c.position.lerpVectors(from, p, k)).then(() => { b.busy = false; b.c.userData.mode = 'idle'; b.c.rotation.y = 0 }) })
+		let wt = 0; S.tick((dt) => { if ((wt -= dt) > 0) return; wt = rand(0.2, 0.5); const a = live().filter((b) => !b.busy); if (!a.length) return; const b = pick(a); const p = pick(disc(30, R - 1.2)); b.busy = true; b.c.userData.mode = 'run'; b.c.rotation.y = Math.atan2(p.x - b.c.position.x, p.z - b.c.position.z); const from = b.c.position.clone(); const d = Math.max(0.3, from.distanceTo(p)); S.anim(d / 4, (k) => b.c.position.lerpVectors(from, p, k)).then(() => { b.busy = false; b.c.userData.mode = 'idle'; b.c.rotation.y = 0 }) })
 		S.tick(() => S.jostle(live().map((b) => b.c)))
 		S.fit([v3(-R - 2.2, 0, -R), v3(R + 2.2, 0, R), v3(0, 3, 0)], { pitch: 0.7, pad: 0.98, min: 9, snap: true })
 		S.status('❄️ ゆきだまに きをつけて！'); await S.wait(1.5)
