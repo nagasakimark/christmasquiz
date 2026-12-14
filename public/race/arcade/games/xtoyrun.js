@@ -119,7 +119,7 @@ export default {
 				const f = Math.max(3, Math.floor(W / 2.8)); const dw = W / f; const real = shuffle([...Array(f).keys()]).slice(0, Math.max(2, Math.floor(f * rand(0.3, 0.55))))
 				for (let j = 0; j <= f; j++) box(0.45, 3.6, 0.9, '#ffffff', -W / 2 + j * dw, 1.8, z0, S.scene)
 				box(W, 0.8, 0.9, GREEN, 0, 3.8, z0, S.scene)
-				const ds = []; for (let j = 0; j < f; j++) { const x = -W / 2 + (j + 0.5) * dw; const m = box(dw - 0.5, 3, 0.4, [RED, GOLD, GREEN, '#ffffff'][j % 4], x, 1.5, z0, S.scene, 0.2); sph(0.2, '#ffffff', dw * 0.25, 0, 0.3, m); ds.push({ x, m, real: real.includes(j), broken: false, shake: 0 }) }
+				const ds = []; for (let j = 0; j < f; j++) { const x = -W / 2 + (j + 0.5) * dw; const m = box(dw - 0.5, 3, 0.4, [RED, GOLD, GREEN, '#3a8bff'][j % 4], x, 1.5, z0, S.scene, 0.2); sph(0.2, '#ffffff', dw * 0.25, 0, 0.3, m); ds.push({ x, m, real: real.includes(j), broken: false, shake: 0 }) }
 				S.tick((dt, tt) => ds.forEach((d) => { d.shake = Math.max(0, d.shake - dt); if (!d.broken) d.m.position.x = d.x + Math.sin(tt * 50) * d.shake * 0.3 }))
 				doors.push({ z: z0, dw, ds })
 			}
