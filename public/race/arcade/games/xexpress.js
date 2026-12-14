@@ -275,10 +275,18 @@ export default {
 				const u = p.c.userData
 				u.mode = p.out ? 'rag' : p.hang || p.heldBy.length ? 'scared' : p.stun > 0 ? 'rag' : Math.hypot(b.velocity.x, b.velocity.z) > 1 && grounded(p) ? 'run' : 'idle'
 			}
-			// the camera follows everyone still on the train
-			const pts = [v3(-L / 2, ROOF, -W / 2), v3(L / 2, ROOF, W / 2)]; for (const p of live()) pts.push(v3(p.b.position.x, p.b.position.y + 1, p.b.position.z), v3(p.b.position.x, p.b.position.y - 1.2, p.b.position.z))
-			S.fit(pts, { pitch: 0.78, yaw: 0.22, pad: 1.05, min: 12, rate: 2, right: 0.17 })
+			// the camera frames the players still on the train: in close when they bunch up to fight, further out when
+			// they spread along the roof. The roof's full width stays in shot (the edges are where the action is), and
+			// the framed stretch eases in and out so the zoom doesn't twitch.
+			const lv = live(); let x0 = Infinity; let x1 = -Infinity; let ytop = ROOF; let ybot = ROOF
+			for (const p of lv) { const x = p.b.position.x; x0 = Math.min(x0, x); x1 = Math.max(x1, x); ytop = Math.max(ytop, p.b.position.y + 1); ybot = Math.min(ybot, p.b.position.y - 1.2) }
+			if (!lv.length) { x0 = -L / 2; x1 = L / 2 }
+			const half = Math.max(3.2, (x1 - x0) / 2 + 2.4); const mid = clamp((x0 + x1) / 2, -L / 2 + half - 3, L / 2 - half + 3)
+			camX.mid += (mid - camX.mid) * Math.min(1, dt * 1.6); camX.half += (half - camX.half) * Math.min(1, dt * (half > camX.half ? 2.5 : 1)) // zoom out quicker than in
+			const pts = [v3(camX.mid - camX.half, ROOF, -W / 2 - 0.6), v3(camX.mid + camX.half, ROOF, W / 2 + 0.6), v3(camX.mid, ytop, 0), v3(camX.mid, ybot, 0)]
+			S.fit(pts, { pitch: 0.78, yaw: 0.22, pad: 1.05, min: 7.5, rate: 2, right: 0.17 })
 		})
+		const camX = { mid: 0, half: L / 2 }
 		S.fit([v3(-L / 2, ROOF, -W / 2), v3(L / 2, ROOF + 2, W / 2)], { pitch: 0.78, yaw: 0.22, pad: 1.05, min: 12, snap: true, right: 0.17 })
 
 		// ---------- the rounds ----------
