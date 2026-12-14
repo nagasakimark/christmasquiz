@@ -48,6 +48,9 @@ iframe { width: 100%; height: 100%; border: 0; background: #9fdcff; }
 			<option value="1366x768">Chromebook full screen 1366×768</option>
 		</select>
 	</div>
+	<label class="row">Christmas art
+		<select id="art"><option value="preview">Preview</option><option value="index">Original</option></select>
+	</label>
 	<div class="list" id="list"></div>
 	<div class="result" id="result"></div>
 </aside>
@@ -77,8 +80,11 @@ const GAMES = [
 const ALL = GAMES.flatMap(([, g]) => g)
 const $ = (id) => document.getElementById(id)
 const store = { get (k, d) { try { return JSON.parse(localStorage.getItem('arcadeTester') || '{}')[k] ?? d } catch (e) { return d } }, set (k, v) { try { const o = JSON.parse(localStorage.getItem('arcadeTester') || '{}'); o[k] = v; localStorage.setItem('arcadeTester', JSON.stringify(o)) } catch (e) {} } }
-let teams = store.get('teams', 6); let game = store.get('game', 'pig'); const notes = store.get('notes', {})
+let teams = store.get('teams', 6); let game = store.get('game', 'xcat'); const notes = store.get('notes', {})
 
+const requested = new URLSearchParams(location.search).get('game')
+if (ALL.some(([key]) => key === requested)) game = requested
+$('art').onchange = load
 function drawNums () { $('nums').innerHTML = ''; for (let n = 2; n <= 10; n++) { const b = document.createElement('button'); b.textContent = n; b.className = n === teams ? 'on' : ''; b.onclick = () => { teams = n; store.set('teams', n); drawNums(); load() }; $('nums').appendChild(b) } }
 function drawList () {
 	const l = $('list'); l.innerHTML = ''
@@ -96,7 +102,9 @@ function size () {
 }
 function load () {
 	$('result').textContent = ''
-	$('frame').src = `index.html?game=${game}&n=${teams}&r=${Date.now()}`
+	$('art').disabled = !game.startsWith('x')
+	const page = $('art').disabled ? 'index' : $('art').value
+	$('frame').src = `${page}.html?game=${game}&n=${teams}&r=${Date.now()}`
 	$('note').value = notes[game] || ''
 	size()
 }
@@ -112,6 +120,7 @@ function toast (t) { const e = $('toast'); e.textContent = t; e.classList.add('s
 $('size').value = store.get('size', 'fill'); $('size').onchange = () => { store.set('size', $('size').value); size() }
 addEventListener('resize', size)
 drawNums(); drawList(); load()
+document.querySelector('.g.on')?.scrollIntoView({ block: 'nearest' })
 </script>
 </body>
 </html>
