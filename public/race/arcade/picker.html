@@ -51,6 +51,7 @@ iframe { width: 100%; height: 100%; border: 0; background: #9fdcff; }
 	<label class="row">Christmas art
 		<select id="art"><option value="preview">Preview</option><option value="index">Original</option></select>
 	</label>
+	<label class="row"><input type="checkbox" id="festive"> Christmas games only</label>
 	<div class="list" id="list"></div>
 	<div class="result" id="result"></div>
 </aside>
@@ -82,13 +83,24 @@ const $ = (id) => document.getElementById(id)
 const store = { get (k, d) { try { return JSON.parse(localStorage.getItem('arcadeTester') || '{}')[k] ?? d } catch (e) { return d } }, set (k, v) { try { const o = JSON.parse(localStorage.getItem('arcadeTester') || '{}'); o[k] = v; localStorage.setItem('arcadeTester', JSON.stringify(o)) } catch (e) {} } }
 let teams = store.get('teams', 6); let game = store.get('game', 'xcat'); const notes = store.get('notes', {})
 
-const requested = new URLSearchParams(location.search).get('game')
+const params = new URLSearchParams(location.search)
+const requested = params.get('game')
+$('festive').checked = params.get('christmas') === '1'
+const visibleGames = () => $('festive').checked ? ALL.filter(([key]) => key.startsWith('x')) : ALL
 if (ALL.some(([key]) => key === requested)) game = requested
+function applyFilter () {
+	if (!visibleGames().some(([key]) => key === game)) game = visibleGames()[0][0]
+	drawList()
+	load()
+	document.querySelector('.g.on')?.scrollIntoView({ block: 'nearest' })
+}
+$('festive').onchange = applyFilter
 $('art').onchange = load
 function drawNums () { $('nums').innerHTML = ''; for (let n = 2; n <= 10; n++) { const b = document.createElement('button'); b.textContent = n; b.className = n === teams ? 'on' : ''; b.onclick = () => { teams = n; store.set('teams', n); drawNums(); load() }; $('nums').appendChild(b) } }
 function drawList () {
 	const l = $('list'); l.innerHTML = ''
 	GAMES.forEach(([title, gs]) => {
+		if ($('festive').checked && !gs[0][0].startsWith('x')) return
 		const h = document.createElement('h2'); h.textContent = title; l.appendChild(h)
 		gs.forEach(([key, name, was]) => { const b = document.createElement('button'); b.className = `g ${key === game ? 'on' : ''} ${notes[key] ? 'noted' : ''}`; if (was) b.title = `Christmas version of ${was}`; b.innerHTML = `<img src="thumbs/${key}.webp" alt=""><span>${name}${was ? `<small>was ${was}</small>` : ''}</span>`; b.onclick = () => { game = key; store.set('game', key); drawList(); load() }; l.appendChild(b) })
 	})
@@ -111,7 +123,13 @@ function load () {
 window.raceFinished = (ids) => { const names = ['Red', 'Blue', 'Green', 'Orange', 'Purple', 'Yellow', 'Pink', 'Light Blue', 'Brown', 'Gray']; $('result').textContent = 'Result: ' + ids.map((id, i) => `${i + 1}. ${names[(Number(id) + 9) % 10]}`).join('  ') }
 $('note').oninput = () => { const v = $('note').value.trim(); if (v) notes[game] = $('note').value; else delete notes[game]; store.set('notes', notes); document.querySelector('.g.on')?.classList.toggle('noted', !!v) }
 $('replay').onclick = load
-$('next').onclick = () => { const i = ALL.findIndex(([k]) => k === game); game = ALL[(i + 1) % ALL.length][0]; store.set('game', game); drawList(); load() }
+$('next').onclick = () => {
+	const games = visibleGames()
+	const i = games.findIndex(([k]) => k === game)
+	game = games[(i + 1) % games.length][0]
+	store.set('game', game)
+	applyFilter()
+}
 $('copy').onclick = async () => {
 	const txt = ALL.filter(([k]) => notes[k]).map(([k, n]) => `${n}:\n${notes[k].trim()}`).join('\n\n') || 'No notes yet.'
 	try { await navigator.clipboard.writeText(txt); toast('Notes copied – paste them to Claude') } catch (e) { $('note').value = txt; toast('Select the text and copy it') }
@@ -119,8 +137,7 @@ $('copy').onclick = async () => {
 function toast (t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); setTimeout(() => e.classList.remove('show'), 2200) }
 $('size').value = store.get('size', 'fill'); $('size').onchange = () => { store.set('size', $('size').value); size() }
 addEventListener('resize', size)
-drawNums(); drawList(); load()
-document.querySelector('.g.on')?.scrollIntoView({ block: 'nearest' })
+drawNums(); applyFilter()
 </script>
 </body>
 </html>

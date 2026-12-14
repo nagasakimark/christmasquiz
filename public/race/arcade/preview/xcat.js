@@ -1,7 +1,8 @@
+import { embroidery } from './paint.js'
 import { kitten, collar } from './models.js'
 // Christmas version of Cat Pat Table: the cat at the Christmas dinner table, by the tree. Last one on the table wins.
 import { RED, GREEN, GOLD, xtree, presentPile, lights } from '../xmas.js'
-import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, eye, hat, sfx, victims, rounds, MULTI, disc, geo, mat, smooth, PAL, jn } from '../engine.js'
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, eye, hat, sfx, victims, rounds, MULTI, disc, geo, mat, smooth, PAL, jn } from './shapes.js'
 
 export default {
 	title: 'Christmas Cat', emoji: '🐈', xmas: true,
@@ -25,8 +26,7 @@ export default {
 		// the table
 		box(TW + 0.5, 0.7, TD + 0.5, '#a8683c', 0, -0.35, 0, S.scene, 0.3)
 		box(TW, 0.2, TD, RED, 0, -0.05, 0, S.scene, 0.1); box(TW + 0.3, 0.9, 0.06, RED, 0, -0.5, TD / 2 + 0.05, S.scene, 0.02)
-		for (let x = -TW / 2 + 1.8; x < TW / 2 - 1.2; x += 1.6) for (let z = back + 1.8; z < TD / 2 - 1.2; z += 1.6) { const d = sph(0.13, GOLD, x, 0.06, z); d.scale.y = 0.1; d.castShadow = false; S.add(d) }
-		box(TW - 0.6, 0.03, 0.17, GOLD, 0, 0.06, TD / 2 - 0.4, S.scene, 0.01)
+		embroidery(S.scene, TW, TD, 0.068)
 		// candles at the front corners
 		;[-1, 1].forEach((s) => { const g = grp(s * (TW / 2 - 0.7), 0.05, TD / 2 - 0.7, S.scene); cyl(0.5, 0.5, 0.1, GOLD, 0, 0.05, 0, g, 14); cyl(0.16, 0.16, 1.1, '#ffffff', 0, 0.6, 0, g, 10); const fl = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 8), new THREE.MeshBasicMaterial({ color: '#ffb31a' })); fl.position.y = 1.3; g.add(fl); S.tick((dt, t) => { fl.scale.y = 1 + Math.sin(t * 13 + s) * 0.2 }) })
 		;[-1, 1].forEach((a) => [-1, 1].forEach((b) => cyl(0.5, 0.4, -FL - 0.8, '#a8683c', a * (TW / 2 - 1.2), FL / 2 - 0.4, b * (TD / 2 - 1.2), S.scene)))
