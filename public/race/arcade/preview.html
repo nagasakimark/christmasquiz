@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas art preview</title>
+<link rel="stylesheet" href="style.css">
+<style>
+#hud .title { background: #07564e; border: .13em solid #fff6dd; padding: .27em .76em .16em; box-shadow: 0 .13em 0 #093c40; }
+#hud .chip { border: .1em solid #fff6dd; border-radius: 1.2em; }
+</style>
+<script type="importmap">
+{
+	"imports": {
+		"three": "./three.module.min.js",
+		"./xmas.js": "./preview/art.js",
+		"./games/xcat.js": "./preview/xcat.js",
+		"./games/xsanta.js": "./preview/xsanta.js"
+	}
+}
+</script>
+</head>
+<body>
+<script type="module">
+	import { play } from './engine.js'
+	const name = new URLSearchParams(location.search).get('game')
+	if (!/^x[a-z]+$/.test(name)) throw new Error('Choose a Christmas game in the picker')
+	const { default: game } = await import(`./games/${name}.js`)
+	const indoors = ['xcat', 'xsanta', 'xgrabber'].includes(name)
+	play({
+		...game,
+		run (S, teams, order) {
+			S.hemi.color.set(indoors ? '#fff0dd' : '#fffaff')
+			S.hemi.groundColor.set(indoors ? '#d49892' : '#a1b4eb')
+			S.sun.color.set('#fff0d7')
+			S.scene.environmentIntensity = 0.31
+			return game.run(S, teams, order)
+		}
+	})
+</script>
+</body>
+</html>
