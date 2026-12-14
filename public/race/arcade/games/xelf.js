@@ -1,8 +1,9 @@
 // Christmas version of Frog Dash: everyone hops across Santa's workshop: toy conveyor belts, a toy train track and an icy pond.
-// Every frog paces itself towards its planned finish time and waits for gaps in the traffic. When a frog
-// gets ahead of one planned to beat it, it has a mishap instead of waiting: it hops out in front of a toy car
-// or the train and gets sent back, falls in the pond, or slips on the ice. So the result is always the fair
-// draw, and nobody stands about at the finish line.
+// Every frog paces itself towards its planned finish time and waits at the kerb for gaps in the traffic.
+// The last belts or rails lead straight onto the goal, and frogs start that final crossing in the planned
+// order, so the result is always the fair draw. A frog that has got ahead of one planned to beat it waits
+// at the kerb, and sometimes loses patience, dashes out and is sent back by a toy car or the train (or
+// falls in the pond).
 import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, grp, plane, flatDisc, tree, bush, cloud, arch, checker, fuse, sfx, PAL, jn, torus, canvasTex } from '../engine.js'
 import { RED, GREEN, GOLD, SNOW, present, xtree, snowman, candyLine, wreathArch, lights, canePost, presentPile, snowfall } from '../xmas.js'
 import { finishTimes } from '../lanerace.js'
@@ -30,6 +31,7 @@ export default {
 			else rows.push({ k: 'pond' }, { k: 'pond' })
 			rows.push({ k: 'grass' })
 		}
+		rows.pop() // the last belts or rails lead straight onto the goal: there's nowhere to stand about before the line
 		rows.push({ k: 'goal' })
 		const NR = rows.length - 1; const zOf = (r) => -r * D; const L = NR * D
 		const colX = (i) => (i - (n - 1) / 2) * COL
@@ -102,40 +104,10 @@ export default {
 			const c = f.c; S.anim(0.12, (k) => { c.scale.set(FS * (1 + k * 0.5), FS * (1 - k * 0.8), FS * (1 + k * 0.5)) }).then(() => S.wait(0.55)).then(() => {
 				let back = f.r; while (back > 0 && rows[back].k !== 'grass') back--
 				S.anim(0.2, (k) => { c.scale.set(FS * (1.5 - k * 0.5), FS * (0.2 + k * 0.8), FS * (1.5 - k * 0.5)) })
-				return S.hop(c, v3(f.x, 0, zOf(back)), 1.8, 0.45).then(() => { f.r = back; f.hopping = false; f.chain = 0; f.next = t + 0.2 })
+				return S.hop(c, v3(f.x, 0, zOf(back)), 1.8, 0.45).then(() => { f.r = back; f.hopping = false; f.chain = 0; f.stuck = 0; f.next = t + 0.2 })
 			})
 		}
 
-		// little mishaps that cost a frog time without losing ground: a slip on the ice, a trip over a stray
-		// present, a snowball in the face, a dizzy spin. They take turns, so a frog that needs a few in a row
-		// doesn't just do the same thing again.
-		let mk = 0
-		const slip = (f) => {
-			f.hopping = true; f.mishap = t; const c = f.c; const u = c.userData; u.pose = true; u.mode = 'scared'
-			const yaw = c.rotation.y // (the frog's heading: spins turn the whole frog, then come back to it)
-			const done = () => { u.pose = false; u.mode = 'idle'; u.body.rotation.set(0, 0, 0); u.body.position.y = 0; c.rotation.y = yaw; f.hopping = false; f.next = t + 0.15 }
-			const kind = (f.mk = (f.mk ?? mk++) + 1) % 4
-			if (kind === 0) { // slip on the ice
-				const side = pick([-1, 1]); sfx.boing(); S.banner('ツルッ！', '#7ad0ff'); S.status(`🧊 ${jn(f.team)}が こおりで すべった！`)
-				S.anim(0.25, (k) => { u.body.rotation.z = side * k * 1.4; u.body.position.y = Math.sin(k * Math.PI) * 0.4 }).then(() => { sfx.thud(); S.burst(c.position.clone().setY(0.4), '#ffffff', 10, 2.5, { size: 0.15 }); return S.wait(rand(0.9, 1.2)) })
-					.then(() => S.anim(0.3, (k) => { u.body.rotation.z = side * 1.4 * (1 - k) })).then(done)
-			} else if (kind === 1) { // trips over a present
-				const p = present(0.5, 0.4, 0.5, pick([RED, GOLD, '#3a8bff'])); p.position.set(f.x, 0, c.position.z - 0.7); S.add(p)
-				sfx.thud(); S.banner('ドテッ！', '#ffd23f'); S.status(`🎁 ${jn(f.team)}が プレゼントに つまずいた！`)
-				S.anim(0.25, (k) => { u.body.rotation.x = k * 1.35 }).then(() => S.wait(rand(0.9, 1.2))).then(() => S.anim(0.3, (k) => { u.body.rotation.x = 1.35 * (1 - k); p.scale.setScalar(Math.max(0.001, 1 - k)) })).then(() => { S.scene.remove(p); done() })
-			} else if (kind === 2) { // a snowball in the face
-				const b = sph(0.3, '#ffffff', f.x + pick([-1, 1]) * 9, 2.2, c.position.z, S.scene); const from = b.position.clone(); const to = c.position.clone().add(v3(0, 1.1 * FS, 0)); sfx.whoosh()
-				S.anim(0.4, (k) => { b.position.lerpVectors(from, to, k); b.position.y += Math.sin(k * Math.PI) * 1.5 }).then(() => {
-					S.scene.remove(b); sfx.splat(); S.banner('ベチャッ！', '#3a8bff'); S.status(`❄️ ${jn(f.team)}に ゆきだまが あたった！`); S.burst(to, '#ffffff', 16, 3.5, { size: 0.16 })
-					return S.anim(0.5, (k) => { c.rotation.y = yaw + k * Math.PI * 2; u.body.rotation.z = Math.sin(k * Math.PI) * 0.4 })
-				}).then(() => S.wait(rand(0.6, 0.9))).then(done)
-			} else { // dizzy
-				sfx.boing(); S.banner('クルクル〜', '#ff9ec4'); S.status(`💫 ${jn(f.team)}が めが まわった！`)
-				const stars = [0, 1, 2].map(() => sph(0.12, GOLD, f.x, 1.9 * FS, c.position.z, S.scene))
-				S.anim(1.4, (k) => { c.rotation.y = yaw + Math.sin(k * 9) * 0.6; u.body.rotation.z = Math.sin(k * 13) * 0.25; stars.forEach((st, i) => { const a = k * 14 + i * 2.1; st.position.set(f.x + Math.cos(a) * 0.5, 1.95 * FS, c.position.z + Math.sin(a) * 0.5) }) })
-					.then(() => { stars.forEach((st) => S.scene.remove(st)); done() })
-			}
-		}
 		// a splash into the pond: swim back to the bank
 		const dunk = (f, to) => {
 			f.hopping = true; f.mishap = t; const c = f.c
@@ -159,27 +131,33 @@ export default {
 					if (f.done || f.hopping) continue
 					// a car or train arriving while the frog sits on its lane
 					const here = lanes[f.r]
-					if (here && !here.free(f.x, t, t + 0.02, false)) { bonk(f, rows[f.r].k); continue }
+					if (here && !f.finalGo && !here.free(f.x, t, t + 0.02, false)) { bonk(f, rows[f.r].k); continue } // (a frog on its final crossing timed it to miss everything)
+					if (f.stuck && !f.chain) { if (t > f.stuck) bonk(f, rows[f.r].k); continue } // dashed out: waits there for the car or train to arrive
 					if (t < f.next) continue
 					const to = f.r + 1; const left = NR - f.r; const slack = f.T - t - left * 0.45
-					// ahead of someone who should beat it: a mishap rather than waiting about
+					// ahead of someone who should beat it: on the pond it may fall in
 					const hold = tooFast(f)
-					if (hold && !lanes[to] && (f.r >= NR - 3 || rows[to].k === 'pond') && t - (f.mishap || -9) > (to === NR ? 0.6 : 2.2)) { rows[to].k === 'pond' && Math.random() < 0.6 ? dunk(f, to) : slip(f); continue }
-					if (hold && to === NR) { f.next = t + 0.1; continue } // (only for the moment until the next slip)
+					if (hold && rows[to].k === 'pond' && t - (f.mishap || -9) > 2.2 && Math.random() < 0.5) { dunk(f, to); continue }
 					// roads and rails: look along the whole crossing and only go when every lane will be clear,
 					// then cross in one quick chain of hops (a cheeky frog sometimes doesn't look properly…)
 					if (lanes[to] && !f.chain) {
 						let k = 0; while (lanes[to + k]) k++
 						const step = HOP + 0.05; let ok = true
-						for (let i = 0; i < k && ok; i++) ok = lanes[to + i].free(f.x, t + i * step + HOP * 0.4, t + (i + 1) * step + HOP * 0.7)
-						const cheeky = !ok && slack > 5 && cheekies < (n > 5 ? 2 : 1) && !f.cheeky && Math.random() < 0.004
-						// held back: it runs out right in front of the traffic (and gets sent back) instead of waiting
-						const rash = !ok && hold && t - (f.mishap || -9) > 1.5
-						if (ok && hold && t - (f.mishap || -9) > 1.5) { f.next = t + 0.06; f.c.userData.mode = 'idle'; continue } // eyeing up the traffic… (it'll go at the wrong moment)
+						const m = to + k === NR ? 0.2 : 0 // a little extra room on the final crossing
+						let bad = -1; for (let i = 0; i < k && ok; i++) { ok = lanes[to + i].free(f.x, t + i * step + HOP * 0.4 - m, t + (i + 1) * step + HOP * 0.7 + m); if (!ok) bad = i }
+						const last = to + k === NR // this crossing ends on the goal
+						const wait = hold || (last && F.some((o) => !o.done && o.rank < f.rank && !o.finalGo))
+						const cheeky = !ok && !last && !wait && slack > 5 && cheekies < (n > 5 ? 2 : 1) && !f.cheeky && Math.random() < 0.004
+						// a frog that mustn't go yet waits at the kerb like everyone else; now and then it loses
+						// patience, dashes out at the wrong moment and is sent back by a car or the train
+						const rash = !ok && wait && t - (f.mishap || -9) > (last ? 3.5 : 2) && Math.random() < 0.05
+						if (wait && !rash) { f.next = t + 0.06; f.c.userData.mode = 'scared'; continue }
 						if (!ok && !cheeky && !rash) { f.next = t + 0.06; f.c.userData.mode = 'scared'; continue }
+						if (last && !rash) f.finalGo = true
 						if (rash) f.mishap = t
 						if (cheeky) { f.cheeky = true; cheekies++ }
-						f.chain = k
+						f.chain = rash ? bad + 1 : last ? k + 1 : k // the final crossing carries straight on over the line; a dash stops in the traffic's path
+						if (rash) f.stuck = t + 2.5
 					}
 					f.c.userData.mode = 'idle'
 					hop(f, to)
