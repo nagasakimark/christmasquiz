@@ -527,7 +527,7 @@ export class Stage {
 			const real = (now - last) / 1000; last = now
 			// slow computer: drop the soft shadows and some resolution
 			if (!this.lowQ && this.time > 3) { slow = real > 0.045 ? slow + 1 : Math.max(0, slow - 1); if (slow > 45) this.lower() }
-			this.step(Math.min(0.05, real) * this.speed); requestAnimationFrame(loop)
+			this.step(this.hold ? 0 : Math.min(0.05, real) * this.speed); requestAnimationFrame(loop)
 		}
 		if (q.get('test')) this.manualStep = (sec) => { while (sec > 1e-6) { const d = Math.min(1 / 30, sec); sec -= d; this.step(d, sec > 1e-6) } }
 		else requestAnimationFrame(loop)
@@ -545,7 +545,7 @@ export class Stage {
 		this.ticks.forEach((f) => f(dt, this.time))
 		this.stepRags(dt)
 		this.chars.forEach((c) => { if (c.visible !== false) animate(c, this.time) })
-		const k = 1 - Math.exp(-this.camRate * dt)
+		const k = 1 - Math.exp(-this.camRate * (this.hold ? 1 / 60 : dt)) // the camera can settle while the goal card shows
 		this.camera.position.lerp(this.camPos, k); this.look.lerp(this.camLook, k)
 		this.camera.lookAt(this.look)
 		if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 1.5); this.camera.position.x += rand(-1, 1) * this.shake * 0.5; this.camera.position.y += rand(-1, 1) * this.shake * 0.5 }
@@ -800,6 +800,26 @@ export const MULTI = ['', '', 'ダブル', 'トリプル', '4れんぞく', 'メ
 // points spread over a disc (sunflower)
 export function disc (n, r) { return Array.from({ length: n }, (_, i) => { const d = r * Math.sqrt((i + 0.5) / n); const a = i * 2.39996; return v3(Math.cos(a) * d, 0, Math.sin(a) * d) }) }
 
+// the goal of each game, shown for a moment before it starts: kana only, a few words, readable at a glance
+const GOALS = {
+	'Bean Run': ['🏁', 'ゴールまで はしろう！'], 'Toy Factory Run': ['🏁', 'ゴールまで はしろう！'],
+	'Pig Derby': ['🏁', 'ゴールまで きょうそう！'], 'Duck River': ['🏁', 'ゴールまで きょうそう！'], 'Horse Race': ['🏁', 'ゴールまで きょうそう！'], 'Reindeer Race': ['🦌', 'ゴールまで きょうそう！'],
+	'Penguin Slide': ['🐧', 'ゴールまで すべろう！'], 'Sledge Run': ['🛷', 'ゴールまで すべろう！'],
+	'Rocket Launch': ['🚀', 'ゴールまで とぼう！'], 'Sleigh Flight': ['🛷', 'ゴールまで とぼう！'],
+	'Frog Dash': ['🚗', 'くるまを よけて ゴールへ！'], 'Workshop Crossing': ['🚂', 'おもちゃを よけて ゴールへ！'],
+	'Egg Hatch': ['🥚', 'さいしょに かえるのは どれ？'], 'Present Pop': ['🎁', 'さいしょに あくのは どれ？'],
+	'Catapult': ['🏹', 'いちばん とおくへ とぼう！'], 'Snowy Catapult': ['☃️', 'いちばん とおくへ とぼう！'],
+	'Piñata': ['🪅', 'いちばん つよく たたこう！'], 'Christmas Piñata': ['🪅', 'いちばん つよく たたこう！'],
+	'Claw Machine': ['🕹️', 'クレーンが えらぶのは だれ？'], "Santa's Toy Grabber": ['🧸', 'クレーンが えらぶのは だれ？'],
+	'Cat Pat Table': ['🐈', 'ネコに つかまらないで！'], 'Christmas Cat': ['🐈', 'ネコに つかまらないで！'],
+	'Colosseum': ['⚔️', 'さいごまで のころう！'], 'Candy Cane Battle': ['🍭', 'さいごまで のころう！'],
+	'Lava Tiles': ['🌋', 'ゆかから おちないで！'], 'Thin Ice': ['🧊', 'こおりから おちないで！'],
+	'Snowball Escape': ['❄️', 'ゆきだまから にげて！'], 'Snowball Village': ['❄️', 'ゆきだまから にげて！'],
+	'Dodgeball': ['🏐', 'ボールを よけよう！'], 'Snowball Fight': ['❄️', 'ゆきだまを よけよう！'],
+	'Sleepy Bear': ['🐻', 'クマを おこさないで！'], "Don't Wake Santa": ['🎅', 'サンタを おこさないで！'],
+	'Bumper Sumo': ['🚗', 'みんなを おとせ！'], 'Bumper Sleds': ['⛸️', 'みんなを おとせ！'],
+	'Christmas Express': ['🚂', 'れっしゃから おちないで！']
+}
 // start a game module
 export async function play (game) {
 	const teams = readTeams()
@@ -809,7 +829,18 @@ export async function play (game) {
 	const S = new Stage({ title: game.title, emoji: game.emoji, teams })
 	const order = drawOrder(teams)
 	S.planned = order; GROUPS.length = 0
-	await game.run(S, teams, order)
+	// the goal card: the game is built and waiting behind it (its clock held), then it starts
+	const goal = game.goal || GOALS[game.title]
+	if (goal) S.hold = true
+	const running = game.run(S, teams, order)
+	if (goal) {
+		// wait for the first frames to be drawn (a slow computer can take a moment), then show the card for a couple of seconds
+		for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r))
+		const el = document.createElement('div'); el.className = 'goal'; el.innerHTML = `<b>${goal[0]}</b><span>${goal[1]}</span>`; S.el.appendChild(el); sfx.ding()
+		const secs = +(new URLSearchParams(location.search).get('goalsecs') || 2.4)
+		await new Promise((r) => setTimeout(r, secs * 1000)); el.classList.add('bye'); S.hold = false; setTimeout(() => el.remove(), 400)
+	}
+	await running
 	order.forEach((t) => { if (!S.places.includes(t) && !S.outs.includes(t)) S.places.push(t) })
 	await S.finish(S.winMsg)
 }

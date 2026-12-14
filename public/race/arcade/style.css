@@ -67,3 +67,9 @@ canvas { display: block; position: fixed; inset: 0; }
 @keyframes ppop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } 22% { transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -70%) scale(1); } }
 #hud .pscore h4 small { font: 700 .7em 'Fredoka', sans-serif; opacity: .85; }
 #hud .chip small { margin-left: auto; padding-left: .5em; font-size: .78em; opacity: .9; }
+/* the goal card at the start of a game */
+#hud .goal { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: .45em; padding: .45em 1.1em; border-radius: .7em; background: #fffaf0; color: #2a2150; font: 700 calc(var(--u) * 4.4) 'Fredoka', sans-serif; white-space: nowrap; box-shadow: 0 0 0 calc(var(--u) * .5) #ffd23f, 0 .18em 0 calc(var(--u) * .5) #2a2150; animation: goalIn .5s cubic-bezier(.2,1.6,.4,1) both; }
+#hud .goal b { font-size: 1.3em; }
+#hud .goal.bye { animation: goalOut .35s ease-in both; }
+@keyframes goalIn { from { transform: translate(-50%, -50%) scale(.3); opacity: 0; } }
+@keyframes goalOut { to { transform: translate(-50%, -50%) scale(.6); opacity: 0; } }
