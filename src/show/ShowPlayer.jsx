@@ -197,6 +197,8 @@ export default function ShowPlayer () {
 
 	const afterMarking = () => {
 		const idx = Object.keys(marks).map(Number)
+		// keep count of right answers (for the mini games' odds: good answers help a little)
+		setTeams((ts) => ts.map((t, i) => ({ ...t, asked: (t.asked || 0) + 1, right: (t.right || 0) + (marks[i] ? 1 : 0) })))
 		if (idx.length >= 2) { setPhase('racePick'); sfx.whoosh(); return }
 		if (idx.length === 1) { setRaceOrder(idx); setBonus({ [idx[0]]: 3 }); setPhase('results'); return }
 		nextQuestion()

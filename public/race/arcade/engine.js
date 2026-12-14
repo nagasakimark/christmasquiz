@@ -333,10 +333,22 @@ function dudeGeo (k) {
 		const p = b64(d.p, Int16Array); const pos = new Float32Array(p.length); for (let i = 0; i < p.length; i++) pos[i] = p[i] / 4096
 		const n = b64(d.n, Int8Array); const nor = new Float32Array(n.length); for (let i = 0; i < n.length; i++) nor[i] = n[i] / 127
 		g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(new THREE.BufferAttribute(b64(d.i, Uint16Array), 1))
-		if (d.si) { g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Uint16Array.from(b64(d.si, Uint8Array)), 4)); const w = b64(d.sw, Uint8Array); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(Float32Array.from(w, (x) => x / 255), 4)) }
+		if (d.si) {
+			const si = Uint16Array.from(b64(d.si, Uint8Array)); const sw = Float32Array.from(b64(d.sw, Uint8Array), (x) => x / 255)
+			// the jelly bend: from the hips up, the body's weight moves over to the upper-body bone (bone 7), all of it by the
+			// chest, so the head and shoulders sway while the feet stay put
+			for (let v = 0; v < si.length / 4; v++) {
+				const y = pos[v * 3 + 1]; const f = THREE.MathUtils.smoothstep(y, UPPER_Y, 1.05); if (f <= 0) continue
+				let r = -1; let free = -1; for (let q = 0; q < 4; q++) { if (si[v * 4 + q] === 0 && sw[v * 4 + q] > 0) r = q; else if (sw[v * 4 + q] === 0 && free < 0) free = q }
+				if (r < 0) continue
+				if (f >= 1) si[v * 4 + r] = 7; else if (free >= 0) { si[v * 4 + free] = 7; sw[v * 4 + free] = sw[v * 4 + r] * f; sw[v * 4 + r] *= 1 - f }
+			}
+			g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4))
+		}
 		g.computeBoundingSphere(); return g
 	})
 }
+const UPPER_Y = 0.42 // the upper-body bone's pivot (about the hips)
 export const DUDE_FACE = '#fffbe6'; export const DUDE_EYE = '#2b1b26'
 export const DUDE_TOP = 1.85 // top of the head
 // an eye of the dude: a group at its centre (so it can blink)
@@ -350,16 +362,17 @@ const ARM_SHARE = [0.65, 0.35]
 const HAND = 0.72 // from the upper-arm bone to the middle of the hand
 function dudeSkin (body, color) {
 	const B = DUDE.bones; const root = new THREE.Bone(); body.add(root); const bones = [root]; const chains = []
+	const upper = new THREE.Bone(); upper.position.set(0, UPPER_Y, 0); body.add(upper) // bone 7: the upper body, for the jelly bend
 	for (const k of ['armL', 'armR']) {
-		const [p0, p1] = B[k]; const b0 = new THREE.Bone(); b0.position.set(...p0); body.add(b0)
+		const [p0, p1] = B[k]; const b0 = new THREE.Bone(); b0.position.set(p0[0], p0[1] - UPPER_Y, p0[2]); upper.add(b0)
 		const b1 = new THREE.Bone(); b1.position.set(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]); b0.add(b1); bones.push(b0, b1)
 		const hand = new THREE.Object3D(); hand.position.set(k === 'armL' ? -HAND : HAND, 0, 0); b1.add(hand)
 		chains.push({ ctrl: new THREE.Object3D(), bones: [b0, b1], down: k === 'armL' ? Math.PI / 2 : -Math.PI / 2, hand })
 	}
 	for (const k of ['legL', 'legR']) { const b = new THREE.Bone(); b.position.set(...B[k]); body.add(b); bones.push(b); chains.push({ ctrl: new THREE.Object3D(), bones: [b], down: 0 }) }
 	const m = new THREE.SkinnedMesh(dudeGeo('body'), XMAS.on ? jumperMat(color) : mat(color)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; body.add(m)
-	body.updateWorldMatrix(true, true); m.bind(new THREE.Skeleton(bones))
-	return chains
+	bones.push(upper); body.updateWorldMatrix(true, true); m.bind(new THREE.Skeleton(bones))
+	chains.upper = upper; return chains
 }
 const _q = new THREE.Quaternion(); const _qz = new THREE.Quaternion(); const _zAxis = new THREE.Vector3(0, 0, 1)
 // A Christmas jumper: the team colour with a white (or red, on light colours) zig-zag band, stripes and cuffs.
@@ -394,22 +407,22 @@ export function bendLimbs (chains) {
 // all the parts on `body`; returns the eyes, arms and legs for the animator (arms and legs are the bend controls).
 // `arms` is the arms' resting pose [x, z] (left arm; the right one mirrors it). With legs: false the legs are tucked away.
 export function dudeParts (body, color, { legs = true, arms: ap = [0, 0.45] } = {}) {
-	const chains = dudeSkin(body, color); mesh(dudeGeo('face'), DUDE_FACE, 0, 0, 0, body)
-	const eyes = ['eyeL', 'eyeR'].map((k) => { const e = dudeJoint(body, k, DUDE_EYE); e.userData.s = 1; return e })
+	const chains = dudeSkin(body, color); const up = chains.upper; mesh(dudeGeo('face'), DUDE_FACE, 0, -UPPER_Y, 0, up)
+	const eyes = ['eyeL', 'eyeR'].map((k) => { const e = dudeJoint(up, k, DUDE_EYE); e.position.y -= UPPER_Y; e.userData.s = 1; return e })
 	chains[0].ctrl.rotation.set(ap[0], 0, -ap[1]); chains[1].ctrl.rotation.set(ap[0], 0, ap[1])
 	if (!legs) { chains[2].hide = chains[3].hide = true }
 	bendLimbs(chains)
 	const c = chains.map((ch) => ch.ctrl)
-	return { eyes, arms: c.slice(0, 2), legs: legs ? c.slice(2) : [], chains, hands: [chains[0].hand, chains[1].hand] }
+	return { eyes, arms: c.slice(0, 2), legs: legs ? c.slice(2) : [], chains, hands: [chains[0].hand, chains[1].hand], upper: up }
 }
 // a bean: root > body (bob, squash, lean). Faces +z. userData drives the animator.
 export function bean (team, { hatKind = null, k = 0, scale = 1, legs = true } = {}) {
 	const root = new THREE.Group(); const body = grp(0, 0, 0, root)
 	const u = { team, name: team.name, color: team.color, body, legs: [], arms: [], eyes: [], mode: 'idle', seed: rand(9), kind: 'bean', wobX: 0, wobZ: 0 }
-	const parts = dudeParts(body, team.color, { legs }); u.eyes = parts.eyes; u.arms = parts.arms; u.legs = parts.legs; u.chains = parts.chains; u.hands = parts.hands
-	const hk = hatKind || team.hat; const hy = DUDE_TOP - 0.07; const hs = 0.9
-	const h = hk ? hat(hk, team, k) : null; if (h) { h.position.y = hy; h.scale.setScalar(hs); body.add(h) } u.hat = h; u.hatSlot = { p: body, y: hy, s: hs }
-	fuse(body, [...u.eyes, ...u.legs, ...u.arms, h])
+	const parts = dudeParts(body, team.color, { legs }); u.eyes = parts.eyes; u.arms = parts.arms; u.legs = parts.legs; u.chains = parts.chains; u.hands = parts.hands; u.upper = parts.upper
+	const hk = hatKind || team.hat; const hy = DUDE_TOP - 0.07 - UPPER_Y; const hs = 0.9
+	const h = hk ? hat(hk, team, k) : null; if (h) { h.position.y = hy; h.scale.setScalar(hs); u.upper.add(h) } u.hat = h; u.hatSlot = { p: u.upper, y: hy, s: hs }
+	fuse(body, [...u.eyes, ...u.legs, ...u.arms, h, u.upper])
 	root.scale.setScalar(scale); root.userData = u
 	return root
 }
@@ -420,12 +433,12 @@ export function bean (team, { hatKind = null, k = 0, scale = 1, legs = true } = 
 const _jp = new THREE.Vector3()
 export function jiggle (c, k = 1, dir = null) {
 	const j = c.userData.jig; if (!j) return
-	if (dir) { const m = c.matrixWorld.elements; const yaw = Math.atan2(m[8], m[10]); const cs = Math.cos(yaw); const sn = Math.sin(yaw); j.vx -= (dir.x * cs - dir.z * sn) * 4 * k; j.vz -= (dir.x * sn + dir.z * cs) * 4 * k } else // pushed one way, the body lags the other { j.vx += rand(-2, 2) * k; j.vz += rand(-2, 2) * k }
+	if (dir) { const m = c.matrixWorld.elements; const yaw = Math.atan2(m[8], m[10]); const cs = Math.cos(yaw); const sn = Math.sin(yaw); j.vx -= (dir.x * cs - dir.z * sn) * 4 * k; j.vz -= (dir.x * sn + dir.z * cs) * 4 * k } else { j.vx += rand(-2, 2) * k; j.vz += rand(-2, 2) * k } // pushed one way, the body lags the other
 	j.vy -= 2.2 * k
 }
 function jelly (c, t) {
 	const u = c.userData; const b = u.body
-	if (!b || u.rigid || u.kind === 'sled' || u.mode === 'rag') return
+	if (!b || u.rigid || u.kind === 'sled' || u.mode === 'rag') { if (u.upper) { u.upper.rotation.set(0, 0, 0); u.upper.scale.set(1, 1, 1) } return }
 	const j = u.jig ||= { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t, px: null }
 	const dt = Math.min(0.05, t - j.t); j.t = t
 	const m = c.matrixWorld.elements; _jp.set(m[12], m[13], m[14])
@@ -446,10 +459,12 @@ function jelly (c, t) {
 	apply(c, j)
 }
 function apply (c, j) {
-	const b = c.userData.body
-	if (!c.userData.pose) { b.rotation.x += j.z * 0.9; b.rotation.z -= j.x * 0.9 } // lean: the top lags behind when it speeds up, swings forward when it stops
+	const u = c.userData; const b = u.body
+	// lean: the top lags behind when it speeds up and swings forward when it stops. Most of it bends at the hips
+	// (the feet stay put, the head and shoulders sway), a little tips the whole body.
+	if (!u.pose) { b.rotation.x += j.z * 0.25; b.rotation.z -= j.x * 0.25 }
 	const sy = 1 + j.y; const sx = 1 / Math.sqrt(sy) // squash and stretch, keeping its size
-	b.scale.set(b.scale.x * sx, b.scale.y * sy, b.scale.z * sx)
+	if (u.upper) { u.upper.rotation.set(j.z * 1.25, 0, -j.x * 1.25); u.upper.scale.set(sx, sy, sx) } else b.scale.set(b.scale.x * sx, b.scale.y * sy, b.scale.z * sx)
 }
 export function animate (c, t) {
 	pose(c, t); jelly(c, t); const u = c.userData
@@ -478,6 +493,8 @@ function pose (c, t) {
 	const bob = cheer ? Math.abs(Math.sin(n * 7)) * 0.7 : run ? (u.kind === 'frog' ? Math.abs(Math.sin(n * 5 * (u.pace || 1))) * 1.2 : u.kind === 'horse' ? Math.abs(Math.sin(n * 7)) * 0.32 : Math.abs(Math.sin(n * 13 * (u.pace || 1))) * 0.18) : u.kind === 'duck' ? Math.sin(n * 3) * 0.07 : 0
 	const glide = u.kind === 'sled' // sleds slide along smoothly: no bobbing, squashing or swaying
 	b.position.y = glide ? 0 : bob; b.position.x = scared && !glide ? Math.sin(n * 40) * 0.05 : 0
+	// the winner's jump for joy: two hops, the second with a full spin
+	if (u.party) { const p = u.party; if (p.t0 == null) p.t0 = t; const pt = t - p.t0; const k = pt % 0.7 / 0.7; const hopN = Math.floor(pt / 0.7); b.position.y += hopN < 2 ? Math.sin(k * Math.PI) * 0.9 : 0; b.rotation.y = hopN === 1 ? k * Math.PI * 2 : 0; if (hopN < 2 && k < 0.05 && !p['j' + hopN]) { p['j' + hopN] = true; jiggle(c, 1.2) } } else if (b.rotation.y) b.rotation.y = 0
 	u.wobX *= 0.9; u.wobZ *= 0.9
 	if (!u.pose && glide) { b.rotation.x = 0; b.rotation.z = u.wobZ * 0.3 } else if (!u.pose) { b.rotation.x = (run ? (u.kind === 'horse' ? Math.sin(n * 14) * 0.1 : 0.16) : 0) + u.wobX * Math.cos(n * 18); b.rotation.z = u.wobZ * Math.cos(n * 18) + (run ? Math.sin(n * 13) * 0.07 : 0) }
 	const s = 1 + (u.mode === 'idle' ? Math.sin(n * 3) * 0.025 : cheer || run ? Math.sin(n * 14) * 0.05 : 0)
@@ -595,8 +612,8 @@ export class Stage {
 	tick (f) { this.ticks.add(f); return () => this.ticks.delete(f) }
 	wait (s) { return new Promise((r) => this.waits.push({ at: this.time + s, done: r })) }
 	anim (s, f, ease = (t) => t) { return new Promise((res) => { let a = 0; f(ease(0)); const off = this.tick((dt) => { a = Math.min(s, a + dt); f(ease(a / s)); if (a >= s) { off(); res() } }) }) }
-	cam (pos, look, rate) { this.camPos.copy(pos); this.camLook.copy(look); if (rate) this.camRate = rate }
-	snapCam (pos, look) { this.cam(pos, look); this.camera.position.copy(pos); this.look.copy(look); this.camera.lookAt(look) }
+	cam (pos, look, rate, force = false) { if (this.winCam && !force) return; this.camPos.copy(pos); this.camLook.copy(look); if (rate) this.camRate = rate }
+	snapCam (pos, look, force = false) { if (this.winCam && !force) return; this.cam(pos, look, 0, force); this.camera.position.copy(pos); this.look.copy(look); this.camera.lookAt(look) }
 	// frame a set of points: camera sits behind (+z) and above at `pitch` (radians)
 	fit (pts, { pitch = 0.55, yaw = 0, pad = 1.12, min = 6, rate, snap = false, lift = 0, force = false, right = 0 } = {}) {
 		if (!pts.length || (this.lockCam && !force)) return
@@ -611,7 +628,7 @@ export class Stage {
 		const sh = up.clone().multiplyScalar(-d * tv * (B - T)) // aim a little low, so the group sits a little high
 		if (right) sh.addScaledVector(r, d * th0 * right) // look a little right, so the players sit left of the team list
 		const pos = c.clone().addScaledVector(dir, d).add(sh); const look = c.clone().add(sh)
-		snap ? this.snapCam(pos, look) : this.cam(pos, look, rate)
+		snap ? this.snapCam(pos, look, force) : this.cam(pos, look, rate, force)
 	}
 	add (...o) { o.forEach((x) => this.scene.add(x)); return o[0] }
 	deco (...o) { if (!this.decoG) { this.decoG = new THREE.Group(); this.scene.add(this.decoG) } o.forEach((x) => this.decoG.add(x)); this.decoDirty = true; return o[0] }
@@ -767,14 +784,27 @@ export class Stage {
 		}, (k) => 1 - Math.pow(1 - k, 3)).then(() => { this.lockCam = false; this.cam(endP, endL) })
 	}
 	// end of game: the camera swings in on the winner, cheering
+	// the winner's moment, the same in every game: the camera swoops round to the winner's face, they turn to us,
+	// jump for joy twice with a spin, gold sparkles and confetti burst round them and their name goes up in lights
 	async focusWinner (win) {
-		const c = this.chars.find((x) => x.userData.team === win && x.visible !== false); if (!c) return
+		this.banner(`🏆 ${jn(win)}!`, win.color)
+		const c = this.chars.find((x) => x.userData.team === win && x.visible !== false); if (!c) return this.wait(1.4)
 		let vis = true; for (let o = c; o; o = o.parent) if (o.visible === false) vis = false
-		if (!vis) return
-		const head = v3(); c.getWorldPosition(head); const s = c.getWorldScale(v3()).y
-		this.lockCam = true; this.fit([head.clone().add(v3(-2.2 * s, 0, -1)), head.clone().add(v3(2.2 * s, 3 * s, 1))], { pitch: 0.42, min: 6, rate: 2.6, force: true })
-		c.userData.mode = 'cheer'; this.confetti(head.clone().add(v3(0, 3 * s, 0)), 50)
-		await this.wait(1.3)
+		const head = v3(); c.getWorldPosition(head); if (!vis || head.y < -5) return this.wait(1.4) // off screen (fallen off, flown away)
+		const s = c.getWorldScale(v3()).y; const u = c.userData
+		// from the side the camera is already on, so it doesn't cut across the scene
+		const dir = this.camera.position.clone().sub(head).setY(0); if (dir.lengthSq() < 0.01) dir.set(0, 0, 1); dir.normalize()
+		// the camera keeps following the winner (they may still be moving: a sleigh flying on, a player walking about)
+		this.lockCam = true; this.winCam = true; this.winDir = dir; this.winShot = { back: 5.2, up: 1.4, look: 1.3, rate: 2.4 }
+		if (!this.winTick) this.winTick = this.tick(() => { const w = this.winShot; if (!w) return; const h = v3(); c.getWorldPosition(h); const lk = h.add(v3(0, w.look * s, 0)); this.cam(lk.clone().addScaledVector(dir, w.back * s).add(v3(0, w.up * s, 0)), lk, w.rate, true) })
+		// turn to face the camera (in the character's parent's frame)
+		if (!u.rigid) { const pq = c.parent ? c.parent.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion(); const d = dir.clone().applyQuaternion(pq.invert()); const to = Math.atan2(d.x, d.z); const from = c.rotation.y; let dd = to - from; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); this.anim(0.4, (k) => { c.rotation.y = from + dd * k }) }
+		u.mode = 'cheer'; u.party = {}
+		this.confetti(head.clone().add(v3(0, 3 * s, 0)), 60)
+		this.wait(0.35).then(() => { this.burst(head.clone().add(v3(0, 1.2 * s, 0)), ['#ffd23f', '#fff3a0', '#ffffff', win.color], 26, 5, { size: 0.15 }); sfx.chime() })
+		this.wait(1.05).then(() => { this.burst(head.clone().add(v3(0, 1.2 * s, 0)), ['#ffd23f', '#fff3a0', win.color], 20, 4, { size: 0.13 }); sfx.chime() })
+		await this.wait(2.1)
+		u.party = null // the camera stays with the winner (winCam) through the hat and the results
 	}
 	// first win: a new hat drops onto the winner's head
 	async unlockHat (win) {
@@ -786,7 +816,8 @@ export class Stage {
 		this.banner('あたらしい ぼうし！', '#ffd23f'); this.status(`🎁 ${jn(win)}が「${HAT_JA[kind]}」を ゲット！`); sfx.coin()
 		if (c) {
 			const u = c.userData; const sl = u.hatSlot; const h = hat(kind, win); h.scale.setScalar(sl.s); sl.p.add(h); u.hat = h
-			const head = v3(); c.getWorldPosition(head); this.lockCam = true; this.fit([head.clone().add(v3(-2, 0, -1)), head.clone().add(v3(2, 3, 1))], { pitch: 0.95, min: 8, rate: 3, force: true })
+			const head = v3(); c.getWorldPosition(head); this.lockCam = true
+			if (this.winShot) this.winShot = { back: 5.5, up: 2.6, look: 1.7, rate: 3 }; else this.fit([head.clone().add(v3(-2, 0, -1)), head.clone().add(v3(2, 3, 1))], { pitch: 0.95, min: 8, rate: 3, force: true })
 			u.mode = 'cheer'
 			await this.anim(0.9, (k) => { h.position.y = sl.y + (1 - k) * 4 + Math.sin(k * Math.PI) * 0.6; h.rotation.y = (1 - k) * 8 }, (k) => 1 - Math.pow(1 - k, 3))
 			h.position.y = sl.y; sfx.pop(); const w = v3(); h.getWorldPosition(w); this.burst(w, ['#ffd23f', '#ffffff', '#ff6fc4'], 24, 4, { size: 0.15 }); this.confetti(w.clone().add(v3(0, 1, 0)), 40)
