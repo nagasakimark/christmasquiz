@@ -1,4 +1,4 @@
-// Only preview.html redirects imports here. Reuse the original exports unless overridden below.
+// The Christmas launcher redirects imports here. Reuse the original exports unless overridden below.
 export * from '../xmas.js?original'
 import { lights, RED, GOLD, GREEN } from '../xmas.js?original'
 import { THREE, v3, grp, geo, glow, fuse, cyl, sph, torus, box, pick, rand } from './shapes.js'
@@ -151,6 +151,7 @@ export function house (S, w = 5, h = 3.6, d = 4, wall = pick(['#ba5543', '#e2975
 		cottages.set(wall, fuse(house))
 	}
 	const g = cottages.get(wall).clone()
+	S?.direction?.cottage?.(g)
 	// Separate eave and roof scaling would distort the silhouette. Align the
 	// chimney top to the delivery point, allowing the eaves to vary slightly.
 	g.scale.set(w / 5, (h + d * 0.504 + 0.18) / 6.17, d / 4)

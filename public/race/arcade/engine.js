@@ -467,8 +467,8 @@ function apply (c, j) {
 	const sy = 1 + j.y; const sx = 1 / Math.sqrt(sy) // squash and stretch, keeping its size
 	if (u.upper) { u.upper.rotation.set(j.z * 1.25, 0, -j.x * 1.25); u.upper.scale.set(sx, sy, sx) } else b.scale.set(b.scale.x * sx, b.scale.y * sy, b.scale.z * sx)
 }
-export function animate (c, t) {
-	pose(c, t); jelly(c, t); const u = c.userData
+export function animate (c, t, direction) {
+	pose(c, t); jelly(c, t); direction?.pose(c, t); const u = c.userData
 	// a game can pose the arms directly: u.armPose = [[x, z] or null for each arm]
 	if (u.armPose) u.armPose.forEach((p, i) => { if (p && u.arms[i]) u.arms[i].rotation.set(p[0], 0, p[1]) })
 	const hs = u.holds ? (u.holds = u.holds.filter((h) => h.prop.parent === h.parent)).filter((h) => h.prop.visible && u.mode !== 'rag') : []
@@ -599,7 +599,7 @@ export class Stage {
 		this.waits = this.waits.filter((w) => { if (this.time >= w.at) { w.done(); return false } return true })
 		this.ticks.forEach((f) => f(dt, this.time))
 		this.stepRags(dt)
-		this.chars.forEach((c) => { if (c.visible !== false) animate(c, this.time) })
+		this.chars.forEach((c) => { if (c.visible !== false) animate(c, this.time, this.direction) })
 		const k = 1 - Math.exp(-this.camRate * (this.hold ? 1 / 60 : dt)) // the camera can settle while the goal card shows
 		this.camera.position.lerp(this.camPos, k); this.look.lerp(this.camLook, k)
 		this.camera.lookAt(this.look)
@@ -618,6 +618,7 @@ export class Stage {
 	// frame a set of points: camera sits behind (+z) and above at `pitch` (radians)
 	fit (pts, { pitch = 0.55, yaw = 0, pad = 1.12, min = 6, rate, snap = false, lift = 0, force = false, right = 0 } = {}) {
 		if (!pts.length || (this.lockCam && !force)) return
+		if (this.direction && !force) ({ pitch, yaw } = this.direction.frame(pitch, yaw))
 		const bb = new THREE.Box3().setFromPoints(pts); const c = bb.getCenter(v3()); c.y += lift
 		const dir = v3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
 		const f = dir.clone().negate(); const r = v3().crossVectors(f, v3(0, 1, 0)).normalize(); const up = v3().crossVectors(r, f)
@@ -702,7 +703,7 @@ export class Stage {
 	}
 
 	// name tags that follow characters
-	tag (obj, team, y = 2.25) { const d = document.createElement('div'); d.className = 'tag'; d.style.setProperty('--c', team.color); d.textContent = team.name; this.el.querySelector('.tags').appendChild(d); const t = { obj, d, y, team }; this.tags.push(t); return t }
+	tag (obj, team, y = 2.25) { const d = document.createElement('div'); d.className = 'tag'; if (this.direction) d.dataset.number = Number(team.id) || 10; d.style.setProperty('--c', team.color); d.textContent = team.name; this.el.querySelector('.tags').appendChild(d); const t = { obj, d, y, team }; this.tags.push(t); return t }
 	tagOf (team) { return this.tags.find((t) => t.team === team) }
 	untag (team) { this.tags = this.tags.filter((t) => { if (t.team === team) { t.d.remove(); return false } return true }) }
 	drawTags () {
@@ -713,7 +714,7 @@ export class Stage {
 			if (vis) { t.obj.getWorldPosition(p); p.y += t.y * (t.obj.userData.tagScale || t.obj.getWorldScale(v3()).y); p.project(this.camera); vis = p.z < 1 }
 			t.d.style.display = vis ? '' : 'none'; if (!vis) t.sx = null
 			if (vis) {
-				if (t.text !== t.d.textContent || !t.w) { t.text = t.d.textContent; t.w = t.d.offsetWidth; t.h = t.d.offsetHeight }
+				if (t.screenWidth !== w || t.screenHeight !== h || t.text !== t.d.textContent || !t.w) { t.screenWidth = w; t.screenHeight = h; t.text = t.d.textContent; t.w = t.d.offsetWidth; t.h = t.d.offsetHeight }
 				show.push({ t, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h, z: p.z, pri: (t.d.classList.contains('gold') ? -2 : 0) + (t.d.classList.contains('out') ? 2 : 0), k: this.tags.indexOf(t) })
 			}
 		})
@@ -722,19 +723,24 @@ export class Stage {
 		const placed = []
 		for (const s of show) {
 			const { t } = s; let dy = 0; let ok = false
-			for (const step of [t.step || 0, 0, 1, 2]) {
-				const y = s.y - step * (t.h + 2); const hit = placed.some((q) => Math.abs(q.x - s.x) < (q.w + t.w) / 2 + 2 && Math.abs(q.y - y) < (q.h + t.h) / 2 + 1)
-				if (!hit) { dy = step * (t.h + 2); ok = true; t.step = step; break }
+			const extra = this.direction ? 8 : 2
+			if (this.direction && s.x >= 0 && s.x <= w) s.x = clamp(s.x, t.w / 2 + 6, w - t.w / 2 - 6)
+			for (const step of (this.direction ? [0, 1, 2, 3, 4] : [t.step || 0, 0, 1, 2])) {
+				const y = s.y - step * (t.h + extra)
+				if (this.direction && y < t.h + 6) break
+				const hit = placed.some((q) => Math.abs(q.x - s.x) < (q.w + t.w) / 2 + extra && Math.abs(q.y - y) < (q.h + t.h) / 2 + (this.direction ? extra : 1))
+				if (!hit) { dy = step * (t.h + extra); ok = true; t.step = step; break }
 			}
-			const y = s.y - dy; placed.push({ x: s.x, y, w: t.w, h: t.h })
+			const y = this.direction ? Math.max(t.h + 6, s.y - dy) : s.y - dy; placed.push({ x: s.x, y, w: t.w, h: t.h })
 			// glide to a new spot (a stacked tag moving up or down) instead of snapping there, and fade rather than blink
 			if (t.sx == null || Math.hypot(t.sx - s.x, t.sy - y) > 260) { t.sx = s.x; t.sy = y } else { t.sx += (s.x - t.sx) * 0.5; t.sy += (y - t.sy) * 0.25 }
+			if (this.direction) t.d.style.setProperty('--stem', Math.max(5, s.y - t.sy + 6) + 'px')
 			t.fade = (t.fade ?? 1) + ((ok ? 1 : 0.35) - (t.fade ?? 1)) * 0.2
 			t.d.style.transform = `translate(${t.sx.toFixed(1)}px, ${t.sy.toFixed(1)}px) translate(-50%, -100%) scale(${(0.8 + 0.2 * (t.fade - 0.35) / 0.65).toFixed(3)})`
 			t.d.style.opacity = t.fade > 0.98 ? '' : t.fade.toFixed(2)
 		}
 	}
-	roster () { const r = this.el.querySelector('.roster'); r.innerHTML = ''; this.teams.forEach((t) => { const d = document.createElement('div'); d.className = 'chip'; d.style.setProperty('--c', t.color); d.dataset.id = t.id; d.innerHTML = `<i></i><span>${t.name}</span>`; r.appendChild(d) }) }
+	roster () { const r = this.el.querySelector('.roster'); r.innerHTML = ''; this.teams.forEach((t) => { const d = document.createElement('div'); d.className = 'chip'; d.style.setProperty('--c', t.color); d.dataset.id = t.id; d.innerHTML = `<i></i><span data-number="${Number(t.id) || 10}">${t.name}</span>`; r.appendChild(d) }) }
 	chip (team) { return this.el.querySelector(`.roster .chip[data-id="${team.id}"]`) }
 	board (rows) {
 		const live = rows.filter((r) => !this.places.includes(r.team) && !this.outs.includes(r.team))
@@ -801,6 +807,7 @@ export class Stage {
 		// turn to face the camera (in the character's parent's frame)
 		if (!u.rigid) { const pq = c.parent ? c.parent.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion(); const d = dir.clone().applyQuaternion(pq.invert()); const to = Math.atan2(d.x, d.z); const from = c.rotation.y; let dd = to - from; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); this.anim(0.4, (k) => { c.rotation.y = from + dd * k }) }
 		u.mode = 'cheer'; u.party = {}
+		this.direction?.celebrate(c, dir)
 		this.confetti(head.clone().add(v3(0, 3 * s, 0)), 60)
 		this.wait(0.35).then(() => { this.burst(head.clone().add(v3(0, 1.2 * s, 0)), ['#ffd23f', '#fff3a0', '#ffffff', win.color], 26, 5, { size: 0.15 }); sfx.chime() })
 		this.wait(1.05).then(() => { this.burst(head.clone().add(v3(0, 1.2 * s, 0)), ['#ffd23f', '#fff3a0', win.color], 20, 4, { size: 0.13 }); sfx.chime() })
