@@ -22,7 +22,7 @@ export default {
 		const closed = [-1, 1].map((s) => { const c = torus(0.35, 0.09, '#3a2316', s * 0.75, 0.4, 1.75, head, Math.PI); c.rotation.z = Math.PI; return c })
 		const open = [-1, 1].map((s) => eye(head, s * 0.75, 0.4, 1.7, 2.8))
 		const mouth = sph(0.4, '#6e2a1f', 0, -0.95, 2.05, head); mouth.scale.set(0.4, 0.3, 0.2)
-		const sh = hat('santa', { color: FUR, id: '0' }); sh.scale.setScalar(4); sh.position.set(0.3, 1.5, -0.2); sh.rotation.z = -0.3; head.add(sh)
+		const sh = hat('oldsanta', { color: FUR, id: '0' }); sh.scale.setScalar(4); sh.position.set(0.3, 1.5, -0.2); sh.rotation.z = -0.3; head.add(sh)
 		let awake = false
 		const setAwake = (on) => { awake = on; closed.forEach((c) => { c.visible = !on }); open.forEach((e) => { e.visible = on }); mouth.visible = on }
 		setAwake(false)

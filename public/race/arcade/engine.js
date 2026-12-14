@@ -193,25 +193,126 @@ export function fuse (root, skip = []) {
 
 // ---------- characters ----------
 export const LEG = '#33265f'
-const HAT_COLORS = ['#ffffff', '#ffd23f', '#ff4d6d', '#4cd964', '#3a8bff', '#9b5cff', '#ff9f1c', '#2a2150']
+// bright hat colours (no white or navy, so a hat never looks plain): the one that stands out most from the team colour
+const HAT_COLORS = ['#ffd23f', '#ff4d6d', '#4cd964', '#3a8bff', '#9b5cff', '#ff9f1c', '#1fd1c1', '#ff6fd0']
 const cdist = (a, b) => (a.r - b.r) ** 2 + (a.g - b.g) ** 2 + (a.b - b.b) ** 2
 export function hatColor (team, k = 0) { const tc = new THREE.Color(team.color); const list = HAT_COLORS.map((c) => new THREE.Color(c)).sort((a, b) => cdist(b, tc) - cdist(a, tc)); return '#' + list[k % 3].getHexString() }
+// Hats are made to fit the Bean Dude's head. The hat's origin is the hat slot (just under the top of the head);
+// in hat units the head's widest ring that a hat sits on is at y = HB, centred a little back (HZ), radius HR,
+// a little narrower front to back (HS). Hats that go round the head wrap that ring, so they sit down on it
+// instead of perching on top, and look right from the front, the side and above.
+const HB = -0.17; const HZ = -0.085; const HR = 0.5; const HS = 0.9
+// the head's ring at a given height above HB (for hats that sit higher up)
+const headR = (y) => HR * Math.sqrt(Math.max(0, 1 - ((y - HB) / 0.27) ** 2))
+// a cap that hugs the top of the head
+function shell (g, c, grow = 1) { const m = sph(1, c, 0, HB, HZ, g); m.scale.set(HR * 1.04 * grow, 0.3 * grow, HR * HS * 1.04 * grow); return m }
+// a flat ring round the head (cuff, band, fur trim)
+function ring (g, c, y, r, t) { const m = torus(r, t, c, 0, y, HZ, g); m.rotation.x = Math.PI / 2; m.scale.y = HS; return m }
+// a flat disc brim, oval like the head
+function brim (g, c, y, rx, rz, h = 0.035) { const m = cyl(1, 1, h, c, 0, y, HZ, g, 40); m.scale.set(rx, 1, rz); return m }
+function star5 (g, c, r, x, y, z) { const sh = new THREE.Shape(); for (let k = 0; k < 10; k++) { const rr = k % 2 ? r * 0.45 : r; const a = k / 10 * Math.PI * 2 + Math.PI / 2; sh[k ? 'lineTo' : 'moveTo'](Math.cos(a) * rr, Math.sin(a) * rr) } const m = mesh(geo(`star${r}`, () => new THREE.ExtrudeGeometry(sh, { depth: r * 0.35, bevelEnabled: false }).translate(0, 0, -r * 0.17)), c, x, y, z, g); return m }
+// a cone that curves over as it goes up (a floppy Santa or wizard hat): radius r0 at the bottom to r1 at the top,
+// height h, turning through `bend` radians towards -z by the tip
+function bentCone (r0, r1, h, bend, c, x, y, z, p) {
+	const gm = geo(`bent${r0},${r1},${h},${bend}`, () => {
+		const ge = new THREE.CylinderGeometry(1, 1, 1, 28, 14); const pos = ge.attributes.position
+		for (let i = 0; i < pos.count; i++) {
+			const t = pos.getY(i) + 0.5; const r = r0 + (r1 - r0) * t; const th = bend * t
+			const cy = bend ? h * Math.sin(th) / bend : h * t; const cz = bend ? -h * (1 - Math.cos(th)) / bend : 0
+			const px = pos.getX(i) * r; const pz = pos.getZ(i) * r
+			pos.setXYZ(i, px, cy + pz * Math.sin(th), cz + pz * Math.cos(th))
+		}
+		ge.computeVertexNormals(); return ge
+	})
+	return mesh(gm, c, x, y, z, p)
+}
 export function hat (kind, team, k = 0) {
-	const c = hatColor(team, k); const g = new THREE.Group()
-	if (kind === 'santa') { const h = cone(0.36, 0.62, '#e8293b', 0.04, 0.33, 0, g); h.rotation.z = -0.3; cyl(0.38, 0.38, 0.14, '#ffffff', 0, 0.02, 0, g); sph(0.1, '#fff', 0.2, 0.62, 0, g) }
-	else if (kind === 'party') { cone(0.26, 0.62, c, 0, 0.3, 0, g); sph(0.09, '#fff', 0, 0.63, 0, g); torus(0.2, 0.035, '#fff', 0, 0.18, 0, g).rotation.x = Math.PI / 2 }
-	else if (kind === 'crown') { cyl(0.3, 0.3, 0.2, '#ffcc33', 0, 0.06, 0, g, 12); for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; cone(0.08, 0.2, '#ffcc33', Math.sin(a) * 0.26, 0.25, Math.cos(a) * 0.26, g, 6); sph(0.04, '#ff4d6d', Math.sin(a) * 0.26, 0.37, Math.cos(a) * 0.26, g) } }
-	else if (kind === 'beanie') { const b = sph(0.36, c, 0, -0.02, 0, g); b.scale.set(0.38, 0.26, 0.38); sph(0.11, '#fff', 0, 0.28, 0, g); torus(0.35, 0.08, '#fff', 0, -0.02, 0, g).rotation.x = Math.PI / 2 }
-	else if (kind === 'top') { cyl(0.42, 0.42, 0.05, '#2a2150', 0, 0, 0, g); cyl(0.27, 0.27, 0.46, '#2a2150', 0, 0.24, 0, g); cyl(0.275, 0.275, 0.09, c, 0, 0.07, 0, g) }
-	else if (kind === 'bow') { const a = sph(1, c, -0.15, 0.02, 0, g); a.scale.set(0.18, 0.12, 0.09); const b = sph(1, c, 0.15, 0.02, 0, g); b.scale.set(0.18, 0.12, 0.09); sph(0.07, c, 0, 0.02, 0, g); g.position.x = 0.22 }
-	else if (kind === 'cap') { const b = sph(1, c, 0, -0.02, 0, g); b.scale.set(0.38, 0.24, 0.38); const v = cyl(0.3, 0.3, 0.04, c, 0, -0.02, 0.28, g); v.scale.z = 0.7; sph(0.05, '#fff', 0, 0.22, 0, g) }
-	else if (kind === 'antlers') { [-1, 1].forEach((s) => { cyl(0.035, 0.045, 0.4, '#8a5a2b', s * 0.2, 0.16, 0, g, 6).rotation.z = -s * 0.4; cyl(0.03, 0.035, 0.18, '#8a5a2b', s * 0.32, 0.28, 0, g, 6).rotation.z = s * 0.6 }) }
-	else if (kind === 'propeller') { const b = sph(1, c, 0, -0.02, 0, g); b.scale.set(0.38, 0.24, 0.38); cyl(0.025, 0.025, 0.14, '#333', 0, 0.26, 0, g, 6); const p = box(0.6, 0.03, 0.09, '#ffd23f', 0, 0.33, 0, g, 0.01); g.userData.spin = p }
-	else if (kind === 'wizard') { const h = cone(0.36, 0.9, '#5b3cc4', 0, 0.45, 0, g); h.rotation.z = -0.15; cyl(0.5, 0.5, 0.05, '#5b3cc4', 0, 0.02, 0, g); for (let i = 0; i < 4; i++) sph(0.05, '#ffd23f', Math.sin(i * 1.7) * 0.2, 0.2 + i * 0.15, 0.25 - i * 0.05, g) }
-	else if (kind === 'cowboy') { const b = cyl(0.62, 0.62, 0.05, '#b5753a', 0, 0.02, 0, g); b.scale.z = 0.8; const cr = cyl(0.27, 0.32, 0.36, '#b5753a', 0, 0.2, 0, g); cr.scale.z = 0.85; cyl(0.33, 0.33, 0.08, '#6b3a1e', 0, 0.08, 0, g) }
-	else if (kind === 'chef') { cyl(0.3, 0.3, 0.3, '#ffffff', 0, 0.15, 0, g); [[0, 0.42, 0], [-0.17, 0.38, 0.08], [0.17, 0.38, 0.08], [0, 0.38, -0.16]].forEach(([x, y, z]) => sph(0.22, '#ffffff', x, y, z, g)) }
-	else if (kind === 'halo') { const r = torus(0.3, 0.06, '#ffd23f', 0, 0.35, 0, g); r.rotation.x = Math.PI / 2; r.material = new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#ffb703', emissiveIntensity: 0.6 }) }
-	else { for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; sph(0.07, c, Math.sin(a) * 0.1, 0.05 + Math.cos(a) * 0.1, 0, g) } sph(0.06, '#ffd23f', 0, 0.05, 0.03, g); g.position.x = 0.24 }
+	const c = hatColor(team, k); const c2 = hatColor(team, k + 1); const g = new THREE.Group()
+	if (kind === 'santa') {
+		// fur trim round the head, a soft red hat that flops over to the back, a pompom on the end
+		ring(g, '#ffffff', HB + 0.02, HR * 0.98, 0.1)
+		const hb = grp(0, HB + 0.04, HZ, g); hb.scale.z = HS; hb.rotation.z = -0.12
+		const L = 0.85; const BEND = 1.75; bentCone(HR * 0.97, 0.05, L, BEND, '#e3263a', 0, 0, 0, hb)
+		sph(0.13, '#ffffff', 0, L * Math.sin(BEND) / BEND, -L * (1 - Math.cos(BEND)) / BEND, hb)
+	} else if (kind === 'party') {
+		// a striped cone on the crown, tipped a little, with a pompom and an elastic under the chin
+		const p = grp(0.04, 0.02, HZ, g); p.rotation.z = -0.18; p.rotation.x = -0.12
+		cone(0.25, 0.62, c, 0, 0.31, 0, p, 24)
+		;[0.1, 0.27, 0.43].forEach((h) => { const rr = 0.25 * (1 - h / 0.62); const b = torus(rr + 0.004, 0.025, c2, 0, h, 0, p); b.rotation.x = Math.PI / 2 })
+		sph(0.09, '#ffffff', 0, 0.64, 0, p); for (let i = 0; i < 3; i++) sph(0.03, '#ffffff', Math.sin(i * 2.1) * 0.05, 0.66 + Math.cos(i * 2.1) * 0.05, 0.05, p)
+	} else if (kind === 'crown') {
+		// a gold band resting round the top of the head, five points with jewels, red velvet inside
+		const y0 = HB + 0.12; const r = headR(y0) + 0.025
+		const band = cyl(r, r, 0.2, '#ffc928', 0, y0, HZ, g, 32); band.scale.z = HS
+		sph(1, '#c8102e', 0, y0 + 0.02, HZ, g).scale.set(r * 0.95, 0.2, r * 0.95 * HS)
+		for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; const px = Math.sin(a) * r; const pz = HZ + Math.cos(a) * r * HS; cone(0.075, 0.2, '#ffc928', px, y0 + 0.2, pz, g, 8); sph(0.035, '#ffc928', px, y0 + 0.31, pz, g); sph(0.045, i % 2 ? '#ff4d6d' : '#3a8bff', Math.sin(a) * (r + 0.012), y0, HZ + Math.cos(a) * (r + 0.012) * HS, g) }
+	} else if (kind === 'beanie') {
+		// a knitted hat pulled down over the head: ribbed cuff, stripes, a big pompom
+		const dome = sph(1, c, 0, HB - 0.02, HZ, g); dome.scale.set(HR * 1.05, 0.42, HR * HS * 1.05)
+		ring(g, '#ffffff', HB + 0.2, headR(HB + 0.2) * 1.0 + 0.04 + 0.03, 0.035) // a white stripe round the middle
+		const cuff = cyl(HR * 1.09, HR * 1.09, 0.17, c2, 0, HB + 0.02, HZ, g, 32); cuff.scale.z = HS
+		for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; const rb = box(0.035, 0.17, 0.03, c2, Math.sin(a) * HR * 1.1, HB + 0.02, HZ + Math.cos(a) * HR * 1.1 * HS, g, 0.012); rb.rotation.y = a }
+		sph(0.16, '#ffffff', 0, HB + 0.42, HZ, g)
+	} else if (kind === 'top') {
+		// a tall black hat sitting on the crown (the head is narrower up there), with a coloured band
+		const y0 = HB + 0.2; const r = 0.37
+		brim(g, '#1f1840', y0, 0.58, 0.52, 0.04); const body = cyl(r, r * 0.95, 0.52, '#2a2150', 0, y0 + 0.28, HZ, g, 32); body.scale.z = HS
+		const bd = cyl(r * 0.96 + 0.012, r * 0.96 + 0.012, 0.1, c, 0, y0 + 0.08, HZ, g, 32); bd.scale.z = HS
+	} else if (kind === 'bow') {
+		// a big bow clipped on the side of the head, following its curve
+		const b = grp(0.26, HB + 0.23, HZ + 0.06, g); b.rotation.set(0, 0.3, -0.5); b.scale.setScalar(1.45)
+		;[-1, 1].forEach((s) => { const l = sph(1, c, s * 0.17, 0, 0, b); l.scale.set(0.17, 0.12, 0.07); l.rotation.z = s * 0.25; const tl = box(0.07, 0.2, 0.03, c, s * 0.06, -0.16, 0.01, b, 0.015); tl.rotation.z = s * 0.35 })
+		sph(0.075, c2, 0, 0, 0.02, b)
+	} else if (kind === 'cap') {
+		// a baseball cap: panels over the head, a curved peak at the front, a button on top
+		shell(g, c, 1.03); ring(g, c, HB + 0.02, HR * 1.0, 0.035)
+		const pk = sph(1, c2, 0, HB + 0.02, HZ + HR * HS * 0.98, g); pk.scale.set(0.36, 0.04, 0.3); pk.rotation.x = 0.18
+		sph(0.05, c2, 0, HB + 0.31, HZ, g)
+		for (let i = 0; i < 3; i++) { const l = torus(HR * 1.03, 0.008, c2, 0, HB, HZ, g, Math.PI); l.rotation.y = i / 3 * Math.PI; l.scale.set(1, 0.3 / (HR * 1.03), 1) }
+	} else if (kind === 'antlers') {
+		// a headband over the top of the head with two branching antlers and little bells
+		const hb = torus(HR * 0.97, 0.03, '#5a3a24', 0, HB, HZ, g, Math.PI); hb.scale.y = 0.27 / (HR * 0.97); hb.rotation.y = Math.PI / 2 * 0
+		;[-1, 1].forEach((s) => {
+			const a = grp(s * 0.32, HB + 0.19, HZ, g); a.rotation.z = -s * 0.35
+			cyl(0.035, 0.05, 0.42, '#8a5a2b', 0, 0.21, 0, a, 8); const t1 = cyl(0.025, 0.035, 0.2, '#8a5a2b', s * 0.07, 0.3, 0, a, 6); t1.rotation.z = -s * 0.8
+			const t2 = cyl(0.02, 0.03, 0.16, '#8a5a2b', -s * 0.05, 0.36, 0, a, 6); t2.rotation.z = s * 0.6
+			sph(0.045, '#ffd23f', s * 0.1, -0.02, 0.06, a)
+		})
+	} else if (kind === 'propeller') {
+		// a beanie in two colours (alternating panels) with a little propeller on top
+		for (let i = 0; i < 4; i++) { const m = mesh(geo('quarterDome', () => new THREE.SphereGeometry(1, 12, 8, 0, Math.PI / 2, 0, Math.PI / 2)), i % 2 ? c : c2, 0, HB, HZ, g); m.rotation.y = i * Math.PI / 2; m.scale.set(HR * 1.04, 0.3, HR * HS * 1.04) }
+		ring(g, c, HB + 0.02, HR * 1.0, 0.04); const pk = sph(1, c2, 0, HB + 0.02, HZ + HR * HS * 0.98, g); pk.scale.set(0.24, 0.035, 0.2)
+		cyl(0.025, 0.025, 0.12, '#444444', 0, HB + 0.34, HZ, g, 6); sph(0.04, '#ff4d6d', 0, HB + 0.4, HZ, g)
+		const sp = grp(0, HB + 0.4, HZ, g); [0, 1].forEach((i) => { const bl = box(0.42, 0.03, 0.13, i ? '#ffd23f' : '#3a8bff', (i ? 1 : -1) * 0.21, 0, 0, sp, 0.012); bl.rotation.x = (i ? 1 : -1) * 0.3 }); g.userData.spin = sp
+	} else if (kind === 'wizard') {
+		// a wide floppy brim round the head and a tall cone with a bend near the tip, covered in stars
+		const W = '#5b3cc4'; brim(g, W, HB + 0.02, 0.74, 0.68, 0.035)
+		const wc = grp(0, HB + 0.03, HZ, g); wc.scale.z = HS; wc.rotation.y = Math.PI * 0.6; bentCone(HR * 0.98, 0.02, 0.95, 1.1, W, 0, 0, 0, wc)
+		;[[0.2, 0.08, 0.3], [-0.18, 0.2, 0.26], [0.06, 0.38, 0.17]].forEach(([sx, sy, sz]) => star5(g, '#ffd23f', 0.1, sx, HB + sy, HZ + sz))
+		ring(g, '#ffd23f', HB + 0.08, HR * 0.99, 0.03)
+	} else if (kind === 'cowboy') {
+		// a brim that curls up at the sides, a dented crown and a hat band
+		const B = '#b5753a'; const y0 = HB + 0.04
+		const bm = sph(1, B, 0, y0 + 0.01, HZ, g); bm.scale.set(0.82, 0.045, 0.72) // the brim, thicker in the middle
+		;[-1, 1].forEach((s) => { const cu = sph(1, B, s * 0.66, y0 + 0.06, HZ, g); cu.scale.set(0.16, 0.05, 0.42); cu.rotation.z = s * 0.7 }) // curled up at the sides
+		const cr = cyl(0.42, HR * 1.0, 0.36, B, 0, y0 + 0.18, HZ, g, 28); cr.scale.z = HS
+		const top = sph(1, B, 0, y0 + 0.36, HZ, g); top.scale.set(0.42, 0.1, 0.42 * HS); box(0.08, 0.06, 0.5, '#8f5527', 0, y0 + 0.43, HZ, g, 0.02)
+		const bd = cyl(HR * 0.97 + 0.01, HR * 0.99 + 0.012, 0.07, '#5a2f17', 0, y0 + 0.06, HZ, g, 28); bd.scale.z = HS
+	} else if (kind === 'chef') {
+		// a tall pleated band round the head with a big puffy top
+		const W = '#fbfbf6'; const bd = cyl(HR * 1.02, HR * 1.0, 0.32, W, 0, HB + 0.14, HZ, g, 32); bd.scale.z = HS
+		for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; const pl = box(0.03, 0.3, 0.02, '#ecebe2', Math.sin(a) * HR * 1.02, HB + 0.14, HZ + Math.cos(a) * HR * 1.02 * HS, g, 0.01); pl.rotation.y = a }
+		;[[0, 0.42, 0, 0.3], [-0.22, 0.38, 0.05, 0.24], [0.22, 0.38, 0.05, 0.24], [0, 0.38, -0.22, 0.24], [0, 0.36, 0.22, 0.22]].forEach(([x, y, z, r]) => sph(r, W, x, HB + y, HZ + z, g))
+	} else if (kind === 'halo') {
+		const r = torus(0.32, 0.055, '#ffd23f', 0, 0.38, HZ, g); r.rotation.x = Math.PI / 2 - 0.15; r.material = new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#ffb703', emissiveIntensity: 0.6 })
+	} else if (kind === 'oldsanta') { // the big Santa hats worn by the cat, the bear and Santa himself
+		const h = cone(0.36, 0.62, '#e8293b', 0.04, 0.33, 0, g); h.rotation.z = -0.3; cyl(0.38, 0.38, 0.14, '#ffffff', 0, 0.02, 0, g); sph(0.1, '#fff', 0.2, 0.62, 0, g)
+	} else {
+		// a flower clipped on the side of the head
+		const f = grp(-0.27, HB + 0.22, HZ + 0.08, g); f.rotation.set(0, -0.4, 0.5); f.scale.setScalar(1.6)
+		for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; const pt = sph(1, c, Math.sin(a) * 0.11, Math.cos(a) * 0.11, 0, f); pt.scale.set(0.085, 0.085, 0.035) }
+		sph(0.065, '#ffd23f', 0, 0, 0.03, f); [-1, 1].forEach((s) => { const lf = sph(1, '#4cd964', s * 0.15, -0.14, -0.01, f); lf.scale.set(0.09, 0.04, 0.02); lf.rotation.z = s * 0.6 })
+	}
 	fuse(g, [g.userData.spin])
 	return g
 }

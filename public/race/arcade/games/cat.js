@@ -41,7 +41,7 @@ export default {
 		const nose = sph(0.28, PINK, 0, -0.85, 3.3, head); nose.scale.set(0.36, 0.22, 0.22)
 		;[-1, 1].forEach((s) => { torus(0.36, 0.07, DARK, s * 0.36, -1.28, 3.2, head, Math.PI).rotation.z = Math.PI; [-1, 0, 1].forEach((w) => { const ww = cyl(0.035, 0.035, 2.4, '#ffffff', s * 3.5, -1.15 + w * 0.4, 2.7, head, 5); ww.rotation.z = Math.PI / 2 + s * w * 0.18 }) })
 		const tongue = capsule(0.32, 0.5, '#ff7090', 0, -1.95, 3.1, head); tongue.scale.z = 0.5; tongue.visible = false
-		const sh = hat('santa', { color: FUR, id: '0' }); sh.scale.setScalar(4.4); sh.position.set(0.15, 3.05, 0.35); sh.rotation.set(0.18, 0, 0.08); head.add(sh)
+		const sh = hat('oldsanta', { color: FUR, id: '0' }); sh.scale.setScalar(4.4); sh.position.set(0.15, 3.05, 0.35); sh.rotation.set(0.18, 0, 0.08); head.add(sh)
 		const tail = []; for (let k = 0; k < 30; k++) tail.push(sph(0.75 - k * 0.006, k > 25 ? CREAM : k % 8 < 3 ? STRIPE : FUR, 0, 0, 0, cat))
 		// arms: shoulder, elbow and paw
 		const limbGeo = geo('limb', () => new THREE.CylinderGeometry(1, 1, 1, 20))

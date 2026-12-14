@@ -56,7 +56,7 @@ export default {
 		const open = [-1, 1].map((s) => eye(head, s * 0.55, 0.35, 1.32, 2.2))
 		;[-1, 1].forEach((s) => { const br = sph(1, '#ffffff', s * 0.6, 0.78, 1.25, head); br.scale.set(0.42, 0.14, 0.2) })
 		const mouth = sph(0.4, '#6e2a1f', 0, -0.6, 1.75, head); mouth.scale.set(0.5, 0.35, 0.2)
-		const sh = hat('santa', { color: RED, id: '0' }); sh.scale.setScalar(3.6); sh.position.set(0.2, 1.1, -0.15); sh.rotation.z = -0.35; head.add(sh)
+		const sh = hat('oldsanta', { color: RED, id: '0' }); sh.scale.setScalar(3.6); sh.position.set(0.2, 1.1, -0.15); sh.rotation.z = -0.35; head.add(sh)
 		let awake = false
 		const setAwake = (on) => { awake = on; closed.forEach((c) => { c.visible = !on }); open.forEach((e) => { e.visible = on }); mouth.visible = on }
 		setAwake(false)
