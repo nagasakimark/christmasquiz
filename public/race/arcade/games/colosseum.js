@@ -1,5 +1,5 @@
 // Colosseum: silly weapons, health bars, potions, and sometimes a lion.
-import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, flatDisc, eye, sfx, victims, rounds, disc, PAL, jn, hold } from '../engine.js'
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, flatDisc, eye, sfx, victims, rounds, disc, PAL, jn, hold, jiggle } from '../engine.js'
 import { crowd } from '../lanerace.js'
 
 export default {
@@ -45,7 +45,7 @@ export default {
 		let t = 0; let fight = false; let done = false
 		const hit = (v, dmg, from) => {
 			v.hp = Math.max(v.floor, v.hp - dmg); draw(v)
-			const d = v.c.position.clone().sub(from).setY(0).normalize(); v.k.addScaledVector(d, 7); v.c.userData.wobX = -1
+			const d = v.c.position.clone().sub(from).setY(0).normalize(); v.k.addScaledVector(d, 7); v.c.userData.wobX = -1; jiggle(v.c, 1.6, d)
 			S.burst(v.c.position.clone().setY(1.2), '#fff6a8', 9, 4, { size: 0.17, life: 0.35 }); sfx.bonk()
 			if (v.hp <= 0 && !v.out) {
 				v.out = true; v.bar.style.visibility = 'hidden'; v.stick.visible = false

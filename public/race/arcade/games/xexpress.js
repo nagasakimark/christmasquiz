@@ -4,7 +4,7 @@
 // roof edge and dangle, then climb back up or have their fingers stomped. The fair draw (who goes out, and when)
 // only steers who gets ganged up on; the physics does the rest. Last one on the roof wins.
 import * as CANNON from '../cannon-es.js'
-import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, grp, plane, canvasTex, sfx, victims, groupRounds, jn, glow } from '../engine.js'
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, grp, plane, canvasTex, sfx, jiggle, victims, groupRounds, jn, glow } from '../engine.js'
 import { RED, GREEN, GOLD, xtree, house, snowman, presentPile, lights, canePost, snowfall } from '../xmas.js'
 
 const ROOF = 4.6 // height of the roof the characters stand on
@@ -120,19 +120,19 @@ export default {
 			const d = a.b.position.vsub(v.b.position); d.y = 0; d.normalize()
 			const wp = v.b.position.vadd(d.scale(0.45)).vadd(V(0, 0.2, 0)); const lp = v.b.pointToLocalFrame(wp)
 			const con = new CANNON.PointToPointConstraint(a.b, V(0, 0.35, 0.62), v.b, lp, 160); world.addConstraint(con)
-			tally.grabs++; a.grab = { v, con, t: 0, lethal: isV(v), dir: pick([-1, 1]) }; v.heldBy.push(a); v.stun = 99; a.c.userData.armPose = ARMS.reach
+			tally.grabs++; a.grab = { v, con, t: 0, lethal: isV(v), dir: pick([-1, 1]) }; v.heldBy.push(a); v.stun = 99; a.c.userData.armPose = ARMS.reach; jiggle(v.c, 1); jiggle(a.c, 0.4)
 			sfx.pop(); if (a.grab.lethal || Math.random() < 0.4) S.status(`✊ ${jn(a.team)}が ${jn(v.team)}を つかんだ！`)
 		}
 		const letGo = (a, extra = null) => {
 			const g = a.grab; if (!g) return; world.removeConstraint(g.con); a.grab = null; a.spin = 0; a.c.userData.armPose = null; a.cool = rand(0.7, 1.4)
 			const v = g.v; v.heldBy = v.heldBy.filter((x) => x !== a); if (!v.heldBy.length) v.stun = g.lethal ? 1.8 : rand(0.8, 1.3)
-			if (extra) { v.b.velocity.vadd(extra, v.b.velocity); tally.throws++ }
+			if (extra) { v.b.velocity.vadd(extra, v.b.velocity); tally.throws++; jiggle(v.c, 1.3) }
 		}
 		// shove: a two-handed push
 		const shove = (a, t) => {
 			const d = t.b.position.vsub(a.b.position); d.y = 0; d.normalize()
 			tally.shoves++; const k = isV(t) ? 6.5 : 4.2; t.b.velocity.vadd(V(d.x * k, 3, d.z * k), t.b.velocity); t.stun = Math.max(t.stun, 0.7); a.b.velocity.vadd(V(d.x * 2.5, 0.5, d.z * 2.5), a.b.velocity)
-			a.c.userData.armPose = ARMS.shove; S.wait(0.35).then(() => { if (!a.grab && !a.hang) a.c.userData.armPose = null }); a.cool = rand(0.8, 1.5); sfx.bonk()
+			jiggle(t.c, 1.5, { x: d.x, z: d.z }); jiggle(a.c, 0.5); a.c.userData.armPose = ARMS.shove; S.wait(0.35).then(() => { if (!a.grab && !a.hang) a.c.userData.armPose = null }); a.cool = rand(0.8, 1.5); sfx.bonk()
 		}
 		// catching the roof edge: a joint from the top of the head (the hands, raised) to the edge
 		const catchEdge = (p) => {

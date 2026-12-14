@@ -414,8 +414,45 @@ export function bean (team, { hatKind = null, k = 0, scale = 1, legs = true } = 
 	return root
 }
 // animate every character from its mode (called once a frame)
+// Squash and jiggle: the body is on a soft spring. Speeding up, stopping, landing or being hit pushes on the
+// spring (from how the character actually moves in the world), so the body leans, squashes and wobbles back,
+// like a jelly bean. Games can also give it a kick: jiggle(c, strength, direction).
+const _jp = new THREE.Vector3()
+export function jiggle (c, k = 1, dir = null) {
+	const j = c.userData.jig; if (!j) return
+	if (dir) { const m = c.matrixWorld.elements; const yaw = Math.atan2(m[8], m[10]); const cs = Math.cos(yaw); const sn = Math.sin(yaw); j.vx -= (dir.x * cs - dir.z * sn) * 4 * k; j.vz -= (dir.x * sn + dir.z * cs) * 4 * k } else // pushed one way, the body lags the other { j.vx += rand(-2, 2) * k; j.vz += rand(-2, 2) * k }
+	j.vy -= 2.2 * k
+}
+function jelly (c, t) {
+	const u = c.userData; const b = u.body
+	if (!b || u.rigid || u.kind === 'sled' || u.mode === 'rag') return
+	const j = u.jig ||= { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t, px: null }
+	const dt = Math.min(0.05, t - j.t); j.t = t
+	const m = c.matrixWorld.elements; _jp.set(m[12], m[13], m[14])
+	if (dt <= 0) return apply(c, j)
+	if (j.px === null || _jp.distanceToSquared(j.pv || _jp) > 9) { j.pv = _jp.clone(); j.px = 0; j.lv = v3(); return apply(c, j) } // first frame, or teleported
+	const vel = _jp.clone().sub(j.pv).divideScalar(dt); j.pv.copy(_jp)
+	const acc = vel.clone().sub(j.lv).divideScalar(dt); j.lv.lerp(vel, 0.6)
+	if (acc.length() > 90) acc.setLength(90)
+	// into the character's own frame (it can face any way)
+	const yaw = Math.atan2(m[8], m[10]); const cs = Math.cos(yaw); const sn = Math.sin(yaw)
+	const ax = acc.x * cs - acc.z * sn; const az = acc.x * sn + acc.z * cs
+	const K = 170; const D = 7.5; const G = 0.012
+	j.vx += (-K * j.x - D * j.vx - ax * G * 10) * dt; j.vz += (-K * j.z - D * j.vz - az * G * 10) * dt; j.vy += (-K * 1.3 * j.y - D * j.vy - acc.y * G * 6) * dt
+	// running: a little squash on every footstep, and a sway from side to side
+	if (u.mode === 'run' && u.kind === 'bean') { const ph = Math.sin((t + u.seed) * 13 * (u.pace || 1)); if (ph * (j.ls || 0) < 0) { j.vy -= 0.9; j.vx += ph > 0 ? 0.35 : -0.35 } j.ls = ph }
+	j.x += j.vx * dt; j.z += j.vz * dt; j.y += j.vy * dt
+	j.x = clamp(j.x, -0.3, 0.3); j.z = clamp(j.z, -0.3, 0.3); j.y = clamp(j.y, -0.12, 0.12)
+	apply(c, j)
+}
+function apply (c, j) {
+	const b = c.userData.body
+	if (!c.userData.pose) { b.rotation.x += j.z * 0.9; b.rotation.z -= j.x * 0.9 } // lean: the top lags behind when it speeds up, swings forward when it stops
+	const sy = 1 + j.y; const sx = 1 / Math.sqrt(sy) // squash and stretch, keeping its size
+	b.scale.set(b.scale.x * sx, b.scale.y * sy, b.scale.z * sx)
+}
 export function animate (c, t) {
-	pose(c, t); const u = c.userData
+	pose(c, t); jelly(c, t); const u = c.userData
 	// a game can pose the arms directly: u.armPose = [[x, z] or null for each arm]
 	if (u.armPose) u.armPose.forEach((p, i) => { if (p && u.arms[i]) u.arms[i].rotation.set(p[0], 0, p[1]) })
 	const hs = u.holds ? (u.holds = u.holds.filter((h) => h.prop.parent === h.parent)).filter((h) => h.prop.visible && u.mode !== 'rag') : []

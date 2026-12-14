@@ -1,6 +1,6 @@
 // Christmas version of Bumper Sumo: Bumper Sleds. Snow tubes bump each other off a shrinking ice rink.
 import { RED, GREEN, GOLD, canePost, lights, snowfall, xtree, snowman, present } from '../xmas.js'
-import { eye } from '../engine.js'
+import { eye, jiggle } from '../engine.js'
 import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, torus, capsule, grp, plane, cloud, bean, sfx, victims, rounds, disc, PAL, jn, cone } from '../engine.js'
 
 export default {
@@ -72,7 +72,7 @@ export default {
 						if (rel > 0) {
 							let imp = rel * 0.95 + (rel > 2 ? 2.2 * P : 0); const sa = victimsNow.includes(A) ? 1.9 : 0.7; const sb = victimsNow.includes(Bc) ? 1.9 : 0.7
 							A.vx -= nx * imp * sa; A.vz -= nz * imp * sa; Bc.vx += nx * imp * sb; Bc.vz += nz * imp * sb
-							A.b.userData.wobZ = nx * 0.4; Bc.b.userData.wobZ = -nx * 0.4
+							A.b.userData.wobZ = nx * 0.4; Bc.b.userData.wobZ = -nx * 0.4; jiggle(A.b, 1.2); jiggle(Bc.b, 1.2)
 							if (rel > 3 && A.hit <= 0) { A.hit = Bc.hit = 0.4; S.burst(pa.clone().lerp(pb, 0.5).setY(0.8), '#fff6a8', 8, 4, { size: 0.17, life: 0.35 }); sfx.boing(); sfx.thud(); if (rel > 8) { S.shake = 0.25; if (Math.random() < 0.3) S.banner('ボヨーン！', '#7af6ff') } }
 							imp = 0
 						}
