@@ -26,7 +26,6 @@ export const ARCADE = [
 	arcade('xreindeer', 'Reindeer Race', '🦌', 'race'),
 	arcade('xpenguin', 'Penguin Slide', '🐧', 'race'),
 	arcade('xsledge', 'Sledge Run', '🛷', 'race'),
-	arcade('xelf', 'Workshop Crossing', '🚂', 'race'),
 	arcade('xtoyrun', 'Toy Factory Run', '🎁', 'race'),
 	arcade('xsleigh', 'Sleigh Flight', '🛷', 'race'),
 	arcade('xpresent', 'Present Pop', '🎁', 'pick'),
