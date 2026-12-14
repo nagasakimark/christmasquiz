@@ -40,7 +40,17 @@ export default {
 		// planned distances: the winner flies farthest; everyone bounces the same amount after landing
 		const dist = {}; let d = rand(60, 66); order.forEach((tm) => { dist[tm.id] = d; d -= rand(2.8, 6.5) })
 		const results = []
-		const board = () => S.board([...results].sort((a, b) => b.d - a.d).map((r) => ({ team: r.team, note: `${r.d.toFixed(1)} m` })))
+		// the same big, clear scoring as the piñata: a big number for each landing, and a scoreboard on the right
+		// (farthest first, with a bar and a crown on the leader)
+		const sb = document.createElement('div'); sb.className = 'pscore'; S.el.appendChild(sb); const ros = S.el.querySelector('.roster'); ros.style.visibility = 'hidden'
+		const pop = document.createElement('div'); pop.className = 'ppop'; pop.style.left = '50%'; pop.style.top = '30%'; S.el.appendChild(pop)
+		const far = Math.max(...Object.values(dist)) + 4
+		const board = (last) => {
+			const rows = [...results].sort((a, b) => b.d - a.d)
+			sb.innerHTML = `<h4>🏹 きょり <small>${results.length}/${n}</small></h4>` + rows.map((r, i) => `<div class="${i === 0 ? 'lead' : ''}${r === last ? ' new' : ''}" style="--c:${r.team.color};--w:${Math.round(clamp(r.d / far, 0.05, 1) * 100)}%"><b>${i === 0 ? '👑' : i + 1}</b><span>${r.team.name}</span><em>${r.d.toFixed(1)}m</em><i></i></div>`).join('')
+			results.forEach((r) => S.tagOf(r.team)?.d.classList.toggle('gold', r === rows[0]))
+		}
+		board()
 		const camAt = (x, y, snap, rate = 3) => S.cam(v3(x - 4, y * 0.85 + 7.5, 18), v3(x + 3, y * 0.85 + 1.5, 0), snap ? 50 : rate)
 		camAt(-6, 0, true); S.snapCam(S.camPos.clone(), S.camLook.clone())
 		S.status('🏹 いちばん とおくまで とぶのは だれ？'); await S.wait(1.2)
@@ -73,15 +83,17 @@ export default {
 			S.burst(c.position.clone(), '#ffffff', 26, 6, { size: 0.26 }); const sd = sph(1.1, '#ffffff', c.position.x, 0, c.position.z, S.scene); sd.scale.y = 0.4
 			await new Promise((res) => S.ragdoll(c, v3(5, 6, 0), { floor: 0, life: 1.4, hide: false, then: res }))
 			S.standUp(c); c.rotation.set(0, 0, 0); u.mode = 'cheer'
-			const res = { team, d: c.position.x }; results.push(res); board()
-			S.status(`📏 ${jn(team)}: ${res.d.toFixed(1)} m`)
+			const res = { team, d: c.position.x }; const lead = !results.length || res.d > Math.max(...results.map((r) => r.d)); results.push(res); board(res)
+			S.status(lead ? `👑 ${jn(team)}: ${res.d.toFixed(1)} m！ トップ！` : `📏 ${jn(team)}: ${res.d.toFixed(1)} m`)
+			pop.innerHTML = `<b>${res.d.toFixed(1)}m</b>${lead ? '<small>👑 トップ！</small>' : ''}`; pop.style.setProperty('--c', team.color); pop.classList.remove('on'); void pop.offsetWidth; pop.classList.add('on'); if (lead) sfx.coin()
+			const tg = S.tagOf(team); if (tg) tg.d.textContent = `${team.name} ${res.d.toFixed(1)}m`
 			const flag = grp(c.position.x, 0, c.position.z - 1.2, S.scene); cyl(0.04, 0.04, 1.6, '#ffffff', 0, 0.8, 0, flag); box(0.6, 0.4, 0.04, team.color, 0.3, 1.35, 0, flag)
 			await S.wait(0.6 * q); u.mode = 'run'; const side = k % 2 ? 1 : -1; await S.hop(c, v3(c.position.x, 0, side * rand(5, 7.5)), 1, 0.5); c.rotation.y = 0; u.mode = 'idle'
 		}
 		const best = [...results].sort((a, b) => b.d - a.d)[0]; const w = C[line.indexOf(best.team)]
 		w.userData.mode = 'cheer'; S.status(`🏆 ${jn(best.team)}が いちばん とおくまで とんだ！`); S.confetti(w.position.clone().setY(2))
 		camAt(w.position.x, 0)
-		;[...results].sort((a, b) => b.d - a.d).forEach((r) => S.place(r.team))
+		;[...results].sort((a, b) => b.d - a.d).forEach((r) => S.place(r.team)); sb.remove(); pop.remove(); ros.style.visibility = ''
 		await S.wait(2.2)
 	}
 }
