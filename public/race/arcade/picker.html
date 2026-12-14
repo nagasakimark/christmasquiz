@@ -49,7 +49,7 @@ iframe { width: 100%; height: 100%; border: 0; background: #9fdcff; }
 		</select>
 	</div>
 	<label class="row">Christmas art
-		<select id="art"><option value="preview">Preview</option><option value="index">Original</option></select>
+		<select id="art"><option value="index">Current</option><option value="original">Original</option></select>
 	</label>
 	<label class="row"><input type="checkbox" id="festive"> Christmas games only</label>
 	<div class="list" id="list"></div>
@@ -120,7 +120,7 @@ function load () {
 	$('note').value = notes[game] || ''
 	size()
 }
-window.raceFinished = (ids) => { const names = ['Red', 'Blue', 'Green', 'Orange', 'Purple', 'Yellow', 'Pink', 'Light Blue', 'Brown', 'Gray']; $('result').textContent = 'Result: ' + ids.map((id, i) => `${i + 1}. ${names[(Number(id) + 9) % 10]}`).join('  ') }
+window.raceFinished = (ids, prize) => { const names = ['Red', 'Blue', 'Green', 'Orange', 'Purple', 'Yellow', 'Pink', 'Light Blue', 'Brown', 'Gray']; $('result').textContent = 'Result: ' + ids.map((id, i) => `${prize?.ranks?.[id] ?? i + 1}. ${names[(Number(id) + 9) % 10]}`).join('  ') }
 $('note').oninput = () => { const v = $('note').value.trim(); if (v) notes[game] = $('note').value; else delete notes[game]; store.set('notes', notes); document.querySelector('.g.on')?.classList.toggle('noted', !!v) }
 $('replay').onclick = load
 $('next').onclick = () => {

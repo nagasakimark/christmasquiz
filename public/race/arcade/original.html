@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arcade race</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./three.module.min.js" } }</script>
+</head>
+<body>
+<script type="module">
+	const name = (new URLSearchParams(location.search).get('game') || 'pig').replace(/[^a-z]/g, '')
+	const { play } = await import('./engine.js')
+	const game = (await import(`./games/${name}.js`)).default
+	play(game)
+</script>
+</body>
+</html>
