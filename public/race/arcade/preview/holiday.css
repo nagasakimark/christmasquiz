@@ -96,14 +96,3 @@
 	font: 800 .9em/1 Fredoka, sans-serif;
 	text-shadow: none;
 }
-#hud .tag[data-number]::after {
-	content: "";
-	position: absolute;
-	left: 50%;
-	top: calc(100% + .16em);
-	width: 3px;
-	height: var(--stem, 6px);
-	border-radius: 3px;
-	background: var(--c);
-	box-shadow: 0 0 0 1px white, 0 1px 3px #14203c;
-}
