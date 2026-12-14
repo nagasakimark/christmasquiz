@@ -5,36 +5,58 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Christmas art preview</title>
 <link rel="stylesheet" href="style.css">
-<style>
-#hud .title { background: #07564e; border: .13em solid #fff6dd; padding: .27em .76em .16em; box-shadow: 0 .13em 0 #093c40; }
-#hud .chip { border: .1em solid #fff6dd; border-radius: 1.2em; }
-</style>
+<link rel="stylesheet" href="preview/holiday.css">
 <script type="importmap">
 {
 	"imports": {
 		"three": "./three.module.min.js",
-		"./xmas.js": "./preview/art.js",
-		"./games/xcat.js": "./preview/xcat.js",
-		"./games/xsanta.js": "./preview/xsanta.js"
+		"./xmas.js": "./preview/art.js?v=2",
+		"./preview/art.js": "./preview/art.js?v=2",
+		"./games/xcat.js": "./preview/xcat.js?v=2",
+		"./games/xsanta.js": "./preview/xsanta.js?v=2",
+		"./games/xexpress.js": "./preview/xexpress.js",
+		"./games/xice.js": "./preview/xice.js",
+		"./games/xpinata.js": "./preview/xpinata.js",
+		"./games/xpresent.js": "./preview/xpresent.js",
+		"./games/xgrabber.js": "./preview/xgrabber.js",
+		"./games/xcatapult.js": "./preview/xcatapult.js",
+		"./games/xsnowball.js": "./preview/xsnowball.js",
+		"./games/xsleds.js": "./preview/xsleds.js",
+		"./games/xsleigh.js": "./preview/xsleigh.js",
+		"./games/xtoyrun.js": "./preview/xtoyrun.js",
+		"./games/xcanes.js": "./preview/xcanes.js",
+		"./games/xsnowfight.js": "./preview/xsnowfight.js"
 	}
 }
 </script>
 </head>
 <body>
 <script type="module">
+	import { course } from './preview/paint.js'
 	import { play } from './engine.js'
 	const name = new URLSearchParams(location.search).get('game')
 	if (!/^x[a-z]+$/.test(name)) throw new Error('Choose a Christmas game in the picker')
 	const { default: game } = await import(`./games/${name}.js`)
+	const twilight = ['xsleigh', 'xcanes', 'xsnowball', 'xtoyrun'].includes(name)
 	const indoors = ['xcat', 'xsanta', 'xgrabber'].includes(name)
 	play({
 		...game,
 		run (S, teams, order) {
 			S.hemi.color.set(indoors ? '#fff0dd' : '#fffaff')
 			S.hemi.groundColor.set(indoors ? '#d49892' : '#a1b4eb')
-			S.sun.color.set('#fff0d7')
+			S.sun.color.set(twilight ? '#ffe2bf' : '#fff0d7')
+			if (twilight) {
+				S.hemi.color.set('#e4ebff')
+				S.hemi.groundColor.set('#c4a7ee')
+			}
 			S.scene.environmentIntensity = 0.31
-			return game.run(S, teams, order)
+			const tracks = { xreindeer: [100, '#138b79'], xpenguin: [78, '#3373c7'], xsledge: [85, '#ec5063'] }
+			const run = game.run(S, teams, order)
+			if (tracks[name]) {
+				const [distance, color] = tracks[name]
+				course(S, Math.max(10, teams.length * 1.8 + 1.5), distance, color, teams.length)
+			}
+			return run
 		}
 	})
 </script>

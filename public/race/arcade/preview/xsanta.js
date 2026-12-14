@@ -1,7 +1,8 @@
+import { embroidery } from './paint.js'
 import { santa, trimChair } from './models.js'
 // Christmas version of Sleepy Bear: Don't Wake Santa! Sneak up to his cookies and milk. Freeze when he wakes!
 import { RED, GREEN, GOLD, xtree, present, presentPile, lights, canePost, house } from '../xmas.js'
-import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, tree, pine, cloud, flowers, eye, hat, sfx, victims, rounds, MULTI, disc, PAL, jn } from '../engine.js'
+import { THREE, rand, pick, shuffle, clamp, v3, sph, box, cyl, cone, torus, capsule, grp, plane, tree, pine, cloud, flowers, eye, hat, sfx, victims, rounds, MULTI, disc, PAL, jn } from './shapes.js'
 
 export default {
 	title: "Don't Wake Santa", emoji: '🎅', xmas: true,
@@ -19,6 +20,7 @@ export default {
 				diamond.rotation.y = Math.PI / 4; S.deco(diamond)
 			}
 		}
+		embroidery(S.scene, W - 2.53, L + 4.45, 0.042, '#ef6557')
 		const backZ = bz - 7
 		S.deco(box(120, 30, 1, '#c2e7d7', 0, 15, backZ - 0.5)); for (let x = -58; x < 60; x += 4) S.deco(box(1.6, 30, 0.1, '#a7d8c7', x, 15, backZ))
 		;[-1, 1].forEach((s) => { S.deco(box(1, 30, 80, '#a7d8c7', s * (W / 2 + 9), 15, bz + 30)) })
