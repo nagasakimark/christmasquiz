@@ -58,8 +58,9 @@ async function next (autoplay) {
 	if (autoplay && s.want) el.play().catch(() => {})
 }
 
-// Call whenever the screen changes. play = this moment should have music; sound = the show's sound switch.
-export function bgm (play, sound, base = '') {
+// Call whenever the screen changes. play = this moment should have music; sound = the show's sound switch;
+// level = how loud, 1 normal (the game wheel uses less, so its ticks and fanfare come through).
+export function bgm (play, sound, base = '', level = 1) {
 	const s = boot(base)
 	if (!s) return
 	const want = Boolean(play && sound)
@@ -69,7 +70,7 @@ export function bgm (play, sound, base = '') {
 	s.fade.gain.setValueAtTime(s.fade.gain.value, t)
 	if (want) {
 		if (s.ctx.state === 'suspended') s.ctx.resume()
-		s.fade.gain.linearRampToValueAtTime(1, t + FADE)
+		s.fade.gain.linearRampToValueAtTime(level, t + FADE)
 		if (s.el) s.el.play().catch(() => {})
 		else if (s.list && s.list.length) next(true)
 	} else {

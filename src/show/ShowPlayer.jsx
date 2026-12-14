@@ -330,8 +330,9 @@ export default function ShowPlayer () {
 	const kindsIn = quiz ? new Set(quiz.items.map((it) => it.kind)).size : 0 // round types in this quiz
 	// quiet Christmas music for the transitions and while students think; never over songs, clips or races
 	const songItem = item && ['music', 'standing'].includes(item.kind)
-	const musicPhase = ['setup', 'opening', 'board', 'intro', 'rules', 'poster', 'mark', 'standings', 'final'].includes(phase) || (['question', 'results', 'gifts'].includes(phase) && !songItem) || (phase === 'racing' && (race?.dir === 'beyblade' || race?.arcade))
-	useEffect(() => { bgm(musicPhase, sound, bp('/bgm')) }, [musicPhase, sound])
+	const musicPhase = ['setup', 'opening', 'board', 'intro', 'rules', 'poster', 'mark', 'standings', 'final', 'racePick'].includes(phase) || (['question', 'results', 'gifts'].includes(phase) && !songItem) || (phase === 'racing' && (race?.dir === 'beyblade' || race?.arcade))
+	const musicLevel = phase === 'racePick' ? 0.4 : 1 // quieter under the game wheel
+	useEffect(() => { bgm(musicPhase, sound, bp('/bgm'), musicLevel) }, [musicPhase, sound, musicLevel])
 	useEffect(() => () => bgm(false, false, bp('/bgm')), [])
 	const RoundPill = () => item && (
 		<>
