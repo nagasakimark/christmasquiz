@@ -734,7 +734,6 @@ export class Stage {
 			const y = this.direction ? Math.max(t.h + 6, s.y - dy) : s.y - dy; placed.push({ x: s.x, y, w: t.w, h: t.h })
 			// glide to a new spot (a stacked tag moving up or down) instead of snapping there, and fade rather than blink
 			if (t.sx == null || Math.hypot(t.sx - s.x, t.sy - y) > 260) { t.sx = s.x; t.sy = y } else { t.sx += (s.x - t.sx) * 0.5; t.sy += (y - t.sy) * 0.25 }
-			if (this.direction) t.d.style.setProperty('--stem', Math.max(5, s.y - t.sy + 6) + 'px')
 			t.fade = (t.fade ?? 1) + ((ok ? 1 : 0.35) - (t.fade ?? 1)) * 0.2
 			t.d.style.transform = `translate(${t.sx.toFixed(1)}px, ${t.sy.toFixed(1)}px) translate(-50%, -100%) scale(${(0.8 + 0.2 * (t.fade - 0.35) / 0.65).toFixed(3)})`
 			t.d.style.opacity = t.fade > 0.98 ? '' : t.fade.toFixed(2)
