@@ -77,8 +77,23 @@ export default {
 		const live = () => B.filter((b) => !b.out)
 		let sneaking = false
 		S.tick((dt) => { if (!sneaking) return; for (const b of live()) { const u = b.c.userData; if (b.frozen) continue; u.mode = 'run'; u.pace = 0.6; b.c.rotation.y = Math.PI; if (b.c.position.z > b.limit) b.c.position.z = Math.max(b.limit, b.c.position.z - b.pace * dt); b.c.position.x = clamp(b.c.position.x + Math.sin(b.c.position.z * 1.3 + u.seed * 7) * dt * 0.9, -W / 2 + 0.6, W / 2 - 0.6) } S.jostle(live().map((b) => b.c)) })
-		const frame = () => { const pts = [v3(-3.2, 0.5, bz + 2), v3(3.2, 0.5, bz + 2), v3(-3.4, 11.4, bz), v3(3.4, 11.4, bz)]; for (const b of live()) pts.push(b.c.position.clone().add(v3(-0.8, 0, 0.8)), b.c.position.clone().add(v3(0.8, 2.6, 0))); S.fit(pts, { pitch: 0.2, pad: 1.0, min: 10, rate: 1.5 }) }
-		frame(); S.snapCam(S.camPos.clone(), S.camLook.clone()); S.tick(frame)
+		// camera: close behind the sneaking players, looking past them at Santa (big in the background), so the
+		// players stay a good size all the way up the rug. It keeps far enough from Santa to show his hat.
+		const frame = (snap) => {
+			const L2 = live(); if (!L2.length) return
+			let x0 = Infinity; let x1 = -Infinity; let zf = -Infinity; let zb = Infinity
+			for (const b of L2) { const p = b.c.position; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); zf = Math.max(zf, p.z); zb = Math.min(zb, p.z) }
+			const cx = (x0 + x1) / 2; const wide = x1 - x0 + 2; const deep = zf - zb
+			// low behind the pack: back off just enough that the players' feet sit above the message bar and
+			// Santa's hat stays in shot (the vertical view is 42°: about 30° of it is usable between the two)
+			const Y = 4.2; let D = Math.max(10, (wide / 2 + 1.2) / 0.62)
+			const span = (d) => Math.atan(Y / d) + Math.atan((11.5 - Y) / (zf + d - bz))
+			while (span(D) > 0.52 && D < 40) D += 0.5
+			const feet = -Math.atan(Y / D); const pitch = feet + 0.23 // feet about 13° below the middle
+			const pos = v3(cx * 0.6, Y, zf + D + deep * 0.15); const look = pos.clone().add(v3(-cx * 0.3, Math.tan(pitch) * 10, -10))
+			snap === true ? S.snapCam(pos, look) : S.cam(pos, look, 1.6)
+		}
+		frame(true); S.tick(frame)
 		const acts = [[5, 'が まだ あるいてた', (b) => { b.frozen = false }], [2, 'が てを ふってた', (b) => { b.c.userData.mode = 'wave'; b.c.rotation.y = 0 }], [2, 'が ころんだ', (b) => { b.c.userData.mode = 'idle'; b.c.userData.pose = true; sfx.thud(); S.anim(0.4, (k) => { b.c.userData.body.rotation.x = k * k * 1.45 }) }], [1, 'が おどってた', (b) => { b.c.userData.mode = 'cheer'; S.anim(0.9, (k) => { b.c.rotation.y = Math.PI + k * Math.PI * 4 }) }], [1, 'が ジャンプした', (b) => { b.c.userData.mode = 'cheer'; S.hop(b.c, b.c.position.clone(), 2.2, 0.6) }], [1, 'が くしゃみした', (b) => { b.c.userData.mode = 'scared'; S.burst(b.c.position.clone().setY(1.4), '#bfe9ff', 18, 4); sfx.zap() }]]
 		const act = () => { let r = Math.random() * acts.reduce((a, x) => a + x[0], 0); return acts.find((x) => (r -= x[0]) < 0) || acts[0] }
 		const plan = rounds(victims(order), { multi: 0.25, max: 3 })
