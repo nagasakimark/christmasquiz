@@ -62,7 +62,7 @@ export const ARCADE_CLASSIC = [
 ]
 export const raceKey = (r) => r.game || r.dir
 export const raceUrl = (r, racers) => r.arcade ? `/race/arcade/index.html?game=${r.game}` : `/race/${r.dir}/index.html?countdown=00:00:10&characters=${racers}&volume=20`
-export const raceThumb = (r) => r.arcade ? `/race/arcade/thumbs/${r.game}.webp` : `/race/${r.dir}/thumbnail.webp`
+export const raceThumb = (r) => r.arcade ? `/race/arcade/thumbs/${r.game}.webp${r.game.startsWith('x') ? '?v=3' : ''}` : `/race/${r.dir}/thumbnail.webp`
 
 // The races know teams as "1"–"9", then "0" for the tenth.
 const teamNumber = (i) => String((i + 1) % 10)

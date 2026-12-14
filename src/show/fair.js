@@ -20,11 +20,14 @@ export function raceWeights (teams, racing) {
 }
 
 // after a race: `order` is team indexes, winner first. luck goes up for a bad place, down for a good one.
-export function newLuck (teams, order) {
+export function newLuck (teams, order, ranks = {}) {
 	const n = order.length
 	if (n < 2) return teams
 	return teams.map((t, i) => {
 		const pos = order.indexOf(i)
-		return pos < 0 ? t : { ...t, luck: clamp((t.luck || 0) * 0.7 + (pos / (n - 1) - 0.5) * 2, -1.5, 1.5) }
+		if (pos < 0) return t
+		// Shared places earn the same contribution. Keep each team's own decaying history.
+		const place = ranks[i] ?? pos + 1
+		return { ...t, luck: clamp((t.luck || 0) * 0.7 + ((place - 1) / (n - 1) - 0.5) * 2, -1.5, 1.5) }
 	})
 }

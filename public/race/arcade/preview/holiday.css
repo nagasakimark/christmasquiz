@@ -76,3 +76,34 @@
 #hud .pscore { border-radius: .96em; padding: .45em; background: #20233ff0; border: .13em solid var(--paper); }
 #hud .pscore div { border-radius: .85em; }
 #hud .pscore div i { opacity: .42; }
+
+/* The same number follows each player on the course and in the standings. */
+#hud .tag[data-number] {
+	font-size: clamp(12px, min(1.38vw, 2.55vh), 23px);
+	font-weight: 700;
+	padding: .14em .55em .14em .23em;
+}
+#hud .tag[data-number]::before, #hud .chip span::before {
+	content: attr(data-number);
+	display: inline-grid;
+	place-items: center;
+	width: 1.36em;
+	height: 1.36em;
+	border-radius: 50%;
+	margin-right: .32em;
+	color: var(--ink);
+	background: var(--paper);
+	font: 800 .9em/1 Fredoka, sans-serif;
+	text-shadow: none;
+}
+#hud .tag[data-number]::after {
+	content: "";
+	position: absolute;
+	left: 50%;
+	top: calc(100% + .16em);
+	width: 3px;
+	height: var(--stem, 6px);
+	border-radius: 3px;
+	background: var(--c);
+	box-shadow: 0 0 0 1px white, 0 1px 3px #14203c;
+}

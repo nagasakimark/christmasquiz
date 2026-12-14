@@ -102,7 +102,7 @@ function drawList () {
 	GAMES.forEach(([title, gs]) => {
 		if ($('festive').checked && !gs[0][0].startsWith('x')) return
 		const h = document.createElement('h2'); h.textContent = title; l.appendChild(h)
-		gs.forEach(([key, name, was]) => { const b = document.createElement('button'); b.className = `g ${key === game ? 'on' : ''} ${notes[key] ? 'noted' : ''}`; if (was) b.title = `Christmas version of ${was}`; b.innerHTML = `<img src="thumbs/${key}.webp" alt=""><span>${name}${was ? `<small>was ${was}</small>` : ''}</span>`; b.onclick = () => { game = key; store.set('game', key); drawList(); load() }; l.appendChild(b) })
+		gs.forEach(([key, name, was]) => { const b = document.createElement('button'); b.className = `g ${key === game ? 'on' : ''} ${notes[key] ? 'noted' : ''}`; if (was) b.title = `Christmas version of ${was}`; b.innerHTML = `<img src="thumbs/${key}.webp${key.startsWith('x') ? '?v=3' : ''}" alt=""><span>${name}${was ? `<small>was ${was}</small>` : ''}</span>`; b.onclick = () => { game = key; store.set('game', key); drawList(); load() }; l.appendChild(b) })
 	})
 }
 function size () {

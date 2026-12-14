@@ -246,10 +246,16 @@ export default function ShowPlayer () {
 		const w = ord[0]; let hatNote = null
 		if (!teams[w].hat) { const h = prize?.hat && HAT_NAMES[prize.hat] && !teams.some((t) => t.hat === prize.hat) ? prize.hat : freeHat(teams); if (h) hatNote = { team: w, hat: h } }
 		setHatWin(hatNote)
-		setTeams((ts) => newLuck(ts, ord).map((t, i) => (hatNote && i === hatNote.team ? { ...t, hat: hatNote.hat } : t)))
-		// teams knocked out together share a place, so they get the same points (the better of the two)
-		const rk = prize?.ranks || {}
-		const b = {}; ord.forEach((ti, pos) => { const r = rk[ids[ids.findIndex((x) => teamIndex(x) === ti)]] || pos + 1; b[ti] = ord.length - (Math.min(r, pos + 1) - 1) })
+		// Convert the arcade's string IDs (including "0" for team ten) once.
+		const ranks = {}; const b = {}
+		ids.forEach((id) => {
+			const i = teamIndex(id); const pos = ord.indexOf(i)
+			if (pos < 0) return
+			const rank = prize?.ranks?.[id]
+			ranks[i] = Number.isInteger(rank) && rank > 0 ? Math.min(rank, pos + 1) : pos + 1
+			b[i] = ord.length + 1 - ranks[i]
+		})
+		setTeams((ts) => newLuck(ts, ord, ranks).map((t, i) => (hatNote && i === hatNote.team ? { ...t, hat: hatNote.hat } : t)))
 		setBonus(b)
 		setTimeout(() => setCountdown(3), 1800)
 	}
