@@ -2,7 +2,8 @@
 // A cover is a polygon (points in % of the picture) so it can be any shape. Each one gets a
 // random Christmassy wrapping paper (kept stable by `seed`), a pattern, a ribbon colour that is
 // never the paper colour, a bow, and paper printed with question marks in a shade of its own colour
-// (scattered marks of different sizes, or marks in bubbles), so it still looks like wrapping paper.
+// (scattered marks of different sizes and tilts, solid or outlined), so it still looks like wrapping paper.
+// The pattern is drawn here, fresh for every present from its seed: no picture files.
 
 const PAPERS = [
 	{ c: '#d62839', ribbons: ['#ffd34e', '#ffffff', '#2fa35b'], tint: '#fff' },
@@ -14,7 +15,6 @@ const PAPERS = [
 	{ c: '#e8832a', ribbons: ['#ffffff', '#2b6cb0', '#1f8a4c'], tint: '#fff' },
 	{ c: '#eef2f8', ribbons: ['#d62839', '#1f8a4c', '#2b6cb0'], tint: '#5a6a8a' }
 ]
-const PATTERNS = ['scatter', 'bubbles']
 
 function rng (seed) { // mulberry32
 	let a = seed >>> 0
@@ -32,8 +32,8 @@ export function lookOf (seed) {
 	const r = rng(seed || 1)
 	const paper = PAPERS[Math.floor(r() * PAPERS.length)]
 	const ribbon = paper.ribbons[Math.floor(r() * paper.ribbons.length)]
-	const pattern = PATTERNS[Math.floor(r() * PATTERNS.length)]
-	return { paper: paper.c, tint: paper.tint, ribbon, pattern, tilt: (r() - 0.5) * 24 }
+	r() // (was the pattern choice: kept so every present keeps its look)
+	return { paper: paper.c, tint: paper.tint, ribbon, tilt: (r() - 0.5) * 24 }
 }
 
 export const rectPoly = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
@@ -110,15 +110,15 @@ function QMark ({ x, y, size, rot, color, hollow, paper }) {
 }
 // Where the marks go: scattered over the present's box without touching (sizes in picture units, so every
 // present gets the same print size whatever its size), each with its own size and tilt; some upside down (¿)
-function printSpots (seed, x0, y0, x1, y1, bubbles) {
+function printSpots (seed, x0, y0, x1, y1) {
 	const r = rng((seed || 1) * 7 + 3); const spots = []
 	const area = (x1 - x0) * (y1 - y0); const tries = Math.min(2500, 60 + area * 2.5)
 	for (let t = 0; t < tries; t++) {
-		const sz = bubbles ? 2.6 + r() * r() * 6.5 : 3 + r() * r() * 7
-		const rad = bubbles ? sz : sz * 0.75
+		const sz = 3 + r() * r() * 7
+		const rad = sz * 0.75
 		const x = x0 - 2 + r() * (x1 - x0 + 4); const y = y0 - 2 + r() * (y1 - y0 + 4)
-		if (spots.some((o) => Math.hypot(o.x - x, o.y - y) < o.rad + rad + (bubbles ? 0.5 : 0.5))) continue
-		spots.push({ x, y, sz, rad, rot: (r() - 0.5) * 70 + (r() < 0.3 ? 180 : 0), hollow: !bubbles && r() < 0.4 })
+		if (spots.some((o) => Math.hypot(o.x - x, o.y - y) < o.rad + rad + 0.5)) continue
+		spots.push({ x, y, sz, rad, rot: (r() - 0.5) * 70 + (r() < 0.3 ? 180 : 0), hollow: r() < 0.4 })
 	}
 	return spots
 }
@@ -133,11 +133,10 @@ export function PresentArt ({ shape, aspect = 16 / 9, revealed = false, idPrefix
 	const band = Math.max(1.2, Math.min(r * 0.5, 7))
 	const s = Math.max(1.5, Math.min(r * 0.62, 11))
 	const dark = shade(look.paper, 0.7)
-	const pat = look.pattern; const bubbles = pat === 'bubbles'
 	// the print: a shade of the paper (light marks on dark paper, darker ones on light paper)
 	const lightPaper = look.tint !== '#fff'
-	const ink = lightPaper ? shade(look.paper, 0.8) : shade(look.paper, 1.34); const ink2 = lightPaper ? shade(look.paper, 0.92) : shade(look.paper, 1.13)
-	const spots = printSpots(shape.seed, x0, y0, x1, y1, bubbles)
+	const ink = lightPaper ? shade(look.paper, 0.8) : shade(look.paper, 1.34)
+	const spots = printSpots(shape.seed, x0, y0, x1, y1)
 	// the paper's colour at a point (it has a gentle light-to-dark gradient): the inside of the hollow marks
 	const gA = shade(look.paper, 1.22); const gB = shade(look.paper, 0.82)
 	const paperAt = (x, y) => { const dx = x1 - x0; const dy = y1 - y0; const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1))); return mix(gA, gB, t) }
@@ -149,9 +148,7 @@ export function PresentArt ({ shape, aspect = 16 / 9, revealed = false, idPrefix
 			</defs>
 			<polygon points={pts} fill={`url(#${id}-g)`} style={{ filter: 'drop-shadow(0 0.6px 0.9px rgba(0,0,0,.55))' }} />
 			<g clipPath={`url(#${id}-c)`}>
-				{spots.map((o, i) => bubbles
-					? <g key={i}><circle cx={o.x} cy={o.y} r={o.rad} fill={ink2} /><QMark x={o.x} y={o.y - o.sz * 0.05} size={o.sz * 0.7} rot={o.rot * 0.5} color={ink} paper={ink2} /></g>
-					: <QMark key={i} x={o.x} y={o.y} size={o.sz * 0.78} rot={o.rot} color={ink} hollow={o.hollow} paper={paperAt(o.x, o.y)} />)}
+				{spots.map((o, i) => <QMark key={i} x={o.x} y={o.y} size={o.sz * 0.78} rot={o.rot} color={ink} hollow={o.hollow} paper={paperAt(o.x, o.y)} />)}
 				<rect x={x0 - 1} y={c[1] - band / 2} width={x1 - x0 + 2} height={band} fill={look.ribbon} />
 				<rect x={c[0] - band / 2} y={y0 - 1} width={band} height={y1 - y0 + 2} fill={look.ribbon} />
 				<rect x={x0 - 1} y={c[1] - band / 2} width={x1 - x0 + 2} height={band * 0.22} fill="#fff" opacity=".35" />
