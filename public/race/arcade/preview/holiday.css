@@ -1,5 +1,4 @@
-/* Painted enamel signs, stitched instruction cards and high-contrast team labels.
-   Leave the engine's transforms alone so ranks and name tags still move freely. */
+/* Christmas signs, instruction cards and colour-coded standings. */
 #hud {
 	--ink: #20233f;
 	--pine: #07574e;
@@ -65,25 +64,24 @@
 #hud .chip span, #hud li span { margin-left: .44em; }
 #hud .chip.done { border-color: var(--gold); }
 #hud .chip.out { opacity: .69; }
-#hud .tag {
-	background: var(--ink);
-	padding: .13em .58em;
+#hud .tags { display: none; }
+#hud .chip:has(.hp) { position: relative; padding-bottom: .5em; }
+#hud .chip .hp {
+	position: absolute;
+	bottom: .13em;
+	left: 2.3em;
+	right: .75em;
+	height: .29em;
 	border-radius: 1em;
-	box-shadow: 0 0 0 .19em var(--c), 0 0 0 .28em white, 0 .39em .35em #22345647;
-	font-size: calc(var(--u) * 1.44);
+	background: #080e21;
+	overflow: hidden;
 }
-#hud .tag.gold { box-shadow: 0 0 0 .2em var(--c), 0 0 0 .36em var(--gold); }
+#hud .chip .hp b { display: block; height: 100%; background: #4cd964; }
 #hud .pscore { border-radius: .96em; padding: .45em; background: #20233ff0; border: .13em solid var(--paper); }
 #hud .pscore div { border-radius: .85em; }
 #hud .pscore div i { opacity: .42; }
 
-/* The same number follows each player on the course and in the standings. */
-#hud .tag[data-number] {
-	font-size: clamp(12px, min(1.38vw, 2.55vh), 23px);
-	font-weight: 700;
-	padding: .14em .55em .14em .23em;
-}
-#hud .tag[data-number]::before, #hud .chip span::before {
+#hud .chip span::before {
 	content: attr(data-number);
 	display: inline-grid;
 	place-items: center;

@@ -703,10 +703,12 @@ export class Stage {
 	}
 
 	// name tags that follow characters
-	tag (obj, team, y = 2.25) { const d = document.createElement('div'); d.className = 'tag'; if (this.direction) d.dataset.number = Number(team.id) || 10; d.style.setProperty('--c', team.color); d.textContent = team.name; this.el.querySelector('.tags').appendChild(d); const t = { obj, d, y, team }; this.tags.push(t); return t }
+	tag (obj, team, y = 2.25) { const d = document.createElement('div'); d.className = 'tag'; d.style.setProperty('--c', team.color); d.textContent = team.name; if (!this.direction) this.el.querySelector('.tags').appendChild(d); const t = { obj, d, y, team }; this.tags.push(t); return t }
 	tagOf (team) { return this.tags.find((t) => t.team === team) }
 	untag (team) { this.tags = this.tags.filter((t) => { if (t.team === team) { t.d.remove(); return false } return true }) }
 	drawTags () {
+		// Christmas games retain tag objects for score updates but show only the standings.
+		if (this.direction) return
 		const p = v3(); const w = innerWidth; const h = innerHeight
 		const show = []
 		this.tags.forEach((t) => {
@@ -723,15 +725,11 @@ export class Stage {
 		const placed = []
 		for (const s of show) {
 			const { t } = s; let dy = 0; let ok = false
-			const extra = this.direction ? 8 : 2
-			if (this.direction && s.x >= 0 && s.x <= w) s.x = clamp(s.x, t.w / 2 + 6, w - t.w / 2 - 6)
-			for (const step of (this.direction ? [0, 1, 2, 3, 4] : [t.step || 0, 0, 1, 2])) {
-				const y = s.y - step * (t.h + extra)
-				if (this.direction && y < t.h + 6) break
-				const hit = placed.some((q) => Math.abs(q.x - s.x) < (q.w + t.w) / 2 + extra && Math.abs(q.y - y) < (q.h + t.h) / 2 + (this.direction ? extra : 1))
-				if (!hit) { dy = step * (t.h + extra); ok = true; t.step = step; break }
+			for (const step of [t.step || 0, 0, 1, 2]) {
+				const y = s.y - step * (t.h + 2); const hit = placed.some((q) => Math.abs(q.x - s.x) < (q.w + t.w) / 2 + 2 && Math.abs(q.y - y) < (q.h + t.h) / 2 + 1)
+				if (!hit) { dy = step * (t.h + 2); ok = true; t.step = step; break }
 			}
-			const y = this.direction ? Math.max(t.h + 6, s.y - dy) : s.y - dy; placed.push({ x: s.x, y, w: t.w, h: t.h })
+			const y = s.y - dy; placed.push({ x: s.x, y, w: t.w, h: t.h })
 			// glide to a new spot (a stacked tag moving up or down) instead of snapping there, and fade rather than blink
 			if (t.sx == null || Math.hypot(t.sx - s.x, t.sy - y) > 260) { t.sx = s.x; t.sy = y } else { t.sx += (s.x - t.sx) * 0.5; t.sy += (y - t.sy) * 0.25 }
 			t.fade = (t.fade ?? 1) + ((ok ? 1 : 0.35) - (t.fade ?? 1)) * 0.2
