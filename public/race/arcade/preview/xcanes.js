@@ -38,7 +38,7 @@ export default {
 			const stick = grp(0.65, 0.9, 0.15, c.userData.body); const cane = candyCane(1.85, 0.12); cane.position.y = -0.2; stick.add(cane); stick.rotation.x = -0.35; stick.rotation.z = -0.2
 			// held in the hand: the arm lifts for the wind-up and comes down with the hit
 			hold(c, stick, 1, (st) => { const sx = st.rotation.x; return [sx < -0.35 ? -0.6 + (sx + 0.35) * 1.33 : -0.6 - (sx + 0.35) * 0.28, 0.25] })
-			const tg = S.tagOf(team); const bar = document.createElement('i'); bar.className = 'hp'; bar.innerHTML = '<b></b>'; tg.d.appendChild(bar)
+			const bar = document.createElement('div'); bar.className = 'hp'; bar.innerHTML = '<b></b>'; S.chip(team).appendChild(bar)
 			return { team, c, stick, bar, hp: 100, cool: rand(0.5, 1.5), swing: 0, k: v3(), foe: null, mind: 0, out: false, floor: 12 }
 		})
 		const draw = (f) => { const b = f.bar.firstChild; b.style.width = Math.max(0, f.hp) + '%'; b.style.background = f.hp > 50 ? '#4cd964' : f.hp > 25 ? '#ffd60a' : '#ff3b30' }

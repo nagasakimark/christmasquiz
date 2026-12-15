@@ -36,12 +36,36 @@ export default {
 		const B = teams.map((team, i) => ({ team, c: S.char(team), out: false }))
 		const sp0 = shuffle(spots(Math.ceil(n * 1.3) + 3)); B.forEach((b, i) => b.c.position.copy(sp0[i]))
 		// the claw
-		const claw = grp(0, 8.5, 0, S.scene); cyl(0.12, 0.12, 14, '#9aa3b5', 0, 7.8, 0, claw, 8); sph(0.75, '#e0e6ff', 0, 0.6, 0, claw); sph(0.25, '#ff3355', 0, 0.75, 0.65, claw)
+		const claw = grp(0, 8.5, 0, S.scene)
+		// Keep the cable at a constant gauge, even when the claw expands for a group.
+		const cable = cyl(0.12, 0.12, 1, '#9aa3b5', 0, 0, 0, S.scene, 8)
+		const ceiling = H + 1 // underside of the two-unit roof centred at H + 2
+		const updateCable = () => {
+			const { x, y, z } = claw.position
+			const socket = y + 1.45 * claw.scale.y
+			cable.scale.y = Math.max(0, ceiling - socket)
+			cable.position.set(x, ceiling - cable.scale.y / 2, z)
+		}
+		updateCable()
+		sph(0.75, '#e0e6ff', 0, 0.6, 0, claw); sph(0.25, '#ff3355', 0, 0.75, 0.65, claw)
 		toyMachine(S, claw, HW, HD, H)
 		const fingers = [0, 1, 2].map((k) => { const p = grp(0, 0.3, 0, claw); p.rotation.y = k * 2.094; const f = grp(0, 0, 0.5, p); sph(0.186, GOLD, 0, -1.76, 0.109, f); const a = capsule(0.13, 1, '#e0e6ff', 0, -0.55, 0.3, f); a.rotation.x = -0.45; const b = capsule(0.12, 0.7, '#e0e6ff', 0, -1.4, 0.3, f); b.rotation.x = 0.55; return f })
 		const open = (o) => fingers.forEach((f) => { f.rotation.x = o ? -0.55 : 0.05 })
 		open(true)
-		const moveClaw = (to, dur) => { const from = claw.position.clone(); return S.anim(dur, (k) => claw.position.lerpVectors(from, to, k), (k) => k * k * (3 - 2 * k)) }
+		const moveClaw = (to, dur) => {
+			const from = claw.position.clone()
+			return S.anim(dur, k => {
+				claw.position.lerpVectors(from, to, k)
+				updateCable()
+			}, k => k * k * (3 - 2 * k))
+		}
+		const resizeClaw = size => {
+			const start = claw.scale.y
+			return S.anim(0.3, k => {
+				claw.scale.setScalar(start + (size - start) * k)
+				updateCable()
+			})
+		}
 		const alive = () => B.filter((b) => !b.out)
 		// between picks, beans hop around
 		let hopT = 1
@@ -56,7 +80,7 @@ export default {
 			const cx = clamp(vs[0].c.position.x, -HW + 2.5, HW - 5); const cz = clamp(vs[0].c.position.z, -HD + 1.5, HD - 4); const off = (k) => (k - (vs.length - 1) / 2) * 1.25
 			vs.forEach((v, k) => { v.locked = true; v.c.userData.mode = 'cheer'; S.hop(v.c, v3(cx + off(k), 0, cz), 1.8, 0.5).then(() => { v.c.userData.mode = 'idle'; v.c.rotation.y = 0 }) })
 			S.status('🕹️ クレーンが さがしてる…'); open(true); sfx.claw()
-			await S.anim(0.3, (k) => claw.scale.setScalar(1 + (vs.length - 1) * 0.45 * k))
+			await resizeClaw(1 + (vs.length - 1) * 0.45)
 			const decoy = v3(rand(-HW + 2, HW - 2), 8.5, rand(-HD + 1, HD - 1)); await moveClaw(decoy, 0.9)
 			sfx.claw(); await moveClaw(v3(cx, 8.5, cz), 0.9)
 			vs.forEach((v) => { v.c.userData.mode = 'scared' })
@@ -69,7 +93,7 @@ export default {
 			if (miss) {
 				await moveClaw(v3(cx, 6, cz), 0.7); held = false; follow(); open(true); S.banner('おちた！', '#7af6ff'); sfx.boing()
 				const v = vs[0]; v.c.userData.mode = 'cheer'; await S.hop(v.c, v3(cx, 0, cz), 0.5, 0.6); S.status(`🍀 ${jn(v.team)}は セーフ！`); v.c.userData.mode = 'idle'; v.locked = false
-				await moveClaw(v3(cx, 8.5, cz), 0.6); await S.anim(0.3, (k) => claw.scale.setScalar(claw.scale.x + (1 - claw.scale.x) * k)); await S.wait(0.5); continue
+				await moveClaw(v3(cx, 8.5, cz), 0.6); await resizeClaw(1); await S.wait(0.5); continue
 			}
 			if (vs.length === 1 && !slipped && Math.random() < 0.35) {
 				await moveClaw(v3(cx, 6, cz), 0.7); slipped = true; held = false; open(true); S.banner('おちた！', '#7af6ff'); sfx.boing()
@@ -80,7 +104,7 @@ export default {
 			await moveClaw(v3(chute.x, 8.5, chute.z), 1)
 			held = false; follow(); open(true)
 			vs.forEach((v, k) => { v.out = true; S.out(v.team, `🎅 ${jn(v.team)}が サンタの ふくろに はいった！`); const from = v.c.position.clone(); S.anim(0.7, (q) => { v.c.position.set(chute.x + off(k) * 0.3, from.y + (-4 - from.y) * q * q, chute.z) }).then(() => { v.c.visible = false; sfx.pop() }) })
-			await S.wait(0.8); await S.anim(0.3, (k) => claw.scale.setScalar(claw.scale.x + (1 - claw.scale.x) * k))
+			await S.wait(0.8); await resizeClaw(1)
 		}
 		const w = alive()[0]; w.c.userData.mode = 'cheer'; S.confetti(w.c.position.clone().setY(2)); S.status(`🏆 ${jn(w.team)}が さいごまで のこった！`)
 		await S.wait(2.2)
