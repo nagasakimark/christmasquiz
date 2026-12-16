@@ -170,6 +170,19 @@ export function canvasTex (w, h, draw) { const cv = document.createElement('canv
 export function stripeTex (a, b, n = 8, vertical = false) { const t = canvasTex(256, 256, (x) => { for (let i = 0; i < n; i++) { x.fillStyle = i % 2 ? b : a; vertical ? x.fillRect(i * 256 / n, 0, 256 / n + 1, 256) : x.fillRect(0, i * 256 / n, 256, 256 / n + 1) } }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t }
 export function texMat (t, o = {}) { return new THREE.MeshStandardMaterial({ map: t, roughness: 0.55, ...o }) }
 
+// Preserve shared vertices through both model and scenery merges. All inputs
+// to mergeGeometries need the same indexing mode, including triangle soups.
+function indexedCopy (source) {
+	const g = new THREE.BufferGeometry().copy(source)
+	if (!g.index) {
+		const count = g.attributes.position.count
+		const indices = count > 65535 ? new Uint32Array(count) : new Uint16Array(count)
+		for (let i = 0; i < count; i++) indices[i] = i
+		g.setIndex(new THREE.BufferAttribute(indices, 1))
+	}
+	return g
+}
+
 // merge the still parts of a model into one mesh (vertex colours), so a crowd draws quickly
 const vcMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 })
 export function fuse (root, skip = []) {
@@ -178,7 +191,7 @@ export function fuse (root, skip = []) {
 	root.traverse((m) => {
 		if (!m.isMesh || m.children.length || m.isInstancedMesh || m.isSkinnedMesh || Array.isArray(m.material) || m.material.map || m.material.transparent || m.material.vertexColors || !m.material.isMeshStandardMaterial || m === root) return
 		for (let p = m; p && p !== root; p = p.parent) if (skipSet.has(p)) return
-		const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
+		const g = indexedCopy(m.geometry)
 		for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k)
 		g.applyMatrix4(inv.clone().multiply(m.matrixWorld))
 		const c = m.material.color; const n = g.attributes.position.count; const col = new Float32Array(n * 3)
@@ -564,7 +577,9 @@ export class Stage {
 		this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = this.lowQ ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap
 		document.body.prepend(this.renderer.domElement)
 		this.scene = new THREE.Scene()
-		const pm = new THREE.PMREMGenerator(this.renderer); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; this.scene.environmentIntensity = 0.38
+		const pm = new THREE.PMREMGenerator(this.renderer); const room = new RoomEnvironment()
+		this.scene.environment = pm.fromScene(room, 0.04).texture; this.scene.environmentIntensity = 0.38
+		room.dispose(); pm.dispose()
 		this.camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 900)
 		this.hemi = new THREE.HemisphereLight('#ffffff', '#9a8f80', 1.25); this.scene.add(this.hemi)
 		const sun = this.sun = new THREE.DirectionalLight('#fff3dc', 1.9); sun.castShadow = true
@@ -641,7 +656,7 @@ export class Stage {
 		g.traverse((m) => {
 			if (!m.isMesh) return
 			if (m.isInstancedMesh || Array.isArray(m.material) || m.material.map || m.material.transparent || !m.visible) { keep.push(m); return }
-			const geo2 = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
+			const geo2 = indexedCopy(m.geometry)
 			for (const k of Object.keys(geo2.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) geo2.deleteAttribute(k)
 			if (!geo2.attributes.uv) geo2.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(geo2.attributes.position.count * 2), 2))
 			geo2.applyMatrix4(m.matrixWorld)
@@ -650,7 +665,7 @@ export class Stage {
 		const baked = new THREE.Group(); this.scene.add(baked)
 		byMat.forEach((list, material) => {
 			const withC = list.filter((x) => x.attributes.color); const noC = list.filter((x) => !x.attributes.color)
-			;[withC, noC].forEach((L) => { if (!L.length) return; const merged = mergeGeometries(L, false); if (merged) { const mm = new THREE.Mesh(merged, material); mm.castShadow = mm.receiveShadow = true; baked.add(mm) } L.forEach((x) => x.dispose()) })
+			;[withC, noC].forEach((L) => { if (!L.length) return; const merged = mergeGeometries(L, false); if (merged) { const mm = new THREE.Mesh(merged, material); mm.castShadow = mm.receiveShadow = true; mm.matrixAutoUpdate = false; baked.add(mm) } L.forEach((x) => x.dispose()) })
 		})
 		keep.forEach((m) => { const w = v3(); const qq = new THREE.Quaternion(); const sc = v3(); m.matrixWorld.decompose(w, qq, sc); m.removeFromParent(); m.position.copy(w); m.quaternion.copy(qq); m.scale.copy(sc); baked.add(m) })
 		this.scene.remove(g); this.decoG = null

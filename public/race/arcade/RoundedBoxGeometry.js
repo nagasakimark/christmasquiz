@@ -53,12 +53,7 @@ class RoundedBoxGeometry extends BoxGeometry {
 		// if we just have one segment we're the same as a regular box
 		if ( segments === 1 ) return;
 
-		const geometry2 = this.toNonIndexed();
-
-		this.index = null;
-		this.attributes.position = geometry2.attributes.position;
-		this.attributes.normal = geometry2.attributes.normal;
-		this.attributes.uv = geometry2.attributes.uv;
+		// BoxGeometry already separates the six faces for UV seams. Keep its shared vertices.
 
 		//
 
@@ -71,7 +66,7 @@ class RoundedBoxGeometry extends BoxGeometry {
 		const normals = this.attributes.normal.array;
 		const uvs = this.attributes.uv.array;
 
-		const faceTris = positions.length / 6;
+		const faceComponents = positions.length / 6;
 		const faceDirVector = new Vector3();
 		const halfSegmentSize = 0.5 / segments;
 
@@ -92,7 +87,7 @@ class RoundedBoxGeometry extends BoxGeometry {
 			normals[ i + 1 ] = normal.y;
 			normals[ i + 2 ] = normal.z;
 
-			const side = Math.floor( i / faceTris );
+			const side = Math.floor( i / faceComponents );
 
 			switch ( side ) {
 
