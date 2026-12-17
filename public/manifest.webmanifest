@@ -1,0 +1,22 @@
+{
+  "name": "The Big Christmas Quiz",
+  "short_name": "Christmas Quiz",
+  "id": "./",
+  "start_url": "./play/",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1233",
+  "theme_color": "#0b1233",
+  "icons": [
+    {
+      "src": "img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

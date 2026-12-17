@@ -560,3 +560,18 @@ ruby.furi rt { font-size: .55em; font-weight: 700; letter-spacing: .02em; line-h
 .roulette-won img { width: calc(var(--u) * 34); border-radius: calc(var(--u) * 1.4); box-shadow: 0 0 0 calc(var(--u) * .4) var(--gold), 0 1.2vh 2.4vh rgba(0,0,0,.5); }
 .roulette-won .t-title { font-size: calc(var(--u) * 4.2); color: #fff; text-shadow: 0 .06em .1em rgba(0,0,0,.6); }
 .race-card.played { filter: saturate(.4) brightness(.7); }
+
+/* ---------- save for offline ---------- */
+.offline .panel { width: min(88vw, calc(var(--u) * 62)); max-height: 92vh; padding: calc(var(--u) * 2.4); display: flex; flex-direction: column; align-items: stretch; gap: calc(var(--u) * 1.3); font-size: calc(var(--u) * 1.8); }
+.offline .panel::after { display: none; }
+.offline .h { align-self: center; }
+.off-row { display: flex; align-items: center; gap: .7em; padding: .4em .7em; border-radius: .6em; background: #fff; box-shadow: inset 0 0 0 2px #eedbc0; text-align: left; }
+.off-row progress { flex: 1; height: .8em; accent-color: var(--gold); }
+.off-row .btn { padding: .3em .8em; }
+.off-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.off-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.off-list { display: flex; flex-direction: column; align-items: stretch; gap: .4em; overflow-y: auto; min-height: 3em; }
+.off-ok { text-align: center; line-height: 1.4; } .off-ok b { color: #c4213a; user-select: text; }
+.off-bad { color: #c4213a; font-weight: 700; text-align: center; }
+.off-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: .8em; }
+.savedq { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 1); max-width: 90vw; max-height: 16vh; overflow-y: auto; padding: .2em .2em .5em; }

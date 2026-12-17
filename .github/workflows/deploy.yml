@@ -20,7 +20,7 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - run: npx next build && npx next export
+      - run: npx next build && npx next export && node scripts/offline-files.js
         env:
           GITHUB_PAGES: '1'
           BASE_PATH: /${{ github.event.repository.name }}

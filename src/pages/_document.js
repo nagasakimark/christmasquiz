@@ -1,4 +1,5 @@
 import { Html, Head, Main, NextScript } from 'next/document'
+import { withBasePath as bp } from '@/helpers/basePath'
 import { themeCss, THEME_IDS, STORAGE_KEY } from '@/themes/themes'
 
 // Runs before first paint so the saved theme never flashes the wrong colours.
@@ -11,7 +12,8 @@ export default function Document () {
 				<meta charSet="UTF-8" />
 				<style id="theme-vars" dangerouslySetInnerHTML={{ __html: themeCss() }} />
 				<script dangerouslySetInnerHTML={{ __html: NO_FLASH }} />
-				<link rel="icon" href="/favicon.svg" />
+				<link rel="icon" href={bp('/favicon.svg')} />
+				<link rel="manifest" href={bp('/manifest.webmanifest')} />
 
 				{/* <!-- Meta --> */}
 				<meta name="author" content="Cosmo" />

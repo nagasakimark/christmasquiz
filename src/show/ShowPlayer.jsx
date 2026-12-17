@@ -16,6 +16,8 @@ import { keepFile, keptFile, saveGame, savedGame } from './save'
 import { sfx, soundOn, setSoundOn } from './sfx'
 import Roulette from './Roulette'
 import { bgm } from './bgm'
+import Offline from './Offline'
+import { useOffline } from '@/helpers/offline'
 import { ROUND_KINDS } from '@/helpers/features'
 
 const TEAM_COLORS = ['#e0283f', '#2b6fd6', '#1fa463', '#f08a00', '#8e3bd1', '#e6b400', '#e83fb0', '#12b5d6', '#8a5a3c', '#5f6f86']
@@ -74,6 +76,7 @@ export default function ShowPlayer () {
 	const [songAt, setSongAt] = useState(null) // missing-word song: { n, gifts } reached so far
 	const [fixes, setFixes] = useState(0) // redraws the score screen after the teacher edits scores
 	const [saved, setSaved] = useState(null) // a game that can be carried on after a refresh
+	const offline = useOffline()
 	const source = useRef(null) // the open quiz: a File, or 'demo'
 	const confetti = useRef(null)
 	const explained = useRef({}) // round types whose rules have been shown in this show
@@ -113,12 +116,11 @@ export default function ShowPlayer () {
 		setQuiz(q); setAssets(urls); setOrder(q.items.map((_, i) => i)); setSkip({}); setDone({}); setOff({}); setLastKind(null); setPickKind(null)
 		setPhase('setup'); sfx.unlock(); sfx.bells()
 	}
-	const onFile = async (e) => {
-		const f = e.target.files[0]; if (!f) return
+	const openQuiz = async (f) => {
 		setLoadErr('')
 		try { const { quizData, assets: a } = await loadQuizZip(f); useQuiz(quizData, a, f) } catch (err) { console.error(err); setLoadErr('Sorry, that file could not be opened. Make a quiz in the Editor and save it as a .zip.') }
-		e.target.value = ''
 	}
+	const onFile = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) await openQuiz(f) }
 	const onDemo = async () => {
 		try { const r = await fetch(bp('/demo/quiz.json')); useQuiz(await r.json(), {}, 'demo') } catch (e) { setLoadErr('The demo quiz could not be loaded.') }
 	}
@@ -378,7 +380,9 @@ export default function ShowPlayer () {
 						{loadErr && <div style={{ color: '#ffb3bd', fontWeight: 700 }}>{loadErr}</div>}
 					</div>
 					{saved && <button className="btn green sm carry a-zoom" onClick={resume}>↩ Carry on the last game: {saved.quiz.title}</button>}
-					<div className="a-up" style={{ display: 'flex', gap: '2vh', animationDelay: '.6s' }}>
+					{offline.quizzes.length > 0 && <div className="savedq a-up" style={{ animationDelay: '.5s' }}>{offline.quizzes.map((q) => <button key={q.name} className="btn sm" title={q.name} onClick={() => openQuiz(q.file)}>▶ {q.title}{offline.quizzes.some((x) => x !== q && x.title === q.title) ? ` (${q.name})` : ''}</button>)}</div>}
+					<div style={{ display: 'flex', gap: '2vh' }}>
+						<Offline onPlay={openQuiz} />
 						<Link href="/editor" className="btn ghost sm">✏️ Make a quiz</Link>
 						<Link href="/" className="btn ghost sm">← Home</Link>
 					</div>
@@ -445,7 +449,10 @@ export default function ShowPlayer () {
 							</ul>
 						</div>
 					</div>
-					<button className="btn big green a-zoom" style={{ animationDelay: '.4s' }} disabled={!playable().length} onClick={startShow}>▶ Start the show!</button>
+					<div style={{ display: 'flex', alignItems: 'center', gap: '3vh' }}>
+						<button className="btn big green a-zoom" style={{ animationDelay: '.4s' }} disabled={!playable().length} onClick={startShow}>▶ Start the show!</button>
+						{source.current && source.current !== 'demo' && <Offline file={source.current} />}
+					</div>
 				</div></div>
 			)}
 

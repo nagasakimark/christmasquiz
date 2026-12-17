@@ -8,6 +8,8 @@ A Christmas version of Scene It for the classroom TV: movie-clip rounds, sing-al
 
 Songs for music rounds are your own videos, with the lyrics from subtitles inside the video or from a separate subtitle file (.srt .vtt .ass .lrc). The lyrics are shown over the video like a Japanese karaoke machine. In the editor, **✨ Time the words automatically** listens to the song and times every word; **✋ Tap it in** lets you fix a line by hand.
 
+**Offline:** press **💾 Save for offline** (home, /play, or with a quiz open) to keep the game and your quizzes in that browser. If the internet or GitHub goes down, open the same address as usual. The old race games are not included (`scripts/offline-files.js`).
+
 ## Credits
 - Illustrations: いらすとや (https://www.irasutoya.com/) – used in the painted scenes (snowy town, fireplace, Christmas tree, wreath, stocking, Santa, elves, conveyor belt, toys, snowmen, children) and as icons (clapperboard, music notes, question mark, trophy, kusudama, present, holly, buzzer, sleigh). Non-commercial classroom use.
 - Fonts: Luckiest Guy (Apache License 2.0), Fredoka (SIL Open Font License 1.1), M PLUS Rounded 1c (SIL Open Font License 1.1) for the karaoke lyrics and the arcade games' Japanese text.

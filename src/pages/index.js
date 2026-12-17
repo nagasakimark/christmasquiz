@@ -2,6 +2,7 @@ import Head from 'next/head'
 import Link from 'next/link'
 import { useEffect } from 'react'
 import { Studio } from '@/show/Studio'
+import Offline from '@/show/Offline'
 import { sfx } from '@/show/sfx'
 import { onlyMovies } from '@/helpers/features'
 
@@ -19,6 +20,7 @@ export default function Home () {
 						<Link href="/editor" className="btn big green">✏️ Make a quiz</Link>
 					</div>
 					<div className="small a-up" style={{ animationDelay: '.8s' }}>{onlyMovies ? '🎬 Guess the scene from the movie clips' : '🎬 Movie clips · 🎵 Sing-along lyrics · ❓ Christmas trivia · ⭕ True or False'}</div>
+					<Offline />
 				</div></div>
 			</div>
 		</>
